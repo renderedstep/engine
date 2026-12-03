@@ -1296,11 +1296,12 @@ impl Turn<'_, '_> {
 
     /// `Location::Interior.lay_out!` and `#open_the_way_in!`: a place's
     /// rooms and doorways, its footprint rolled first when it has none, and
-    /// each room dealt its sort from `building`'s.
+    /// each room dealt its sort from its own kind when that is a building's
+    /// (a world can seed one), whatever the model picked, and otherwise from
+    /// `building`'s.
     ///
     /// A floor (a place with a `floors` row) is laid out by `floor` instead:
-    /// its own room count, danger and hazard, and its own kind when that is
-    /// a building's, whatever the model picked; and its way down, the
+    /// its own room count, danger and hazard; and its way down, the
     /// doorway to the floor its row names, is opened onto the room rolled
     /// for it.
     fn lay_out(
@@ -1332,10 +1333,7 @@ impl Turn<'_, '_> {
             clock: self.m.clock(),
             existing_locations: existing,
             footprint: int(&row, "width").zip(int(&row, "depth")),
-            kind: match floor_row {
-                Some(_) => own_kind.or(building),
-                None => building,
-            },
+            kind: own_kind.or(building),
             density: text(&row, "density"),
         };
         let guards = match floor_row {

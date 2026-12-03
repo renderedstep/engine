@@ -1,0 +1,46 @@
+---
+story: The Shrine on the Square
+steps:
+- id: into-the-shrine
+  type: "/move The Shrine"
+  browser:
+    token: into-the-shrine
+    realizes: The Shrine
+    replies:
+    - purpose: location
+      content:
+        description: A stone hall under a low dome, candles guttering in niches.
+        lore: The townsfolk built the shrine before they paved the square.
+        place_kind: warehouse
+        parameters:
+          inside: a few rooms
+          storeys_above: ground floor only
+          storeys_below: a cellar
+          danger: safe
+          gradient: the same throughout
+          hazard: none
+    - purpose: location
+      content:
+        description: A plain stone room with a shelf of candles under a carved panel.
+        lore: Everyone who comes in stops here first.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: The Shrine room 1 (realized)
+    exits:
+    - The Shrine room 2 (stub)
+    - The Shrine room 4 (stub)
+    - The Square (realized)
+    here:
+    - altar
+    - bench
+    - candle
+    - candle stand
+    - dried flowers
+    - prayer card
+    - small bell
+    - statue
+    changed: true
+    refused: false

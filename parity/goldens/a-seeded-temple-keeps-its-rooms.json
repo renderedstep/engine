@@ -1,0 +1,107 @@
+{
+  "script": "a-seeded-temple-keeps-its-rooms",
+  "story": "The Shrine on the Square",
+  "steps": [
+    {
+      "step": "step 1 into-the-shrine",
+      "player": "first",
+      "typed": "/move The Shrine",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Shrine room 1",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Shrine room 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000006,
+            "name": "The Shrine room 4",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000009,
+            "name": "altar"
+          },
+          {
+            "id": 1000000012,
+            "name": "bench"
+          },
+          {
+            "id": 1000000016,
+            "name": "candle"
+          },
+          {
+            "id": 1000000010,
+            "name": "candle stand"
+          },
+          {
+            "id": 1000000013,
+            "name": "dried flowers"
+          },
+          {
+            "id": 1000000015,
+            "name": "prayer card"
+          },
+          {
+            "id": 1000000014,
+            "name": "small bell"
+          },
+          {
+            "id": 1000000011,
+            "name": "statue"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000015,
+            "name": "prayer card",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Shrine",
+        "resolved_by": "grammar",
+        "note": "into-the-shrine: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    }
+  ]
+}
