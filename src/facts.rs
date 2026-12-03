@@ -296,7 +296,7 @@ pub fn attached(pieces: &[&Row], parts: &[&Row]) -> Vec<String> {
 }
 
 /// "a" or "an", by the word's first letter.
-fn indefinite_article(word: &str) -> &'static str {
+pub(crate) fn indefinite_article(word: &str) -> &'static str {
     match word.chars().next().map(|c| c.to_ascii_lowercase()) {
         Some('a' | 'e' | 'i' | 'o' | 'u') => "an",
         _ => "a",

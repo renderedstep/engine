@@ -1,0 +1,164 @@
+---
+story: A Town of Three Streets
+steps:
+- id: into-thornwick
+  type: "/move Thornwick"
+  browser:
+    token: into-thornwick
+    realizes: Thornwick
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A square in Thornwick, 22 by 22 paces.'
+      - This square is 22 by 22 paces -- about 33 by 33 metres.
+      - It is part of Thornwick, which is 40 by 40 paces across.
+      - 'Its ways out: The Shrine, which fronts it on the north side; to the east, Thornwick room 2; to the south, Thornwick room 4; a way out to The North Road, which is outside Thornwick. Those are every way out of this square.'
+      - NAME THIS SQUARE. It is one square of Thornwick.
+      prompt_excludes:
+      - wall
+      - storey
+      - one room inside
+      content:
+        description: A wide cobbled square with a well at its middle and the shrine's steps on its north side.
+        lore: The town was laid out from this well.
+        name: the well square
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the well square (realized)
+    exits:
+    - The North Road (realized)
+    - The Shrine (stub)
+    - Thornwick room 2 (stub)
+    - Thornwick room 4 (stub)
+    here:
+    - bench
+    - cart
+    - lamp post
+    - tarpaulin
+    changed: true
+    refused: false
+- id: along-the-first-street
+  type: "/move Thornwick room 2"
+  browser:
+    token: along-the-first-street
+    realizes: Thornwick room 2
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Thornwick,'
+      - It is part of Thornwick, which is 40 by 40 paces across.
+      - The Smithy, which fronts it on the
+      - Thornwick shop 1, which fronts it on the
+      - to the west, the well square
+      - NAME THIS STREET. It is one street of Thornwick.
+      - 'Places in Thornwick that are already named, so do not reuse one: the well square'
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: A narrow street of soot-dark fronts running off the square, a forge glowing at one door.
+        lore: The smiths took this street first.
+        name: the forge lane
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the forge lane (realized)
+    changed: true
+    refused: false
+- id: along-the-second-street
+  type: "/move Thornwick room 3"
+  browser:
+    token: along-the-second-street
+    realizes: Thornwick room 3
+    replies:
+    - purpose: location
+      prompt_includes:
+      - Thornwick house 1, which fronts it on the
+      - Thornwick smithy 1, which fronts it on the
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: A long street of tall narrow houses, washing strung between the upper windows.
+        lore: The tanners lived here before the river moved.
+        name: the tanners' row
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the tanners' row (realized)
+    changed: true
+    refused: false
+- id: along-the-third-street
+  type: "/move Thornwick room 4"
+  browser:
+    token: along-the-third-street
+    realizes: Thornwick room 4
+    replies:
+    - purpose: location
+      prompt_includes:
+      - The Inn, which fronts it on the
+      - the well square
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: A short street that bends back to the square, the inn's painted sign hanging over it.
+        lore: Drovers stop here on the way to market.
+        name: the inn street
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the inn street (realized)
+    changed: true
+    refused: false
+- id: into-the-inn
+  type: "/move The Inn"
+  browser:
+    token: into-the-inn
+    realizes: The Inn
+    replies:
+    - purpose: location
+      content:
+        description: A low timbered inn with a painted sign of a plough.
+        lore: The inn is as old as the square.
+        place_kind: warehouse
+        parameters:
+          inside: a few rooms
+          storeys_above: one storey up
+          storeys_below: nothing below
+          danger: safe
+          gradient: the same throughout
+          hazard: none
+    - purpose: location
+      content:
+        description: A taproom with a long bench under the window and a cold hearth.
+        lore: The drovers drink here.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: The Inn room 1 (realized)
+    changed: true
+    refused: false
+- id: back-onto-the-street
+  type: "/move the inn street"
+  expect:
+    location: the inn street (realized)
+    changed: true
+    refused: false
+- id: round-to-the-square
+  type: "/move the well square"
+  expect:
+    location: the well square (realized)
+    changed: true
+    refused: false

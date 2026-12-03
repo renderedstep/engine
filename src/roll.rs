@@ -52,6 +52,10 @@ pub const ROOM_SIZE: i128 = 20;
 /// out leaves by, by the doorway's own row; worked out on every read and
 /// never kept.
 pub const WAY_OUT_SIDE: i128 = 21;
+/// `Roll::FRONTAGE_SIDE`: which side of a town's street a building fronting
+/// it stands on, by the building's own row; worked out on every read and
+/// never kept.
+pub const FRONTAGE_SIDE: i128 = 22;
 
 /// The five parts of a seed. Unset parts are 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

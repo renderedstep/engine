@@ -12,7 +12,7 @@ const REQUEST: &str = include_str!("../data/playthrough/classifier/request.yml")
 /// Every data file, by its path under `data/` without `.yml`, and its
 /// text exactly as compiled in: what a host that reads the same words
 /// (the game's `EngineData`) reads.
-pub fn files() -> [(&'static str, &'static str); 16] {
+pub fn files() -> [(&'static str, &'static str); 17] {
     [
         ("character/desires", DESIRES),
         ("item/inscriber", INSCRIBER),
@@ -21,6 +21,7 @@ pub fn files() -> [(&'static str, &'static str); 16] {
         ("location/generator", LOCATION_GENERATOR),
         ("location/kind", LOCATION_KIND),
         ("location/size", LOCATION_SIZE),
+        ("location/town", LOCATION_TOWN),
         ("physics", PHYSICS),
         ("playthrough/classifier", CLASSIFIER),
         ("playthrough/classifier/request", REQUEST),
@@ -683,6 +684,54 @@ fn read_location_size(source: &str) -> LocationSize {
         default: sides(&file["default"], "default"),
         kinds,
     }
+}
+
+const LOCATION_TOWN: &str = include_str!("../data/location/town.yml");
+
+/// `data/location/town.yml`: the buildings a town's lots are dealt, each a
+/// building of `location/kind.yml` with the weight it is dealt with, in
+/// file order.
+#[derive(Debug)]
+pub struct LocationTown {
+    pub lots: Vec<(String, i64)>,
+}
+
+/// The file's shape: every top-level key, and nothing else.
+const LOCATION_TOWN_KEYS: &[&str] = &["lots"];
+
+pub fn location_town() -> &'static LocationTown {
+    static TABLES: OnceLock<LocationTown> = OnceLock::new();
+    TABLES.get_or_init(|| read_location_town(LOCATION_TOWN))
+}
+
+fn read_location_town(source: &str) -> LocationTown {
+    let file = load("location/town.yml", source);
+    let keys: Vec<String> = entries(&file, "location/town.yml")
+        .into_iter()
+        .map(|(key, _)| key)
+        .collect();
+    assert_eq!(keys, LOCATION_TOWN_KEYS, "location/town.yml: its keys");
+    let buildings: Vec<&str> = location_kind()
+        .buildings
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    let lots: Vec<(String, i64)> = entries(&file["lots"], "location/town.yml: lots")
+        .into_iter()
+        .map(|(kind, weight)| {
+            assert!(
+                buildings.contains(&kind.as_str()),
+                "location/town.yml: {kind} is not a building of location/kind.yml"
+            );
+            let weight = weight
+                .as_i64()
+                .unwrap_or_else(|| panic!("location/town.yml: {kind}'s weight is not a number"));
+            assert!(weight > 0, "location/town.yml: {kind}'s weight is {weight}");
+            (kind, weight)
+        })
+        .collect();
+    assert!(!lots.is_empty(), "location/town.yml: no lots");
+    LocationTown { lots }
 }
 
 const WEAR: &str = include_str!("../data/item/wear.yml");

@@ -1,9 +1,14 @@
 //! `Location::Plan`: what the engine knows about the shape of one room, said
 //! in sentences. Every one of them is a record read out: the room's own box,
 //! the wall each doorway is in, the storey, and the place it stands in.
+//!
+//! A street or the square of a town (`town`) is said out of doors: its
+//! size, the town it is part of, which way each other street of the town
+//! lies from it, and which side of it each building it leads into fronts
+//! it on. It is told of no wall, door, stair or storey.
 
 use crate::boxes::{Box, WALLS};
-use crate::records::{id, int, string, Records, Row};
+use crate::records::{id, int, string, text, Records, Row};
 use serde_json::{json, Value};
 
 /// How a way out is described when it is neither a door nor a stair.
@@ -42,6 +47,9 @@ struct Way<'a> {
     storey: Option<i64>,
     bearing: Option<String>,
     from_storey: i64,
+    /// In a town, the building a way out leads into, and the side of the
+    /// street it fronts it on.
+    fronts: Option<(&'a Row, &'static str)>,
 }
 
 impl Way<'_> {
@@ -63,6 +71,9 @@ pub struct Plan<'a> {
     place: &'a Row,
     r#box: Box,
     ways_out: Vec<Way<'a>>,
+    /// For a street or square of a town (`town`), its sort: its shape is
+    /// said out of doors, with no wall, door, stair or storey.
+    outdoors: Option<&'a str>,
 }
 
 impl<'a> Plan<'a> {
@@ -70,6 +81,8 @@ impl<'a> Plan<'a> {
     pub fn of(records: &'a Records, room: &'a Row) -> Option<Plan<'a>> {
         let r#box = box_of(room)?;
         let place = records.find("locations", int(room, "parent_location_id")?)?;
+        let outdoors = crate::town::is_town(records, id(place))
+            .then(|| text(room, "kind").unwrap_or(crate::town::STREET));
         let here = id(room);
         let mut ways_out: Vec<Way<'a>> = records
             .select("location_connections", |edge| {
@@ -86,10 +99,14 @@ impl<'a> Plan<'a> {
                 way_for(room, &r#box, other)
             })
             .collect();
+        if outdoors.is_some() {
+            front(records, room, &mut ways_out);
+        }
         ways_out.sort_by(|a, b| {
             let key = |way: &Way| {
                 (
                     way.wall
+                        .or(way.fronts.map(|(_, side)| side))
                         .and_then(|wall| WALLS.iter().position(|w| *w == wall))
                         .unwrap_or(WALLS.len()),
                     if way.stair() { 0 } else { 1 },
@@ -103,10 +120,18 @@ impl<'a> Plan<'a> {
             place,
             r#box,
             ways_out,
+            outdoors,
         })
     }
 
     pub fn sentences(&self) -> Vec<String> {
+        if let Some(kind) = self.outdoors {
+            return vec![
+                self.outdoor_size_sentence(kind),
+                self.town_sentence(),
+                self.outdoor_ways_out_sentence(kind),
+            ];
+        }
         vec![
             self.size_sentence(),
             self.storey_sentence(),
@@ -204,6 +229,48 @@ impl<'a> Plan<'a> {
         )
     }
 
+    /// A town's street or square: its size, with no storey.
+    fn outdoor_size_sentence(&self, kind: &str) -> String {
+        let [wide, deep] = self.r#box.metres();
+        format!(
+            "This {kind} is {} by {} paces -- about {wide} by {deep} metres.",
+            self.r#box.width, self.r#box.depth
+        )
+    }
+
+    /// The town a street or square is part of, and how far it runs.
+    fn town_sentence(&self) -> String {
+        let footprint = match (int(self.place, "width"), int(self.place, "depth")) {
+            (Some(width), Some(depth)) => format!(", which is {width} by {depth} paces across"),
+            _ => String::new(),
+        };
+        format!("It is part of {}{footprint}.", string(self.place, "name"))
+    }
+
+    /// A town's street or square: which way each other street lies, which
+    /// side each building fronts it on, and nothing of walls or doors.
+    fn outdoor_ways_out_sentence(&self, kind: &str) -> String {
+        if self.ways_out.is_empty() {
+            return format!("Nothing leads out of this {kind} yet.");
+        }
+        let clauses: Vec<String> = self
+            .ways_out
+            .iter()
+            .map(|way| match (way.wall, way.fronts) {
+                (Some(wall), _) => format!("to the {wall}, {}", string(way.to, "name")),
+                (None, Some((building, side))) => format!(
+                    "{}, which fronts it on the {side} side",
+                    string(building, "name")
+                ),
+                (None, None) => self.clause_for(way),
+            })
+            .collect();
+        format!(
+            "Its ways out: {}. Those are every way out of this {kind}.",
+            clauses.join("; ")
+        )
+    }
+
     fn clause_for(&self, way: &Way) -> String {
         let to = string(way.to, "name");
         if let Some(wall) = way.wall {
@@ -227,6 +294,29 @@ impl<'a> Plan<'a> {
     }
 }
 
+/// Marks each way out of a town's street that leads into a building
+/// (`town::building_of`) with the building and the side of the street it
+/// fronts it on, drawn from the sides no other street opens onto
+/// (`town::frontage_side`).
+fn front<'a>(records: &'a Records, room: &Row, ways: &mut [Way<'a>]) {
+    let story = int(room, "story_id").unwrap_or_default();
+    let open: Vec<&'static str> = WALLS
+        .iter()
+        .copied()
+        .filter(|wall| !ways.iter().any(|way| way.wall == Some(*wall)))
+        .collect();
+    for way in ways.iter_mut().filter(|way| way.wall.is_none()) {
+        way.fronts = crate::town::building_of(records, id(way.to))
+            .and_then(|building| records.find("locations", building))
+            .map(|building| {
+                (
+                    building,
+                    crate::town::frontage_side(story, id(building), &open),
+                )
+            });
+    }
+}
+
 fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
     let plain = |wall, storey, bearing| Way {
         to: other,
@@ -234,6 +324,7 @@ fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
         storey,
         bearing,
         from_storey: r#box.z,
+        fronts: None,
     };
     let far = match box_of(other) {
         Some(far) if int(other, "parent_location_id") == int(room, "parent_location_id") => far,

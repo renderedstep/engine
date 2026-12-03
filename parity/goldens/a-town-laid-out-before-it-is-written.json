@@ -1,0 +1,623 @@
+{
+  "script": "a-town-laid-out-before-it-is-written",
+  "story": "A Town of Three Streets",
+  "steps": [
+    {
+      "step": "step 1 into-thornwick",
+      "player": "first",
+      "typed": "/move Thornwick",
+      "dump": {
+        "location": {
+          "id": 1000000006,
+          "name": "the well square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000001,
+            "name": "The North Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000002,
+            "name": "The Shrine",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000007,
+            "name": "Thornwick room 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000009,
+            "name": "Thornwick room 4",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000005,
+            "name": "bench"
+          },
+          {
+            "id": 1000000007,
+            "name": "cart"
+          },
+          {
+            "id": 1000000006,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000008,
+            "name": "tarpaulin"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Thornwick",
+        "resolved_by": "grammar",
+        "note": "into-thornwick: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 along-the-first-street",
+      "player": "first",
+      "typed": "/move Thornwick room 2",
+      "dump": {
+        "location": {
+          "id": 1000000007,
+          "name": "the forge lane",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000005,
+            "name": "The Smithy",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "Thornwick room 3",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000010,
+            "name": "Thornwick shop 1",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000006,
+            "name": "the well square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000020,
+            "name": "bench"
+          },
+          {
+            "id": 1000000021,
+            "name": "button"
+          },
+          {
+            "id": 1000000018,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000017,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000016,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000019,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000022,
+            "name": "timetable"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000022,
+            "name": "timetable",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the forge lane",
+        "resolved_by": "grammar",
+        "note": "along-the-first-street: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 along-the-second-street",
+      "player": "first",
+      "typed": "/move Thornwick room 3",
+      "dump": {
+        "location": {
+          "id": 1000000008,
+          "name": "the tanners' row",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000011,
+            "name": "Thornwick house 1",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000009,
+            "name": "Thornwick room 4",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000012,
+            "name": "Thornwick smithy 1",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000007,
+            "name": "the forge lane",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000026,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000025,
+            "name": "lamp post"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the tanners' row",
+        "resolved_by": "grammar",
+        "note": "along-the-second-street: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 along-the-third-street",
+      "player": "first",
+      "typed": "/move Thornwick room 4",
+      "dump": {
+        "location": {
+          "id": 1000000009,
+          "name": "the inn street",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Inn",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000013,
+            "name": "Thornwick smithy 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "the tanners' row",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the well square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000034,
+            "name": "bench"
+          },
+          {
+            "id": 1000000035,
+            "name": "bent nail"
+          },
+          {
+            "id": 1000000036,
+            "name": "button"
+          },
+          {
+            "id": 1000000033,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000032,
+            "name": "lamp post"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the inn street",
+        "resolved_by": "grammar",
+        "note": "along-the-third-street: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 5 into-the-inn",
+      "player": "first",
+      "typed": "/move The Inn",
+      "dump": {
+        "location": {
+          "id": 1000000014,
+          "name": "The Inn room 1",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000015,
+            "name": "The Inn room 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000016,
+            "name": "The Inn room 3",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000009,
+            "name": "the inn street",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000046,
+            "name": "benches"
+          },
+          {
+            "id": 1000000051,
+            "name": "bowl"
+          },
+          {
+            "id": 1000000050,
+            "name": "candle"
+          },
+          {
+            "id": 1000000048,
+            "name": "cupboard"
+          },
+          {
+            "id": 1000000049,
+            "name": "deck of cards"
+          },
+          {
+            "id": 1000000052,
+            "name": "jar"
+          },
+          {
+            "id": 1000000047,
+            "name": "shelves"
+          },
+          {
+            "id": 1000000045,
+            "name": "table"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Inn",
+        "resolved_by": "grammar",
+        "note": "into-the-inn: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 6 back-onto-the-street",
+      "player": "first",
+      "typed": "/move the inn street",
+      "dump": {
+        "location": {
+          "id": 1000000009,
+          "name": "the inn street",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000014,
+            "name": "The Inn room 1",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000013,
+            "name": "Thornwick smithy 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "the tanners' row",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the well square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000034,
+            "name": "bench"
+          },
+          {
+            "id": 1000000035,
+            "name": "bent nail"
+          },
+          {
+            "id": 1000000036,
+            "name": "button"
+          },
+          {
+            "id": 1000000033,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000032,
+            "name": "lamp post"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Inn room 1 -> the inn street",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the inn street",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 7 round-to-the-square",
+      "player": "first",
+      "typed": "/move the well square",
+      "dump": {
+        "location": {
+          "id": 1000000006,
+          "name": "the well square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000001,
+            "name": "The North Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000002,
+            "name": "The Shrine",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000007,
+            "name": "the forge lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000009,
+            "name": "the inn street",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000005,
+            "name": "bench"
+          },
+          {
+            "id": 1000000007,
+            "name": "cart"
+          },
+          {
+            "id": 1000000006,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000008,
+            "name": "tarpaulin"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the inn street -> the well square",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the well square",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    }
+  ]
+}
