@@ -12,9 +12,9 @@ steps:
       - 'teaser: A square in Thornwick, 22 by 22 paces.'
       - This square is 22 by 22 paces -- about 33 by 33 metres.
       - It is part of Thornwick, which is 40 by 40 paces across.
-      - 'Its ways out: The Shrine, which fronts it on the north side; to the east,
-        Thornwick room 2; to the south, Thornwick room 4; a way out to The North Road,
-        which is outside Thornwick. Those are every way out of this square.'
+      - 'Its ways out: The Shrine, which fronts it on the north side; a street to
+        the east; a street to the south; a way out to The North Road, which is outside
+        Thornwick. Those are every way out of this square.'
       - NAME THIS SQUARE. It is one square of Thornwick.
       prompt_excludes:
       - wall
@@ -54,7 +54,7 @@ steps:
       - 'teaser: A street in Thornwick,'
       - It is part of Thornwick, which is 40 by 40 paces across.
       - The Smithy, which fronts it on the
-      - Thornwick shop 1, which fronts it on the
+      - a shop, which fronts it on the
       - to the west, the well square
       - NAME THIS STREET. It is one street of Thornwick.
       - 'Places in Thornwick that are already named, so do not reuse one: the well
@@ -83,8 +83,8 @@ steps:
     replies:
     - purpose: location
       prompt_includes:
-      - Thornwick house 1, which fronts it on the
-      - Thornwick smithy 1, which fronts it on the
+      - a house, which fronts it on the
+      - a smithy, which fronts it on the
       prompt_excludes:
       - wall
       - storey

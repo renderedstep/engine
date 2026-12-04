@@ -110,7 +110,7 @@
           },
           {
             "id": 1000000010,
-            "name": "Thornwick shop 1",
+            "name": "the shop",
             "detail": "stub"
           },
           {
@@ -201,24 +201,24 @@
         "storey": 0,
         "exits": [
           {
-            "id": 1000000011,
-            "name": "Thornwick house 1",
-            "detail": "stub"
-          },
-          {
             "id": 1000000009,
             "name": "Thornwick room 4",
             "detail": "stub"
           },
           {
             "id": 1000000012,
-            "name": "Thornwick smithy 1",
+            "name": "the first smithy",
             "detail": "stub"
           },
           {
             "id": 1000000007,
             "name": "the forge lane",
             "detail": "realized"
+          },
+          {
+            "id": 1000000011,
+            "name": "the house",
+            "detail": "stub"
           }
         ],
         "here": [
@@ -283,7 +283,7 @@
           },
           {
             "id": 1000000013,
-            "name": "Thornwick smithy 2",
+            "name": "the second smithy",
             "detail": "stub"
           },
           {
@@ -466,7 +466,7 @@
           },
           {
             "id": 1000000013,
-            "name": "Thornwick smithy 2",
+            "name": "the second smithy",
             "detail": "stub"
           },
           {

@@ -67,6 +67,7 @@ impl Way<'_> {
 }
 
 pub struct Plan<'a> {
+    records: &'a Records,
     room: &'a Row,
     place: &'a Row,
     r#box: Box,
@@ -116,6 +117,7 @@ impl<'a> Plan<'a> {
             key(a).cmp(&key(b))
         });
         Some(Plan {
+            records,
             room,
             place,
             r#box,
@@ -254,8 +256,10 @@ impl<'a> Plan<'a> {
     }
 
     /// A town's street or square: which way each other street lies, which
-    /// side each building fronts it on, and nothing of walls or doors.
+    /// side each building fronts it on, and nothing of walls or doors. A
+    /// street nobody has named, and a lot, are told by their kind.
     fn outdoor_ways_out_sentence(&self, kind: &str) -> String {
+        let records = self.records;
         if self.ways_out.is_empty() {
             return format!("Nothing leads out of this {kind} yet.");
         }
@@ -263,10 +267,16 @@ impl<'a> Plan<'a> {
             .ways_out
             .iter()
             .map(|way| match (way.wall, way.fronts) {
-                (Some(wall), _) => format!("to the {wall}, {}", string(way.to, "name")),
+                (Some(wall), _) => match crate::town::unnamed_street(records, way.to) {
+                    Some(sort) => format!("{} to the {wall}", crate::town::by_kind(sort)),
+                    None => format!("to the {wall}, {}", string(way.to, "name")),
+                },
                 (None, Some((building, side))) => format!(
                     "{}, which fronts it on the {side} side",
-                    string(building, "name")
+                    crate::town::lot_kind(records, building).map_or_else(
+                        || string(building, "name").to_string(),
+                        crate::town::by_kind
+                    )
                 ),
                 (None, None) => self.clause_for(way),
             })

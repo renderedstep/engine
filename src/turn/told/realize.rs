@@ -29,7 +29,7 @@ use crate::layout;
 use crate::model::{Agent, Book, Call, Failure, Filed};
 use crate::parameters::Parameters;
 use crate::plan::box_of;
-use crate::realization::{self, placeholder_name, Realization, Slot};
+use crate::realization::{self, placeholder_name, Realization, Slot, ROOM_NAME_LIMIT};
 use crate::records::{flag, id, int, string, text, Row};
 use crate::roll::{self, Seed};
 use crate::room::USE_KINDS;
@@ -50,9 +50,6 @@ const MAX_EXITS: i64 = 4;
 
 /// `Item::INSCRIPTION_LIMIT`.
 const INSCRIPTION_LIMIT: usize = 400;
-
-/// `Location::RoomName::LIMIT`.
-const ROOM_NAME_LIMIT: usize = 60;
 
 /// `Location::Population::BANDS`' words.
 const POPULATION_WORDS: [&str; 3] = ["nobody", "a person or two", "a crowd"];
@@ -447,7 +444,23 @@ impl Turn<'_, '_> {
                 self.slots(&row)
             };
             let request = self.request(location, &slots, agent.chat())?;
-            let detail = self.ask_location(agent, &request)?;
+            let mut detail = self.ask_location(agent, &request)?;
+            // A street or square whose answer gave no name the engine keeps
+            // is asked the same request once more; failing that it takes a
+            // closed name as it is written.
+            if self.unnamed_town_room(&row).is_some()
+                && self.room_name(&row, detail.get("name")).is_none()
+            {
+                if let Ok(again) = self.ask_location(agent, &request) {
+                    let written = |key: &str| !is_blank(&sanitize(str_of(&again, key)));
+                    if self.room_name(&row, again.get("name")).is_some()
+                        && written("description")
+                        && written("lore")
+                    {
+                        detail = again;
+                    }
+                }
+            }
             if is_blank(&sanitize(str_of(&detail, "description")))
                 || is_blank(&sanitize(str_of(&detail, "lore")))
             {
@@ -488,7 +501,9 @@ impl Turn<'_, '_> {
                 ),
                 ("lore", Value::from(sanitize(str_of(&detail, "lore")))),
             ];
-            let named = self.room_name(&row, detail.get("name"));
+            let named = self
+                .room_name(&row, detail.get("name"))
+                .or_else(|| self.fallback_name(&row));
             if let Some(name) = &named {
                 values.push(("name", Value::from(name.as_str())));
             }
@@ -721,45 +736,38 @@ impl Turn<'_, '_> {
             return None;
         }
         let name = sanitize_capped(proposed?.as_str()?, ROOM_NAME_LIMIT).ok()?;
-        if is_blank(&name) || name.contains(',') {
+        if natural_key(&name) == natural_key(string(row, "name")) {
             return None;
         }
-        let key = natural_key(&name);
-        if key == natural_key(string(row, "name")) || placeholder_name(place, &name) {
-            return None;
-        }
-        let place_key = natural_key(string(place, "name"));
-        if !place_key.is_empty() && contains_word(&key, &place_key) {
-            return None;
-        }
-        let story = self.m.story_id();
-        let taken = self
-            .m
-            .records
-            .select("locations", |l| {
-                int(l, "story_id") == Some(story) && id(l) != id(row)
-            })
-            .iter()
-            .map(|l| natural_key(string(l, "name")))
-            .chain(
-                self.m
-                    .records
-                    .select("characters", |c| int(c, "story_id") == Some(story))
-                    .iter()
-                    .flat_map(|c| {
-                        [
-                            natural_key(string(c, "fullname")),
-                            natural_key(string(c, "nickname")),
-                        ]
-                    }),
+        (!realization::name_refused(&self.m.records, place, Some(id(row)), &name)).then_some(name)
+    }
+
+    /// The town a street or square is of, while nobody has named it.
+    fn unnamed_town_room(&self, row: &Row) -> Option<Row> {
+        crate::town::unnamed_street(&self.m.records, row)?;
+        int(row, "parent_location_id")
+            .and_then(|town| self.m.records.find("locations", town))
+            .cloned()
+    }
+
+    /// The name a street or square takes when no answer named it: the first
+    /// of its closed list (`town::fallback_names`) the same test lets
+    /// through.
+    fn fallback_name(&self, row: &Row) -> Option<String> {
+        let town = self.unnamed_town_room(row)?;
+        let kind = text(row, "kind").unwrap_or(crate::town::STREET);
+        let side = box_of(row).map_or(crate::boxes::SOUTH, |street| {
+            crate::town::direction(
+                &street,
+                (
+                    int(&town, "width").unwrap_or_default(),
+                    int(&town, "depth").unwrap_or_default(),
+                ),
             )
-            .chain(
-                self.story_items()
-                    .iter()
-                    .map(|i| natural_key(string(i, "name"))),
-            )
-            .any(|taken| !taken.is_empty() && taken == key);
-        (!taken).then_some(name)
+        });
+        crate::town::fallback_names(kind, side)
+            .into_iter()
+            .find(|name| !realization::name_refused(&self.m.records, &town, Some(id(row)), name))
     }
 
     /// `Item.in_story(story)`: every thing lying in or held in the story's
@@ -1599,28 +1607,6 @@ fn value_text(value: &Value) -> String {
         Value::String(text) => text.clone(),
         other => other.to_string(),
     }
-}
-
-/// Whether `word` appears in `text` with no letter or digit either side.
-fn contains_word(text: &str, word: &str) -> bool {
-    let mut from = 0;
-    while let Some(at) = text[from..].find(word) {
-        let start = from + at;
-        let end = start + word.len();
-        let before = text[..start]
-            .chars()
-            .next_back()
-            .is_some_and(char::is_alphanumeric);
-        let after = text[end..]
-            .chars()
-            .next()
-            .is_some_and(char::is_alphanumeric);
-        if !before && !after {
-            return true;
-        }
-        from = start + word.chars().next().map_or(1, char::len_utf8);
-    }
-    false
 }
 
 /// `Location::Parameters.from`: a building's picks as its answer named
