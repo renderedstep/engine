@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS "ruby_llm_tool_calls" ("id" integer PRIMARY KEY AUTOI
 CREATE TABLE IF NOT EXISTS "ruby_llm_usages" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "chat_type" varchar NOT NULL, "chat_id" integer NOT NULL, "message_type" varchar, "message_id" integer, "operation" varchar NOT NULL, "provider" varchar NOT NULL, "model" varchar NOT NULL, "status" varchar NOT NULL, "input_tokens" integer, "output_tokens" integer, "cache_read_tokens" integer, "cache_write_tokens" integer, "thinking_tokens" integer, "input_cost" decimal(16,10), "output_cost" decimal(16,10), "cache_read_cost" decimal(16,10), "cache_write_cost" decimal(16,10), "thinking_cost" decimal(16,10), "total_cost" decimal(16,10), "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "latency_ms" integer, CONSTRAINT chk_rails_71abd85d6e CHECK (operation IN ('chat', 'embedding', 'moderation', 'image', 'speech', 'transcription', 'ocr', 'rerank')), CONSTRAINT chk_rails_f50895962a CHECK (status IN ('pending', 'succeeded', 'failed', 'cancelled')));
 CREATE TABLE IF NOT EXISTS "ruby_llm_v2_backfills" ("task" varchar NOT NULL, "last_id" integer, "completed" boolean DEFAULT FALSE NOT NULL);
 CREATE TABLE IF NOT EXISTS "universes" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "physics" text, "technology" text, "weapons" text, "civilizations" text, "geographies" text, "history" text, "economics" text, "politics" text, "religion" text, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "gravity" varchar, "carrying" varchar);
-INSERT INTO universes VALUES(1000000001,'Ordinary physics.','Lanterns, iron keys and hand tools.','Short blades and cudgels.','Townsfolk who keep a shrine, an inn and a forge.','A small town of three streets around a square.','The shrine is older than the square around it.','Coin and barter.','A town council keeps the peace.','The town leaves candles at the shrine.','2026-12-03 14:12:47.916162','2026-12-03 14:12:47.916162',NULL,NULL);
+INSERT INTO universes VALUES(1000000001,'Ordinary physics.','Lanterns, iron keys and hand tools.','Short blades and cudgels.','Townsfolk who keep a shrine, an inn and a forge.','A small town of three streets around a square.','The shrine is older than the square around it.','Coin and barter.','A town council keeps the peace.','The town leaves candles at the shrine.','2026-12-04 14:13:02.054068','2026-12-04 14:13:02.054068',NULL,NULL);
 CREATE TABLE IF NOT EXISTS "characters" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "story_id" integer NOT NULL, "fullname" varchar, "nickname" varchar, "age" integer, "sex" varchar, "personality" text, "appearance" text, "likes" text, "dislikes" text, "fears" text, "backstory" text, "is_companion" boolean, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "race_id" integer NOT NULL, "is_protagonist" boolean DEFAULT FALSE NOT NULL, "location_id" integer, "deliberately_absent" boolean DEFAULT FALSE NOT NULL, "level" integer, "hit_die" integer, "strength" integer, "dexterity" integer, "will" integer, "hostile" boolean DEFAULT FALSE NOT NULL, "x" integer, "y" integer, "conscious_desire" text, "unconscious_desire" text, "recognized_need" text, "unrecognized_need" text, "desire_pursuit" varchar, "need_pursuit" varchar, "posted_to_id" integer, CONSTRAINT "fk_rails_56a213cbe2"
 FOREIGN KEY ("race_id")
   REFERENCES "races" ("id")
@@ -27,7 +27,7 @@ FOREIGN KEY ("posted_to_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO characters VALUES(1000000001,1000000001,'Wren','Wren',31,'female','Curious and careful.','A grey coat and a lantern.','Quiet mornings.','Locked doors.','The dark under the shrine.','She grew up on the north road and has never walked all of Thornwick.',0,'2026-12-03 14:12:48.053678','2026-12-03 14:12:48.053678',1000000001,1,NULL,0,3,8,12,12,12,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO characters VALUES(1000000001,1000000001,'Wren','Wren',31,'female','Curious and careful.','A grey coat and a lantern.','Quiet mornings.','Locked doors.','The dark under the shrine.','She grew up on the north road and has never walked all of Thornwick.',0,'2026-12-04 14:13:02.279169','2026-12-04 14:13:02.279169',1000000001,1,NULL,0,3,8,12,12,12,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE IF NOT EXISTS "chats" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "model_id_string" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "ruby_llm_model_id" integer, "purpose" varchar, "playthrough_id" integer, "character_id" integer, "cancelled" boolean DEFAULT FALSE NOT NULL, "player_id" integer, CONSTRAINT "fk_rails_415520c982"
 FOREIGN KEY ("playthrough_id")
   REFERENCES "playthroughs" ("id")
@@ -90,12 +90,12 @@ FOREIGN KEY ("key_template_id")
 FOREIGN KEY ("connected_location_id")
   REFERENCES "locations" ("id")
 );
-INSERT INTO location_connections VALUES(1000000001,1000000001,1000000003,'adjacent','about a minute','walking','2026-12-03 14:12:48.140051','2026-12-03 14:12:48.140051',NULL,NULL,'open',NULL);
-INSERT INTO location_connections VALUES(1000000002,1000000003,1000000001,'adjacent','about a minute','walking','2026-12-03 14:12:48.148926','2026-12-03 14:12:48.148926',NULL,NULL,'open',NULL);
-INSERT INTO location_connections VALUES(1000000003,1000000003,1000000002,'adjacent','about a minute','walking','2026-12-03 14:12:48.150000','2026-12-03 14:12:48.150000',NULL,NULL,'open',NULL);
-INSERT INTO location_connections VALUES(1000000004,1000000002,1000000003,'adjacent','about a minute','walking','2026-12-03 14:12:48.151000','2026-12-03 14:12:48.151000',NULL,NULL,'open',NULL);
-INSERT INTO location_connections VALUES(1000000005,1000000003,1000000004,'adjacent','about a minute','walking','2026-12-03 14:12:48.152000','2026-12-03 14:12:48.152000',NULL,NULL,'open',NULL);
-INSERT INTO location_connections VALUES(1000000006,1000000004,1000000003,'adjacent','about a minute','walking','2026-12-03 14:12:48.153000','2026-12-03 14:12:48.153000',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000001,1000000001,1000000003,'adjacent','about a minute','walking','2026-12-04 14:13:02.345631','2026-12-04 14:13:02.345631',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000002,1000000003,1000000001,'adjacent','about a minute','walking','2026-12-04 14:13:02.353499','2026-12-04 14:13:02.353499',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000003,1000000003,1000000002,'adjacent','about a minute','walking','2026-12-04 14:13:02.355706','2026-12-04 14:13:02.355706',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000004,1000000002,1000000003,'adjacent','about a minute','walking','2026-12-04 14:13:02.357848','2026-12-04 14:13:02.357848',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000005,1000000003,1000000004,'adjacent','about a minute','walking','2026-12-04 14:13:02.359381','2026-12-04 14:13:02.359381',NULL,NULL,'open',NULL);
+INSERT INTO location_connections VALUES(1000000006,1000000004,1000000003,'adjacent','about a minute','walking','2026-12-04 14:13:02.361237','2026-12-04 14:13:02.361237',NULL,NULL,'open',NULL);
 CREATE TABLE IF NOT EXISTS "locations" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "story_id" integer NOT NULL, "name" varchar, "description" text, "lore" text, "last_protagonist_visit" datetime(6), "parent_location_id" integer, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "detail_level" varchar DEFAULT 'stub' NOT NULL, "teaser" text, "mobile" boolean DEFAULT FALSE NOT NULL, "danger" varchar DEFAULT 'safe' NOT NULL, "hazard" varchar, "hazard_die" integer, "x" integer, "y" integer, "z" integer, "width" integer, "depth" integer, "population" varchar, "generation_checkpoint" json, "surface" varchar, "kind" varchar, "density" varchar, "sanctuary" boolean DEFAULT FALSE NOT NULL, CONSTRAINT "fk_rails_5bc98acf09"
 FOREIGN KEY ("parent_location_id")
   REFERENCES "locations" ("id")
@@ -103,11 +103,11 @@ FOREIGN KEY ("parent_location_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO locations VALUES(1000000001,1000000001,'The North Road','A rutted road running south between hedges to the edge of Thornwick.','Carters have used it longer than the town has had a name.',NULL,NULL,'2026-12-03 14:12:47.973166','2026-12-03 14:12:47.973166','realized','The road into Thornwick.',0,'safe',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'nobody',NULL,NULL,NULL,NULL,0);
-INSERT INTO locations VALUES(1000000002,1000000001,'The Shrine',NULL,NULL,NULL,NULL,'2026-12-03 14:12:47.985151','2026-12-03 14:12:47.985151','stub','A stone shrine with its door standing open.',0,'safe',NULL,NULL,NULL,NULL,NULL,12,10,'nobody',NULL,NULL,'temple',NULL,0);
-INSERT INTO locations VALUES(1000000003,1000000001,'Thornwick',NULL,NULL,NULL,NULL,'2026-12-03 14:12:47.990000','2026-12-03 14:12:47.990000','stub','A small town of three streets around a square.',0,'safe',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,0);
-INSERT INTO locations VALUES(1000000004,1000000001,'The Inn',NULL,NULL,NULL,NULL,'2026-12-03 14:12:47.995000','2026-12-03 14:12:47.995000','stub','A low inn with a painted sign over its door.',0,'safe',NULL,NULL,NULL,NULL,NULL,10,9,'nobody',NULL,NULL,'inn',NULL,0);
-INSERT INTO locations VALUES(1000000005,1000000001,'The Smithy',NULL,NULL,NULL,1000000003,'2026-12-03 14:12:47.999000','2026-12-03 14:12:47.999000','stub','A smithy with its forge banked for the night.',0,'safe',NULL,NULL,NULL,NULL,NULL,8,8,'nobody',NULL,NULL,'smithy',NULL,0);
+INSERT INTO locations VALUES(1000000001,1000000001,'The North Road','A rutted road running south between hedges to the edge of Thornwick.','Carters have used it longer than the town has had a name.',NULL,NULL,'2026-12-04 14:13:02.105528','2026-12-04 14:13:02.105528','realized','The road into Thornwick.',0,'safe',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'nobody',NULL,NULL,NULL,NULL,0);
+INSERT INTO locations VALUES(1000000002,1000000001,'The Shrine',NULL,NULL,NULL,NULL,'2026-12-04 14:13:02.123651','2026-12-04 14:13:02.123651','stub','A stone shrine with its door standing open.',0,'safe',NULL,NULL,NULL,NULL,NULL,12,10,'nobody',NULL,NULL,'temple',NULL,0);
+INSERT INTO locations VALUES(1000000003,1000000001,'Thornwick',NULL,NULL,NULL,NULL,'2026-12-04 14:13:02.136909','2026-12-04 14:13:02.136909','stub','A small town of three streets around a square.',0,'safe',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,0);
+INSERT INTO locations VALUES(1000000004,1000000001,'The Inn',NULL,NULL,NULL,NULL,'2026-12-04 14:13:02.146697','2026-12-04 14:13:02.146697','stub','A low inn with a painted sign over its door.',0,'safe',NULL,NULL,NULL,NULL,NULL,10,9,'nobody',NULL,NULL,'inn',NULL,0);
+INSERT INTO locations VALUES(1000000005,1000000001,'The Smithy',NULL,NULL,NULL,1000000003,'2026-12-04 14:13:02.157820','2026-12-04 14:13:02.169697','stub','A smithy with its forge banked for the night.',0,'safe',NULL,NULL,NULL,NULL,NULL,8,8,'nobody',NULL,NULL,'smithy',NULL,0);
 CREATE TABLE IF NOT EXISTS "locations_world_events" ("location_id" integer NOT NULL, "world_event_id" integer NOT NULL, CONSTRAINT "fk_rails_861146f35c"
 FOREIGN KEY ("location_id")
   REFERENCES "locations" ("id")
@@ -318,7 +318,7 @@ CREATE TABLE IF NOT EXISTS "races" ("id" integer PRIMARY KEY AUTOINCREMENT NOT N
 FOREIGN KEY ("universe_id")
   REFERENCES "universes" ("id")
 );
-INSERT INTO races VALUES(1000000001,1000000001,'Townsfolk','Ordinary people of the town.','2026-12-03 14:12:47.919905','2026-12-03 14:12:47.919905',0);
+INSERT INTO races VALUES(1000000001,1000000001,'Townsfolk','Ordinary people of the town.','2026-12-04 14:13:02.057660','2026-12-04 14:13:02.057660',0);
 CREATE TABLE IF NOT EXISTS "relay_receipts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "player_id" integer NOT NULL, "route" varchar NOT NULL, "model" varchar NOT NULL, "stream" boolean DEFAULT FALSE NOT NULL, "status" varchar DEFAULT 'open' NOT NULL, "reserved_usd" decimal(12,6) NOT NULL, "cost_usd" decimal(12,6), "cost_source" varchar, "input_tokens" integer, "output_tokens" integer, "upstream_status" integer, "finished_at" datetime(6), "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_deae27bd71"
 FOREIGN KEY ("player_id")
   REFERENCES "players" ("id")
@@ -333,12 +333,12 @@ FOREIGN KEY ("location_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO scenes VALUES(1000000001,1000000001,1000000001,NULL,'You stand on the north road with the roofs of Thornwick ahead.','2026-12-03 08:00:00','Wren arrives on the north road.','2026-12-03 14:12:48.250241','2026-12-03 14:12:48.250241',1,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO scenes VALUES(1000000001,1000000001,1000000001,NULL,'You stand on the north road with the roofs of Thornwick ahead.','2026-12-03 08:00:00','Wren arrives on the north road.','2026-12-04 14:13:02.495285','2026-12-04 14:13:02.495285',1,NULL,NULL,NULL,NULL,NULL,0,NULL);
 CREATE TABLE IF NOT EXISTS "stories" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "title" varchar, "genre" varchar, "preface" text, "summary" text, "start_time" datetime(6), "universe_id" integer NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "generation_snapshot" text, "people_limit" integer, "things_limit" integer, CONSTRAINT "fk_rails_2a912ea846"
 FOREIGN KEY ("universe_id")
   REFERENCES "universes" ("id")
 );
-INSERT INTO stories VALUES(1000000001,'A Town of Three Streets (engine sweep)','town adventure','Thornwick is a small town of three streets around a square.','Wren walks the streets of Thornwick.','2026-12-03 08:00:00',1000000001,'2026-12-03 14:12:47.939522','2026-12-03 14:12:47.939522',NULL,NULL,NULL);
+INSERT INTO stories VALUES(1000000001,'A Town of Three Streets (engine sweep)','town adventure','Thornwick is a small town of three streets around a square.','Wren walks the streets of Thornwick.','2026-12-03 08:00:00',1000000001,'2026-12-04 14:13:02.076927','2026-12-04 14:13:02.076927',NULL,NULL,NULL);
 CREATE TABLE IF NOT EXISTS "system_one_receipts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "player_id" integer, "playthrough_id" integer, "purpose" varchar, "transport" varchar, "cost_usd" decimal(12,6) NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "cost_source" varchar DEFAULT 'estimated' NOT NULL, "latency_ms" integer, CONSTRAINT "fk_rails_4ae941c854"
 FOREIGN KEY ("player_id")
   REFERENCES "players" ("id")
@@ -346,6 +346,11 @@ FOREIGN KEY ("player_id")
 FOREIGN KEY ("playthrough_id")
   REFERENCES "playthroughs" ("id")
 );
+CREATE TABLE IF NOT EXISTS "towns" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "location_id" integer NOT NULL, "streets" integer NOT NULL, "square" boolean DEFAULT FALSE NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_4f24ffc062"
+FOREIGN KEY ("location_id")
+  REFERENCES "locations" ("id")
+ ON DELETE CASCADE);
+INSERT INTO towns VALUES(1000000001,1000000003,3,1,'2026-12-04 14:13:02.204730','2026-12-04 14:13:02.204730');
 CREATE TABLE IF NOT EXISTS "world_events" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "world_mechanic_id" integer, "story_id" integer NOT NULL, "occurred_at" datetime(6) NOT NULL, "summary" text NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "source" varchar NOT NULL, "playthrough_id" integer, "scheduled_for" datetime(6), "fired_at" datetime(6), CONSTRAINT "fk_rails_cafc0959e8"
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
@@ -358,6 +363,7 @@ FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
 CREATE TABLE IF NOT EXISTS "schema_migrations" ("version" varchar NOT NULL PRIMARY KEY);
+INSERT INTO schema_migrations VALUES('20261204140420');
 INSERT INTO schema_migrations VALUES('20261031180000');
 INSERT INTO schema_migrations VALUES('20261031150000');
 INSERT INTO schema_migrations VALUES('20261031120000');
@@ -456,15 +462,9 @@ INSERT INTO schema_migrations VALUES('20250823023925');
 INSERT INTO schema_migrations VALUES('20250822184651');
 INSERT INTO schema_migrations VALUES('20250822184650');
 INSERT INTO schema_migrations VALUES('20250822184649');
-INSERT INTO schema_migrations VALUES('20261203150000');
 CREATE TABLE IF NOT EXISTS "ar_internal_metadata" ("key" varchar NOT NULL PRIMARY KEY, "value" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL);
-INSERT INTO ar_internal_metadata VALUES('environment','test','2026-12-03 14:12:46.582387','2026-12-03 14:12:46.582390');
-INSERT INTO ar_internal_metadata VALUES('schema_sha1','329070adbe704f45d3baf76252364b118fcf372d','2026-12-03 14:12:46.586255','2026-12-03 14:12:46.586257');
-CREATE TABLE IF NOT EXISTS "towns" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "location_id" integer NOT NULL, "streets" integer NOT NULL, "square" boolean DEFAULT FALSE NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_4f24ffc062"
-FOREIGN KEY ("location_id")
-  REFERENCES "locations" ("id")
- ON DELETE CASCADE);
-INSERT INTO towns VALUES(1000000001,1000000003,3,1,'2026-12-03 14:12:48.160000','2026-12-03 14:12:48.160000');
+INSERT INTO ar_internal_metadata VALUES('environment','test','2026-12-04 14:13:00.658502','2026-12-04 14:13:00.658505');
+INSERT INTO ar_internal_metadata VALUES('schema_sha1','d5998e09f0207cdc7ce34291ef6e0066b9311caf','2026-12-04 14:13:00.662585','2026-12-04 14:13:00.662588');
 PRAGMA writable_schema=ON;
 CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);
 DELETE FROM sqlite_sequence;
@@ -515,9 +515,9 @@ INSERT INTO sqlite_sequence VALUES('relay_receipts',1000000000);
 INSERT INTO sqlite_sequence VALUES('scenes',1000000001);
 INSERT INTO sqlite_sequence VALUES('stories',1000000001);
 INSERT INTO sqlite_sequence VALUES('system_one_receipts',1000000000);
+INSERT INTO sqlite_sequence VALUES('towns',1000000001);
 INSERT INTO sqlite_sequence VALUES('world_events',1000000000);
 INSERT INTO sqlite_sequence VALUES('world_mechanics',1000000000);
-INSERT INTO sqlite_sequence VALUES('towns',1000000001);
 CREATE INDEX "index_characters_scenes_on_character_id_and_scene_id" ON "characters_scenes" ("character_id", "scene_id");
 CREATE INDEX "index_characters_scenes_on_scene_id_and_character_id" ON "characters_scenes" ("scene_id", "character_id");
 CREATE UNIQUE INDEX "index_players_on_name" ON "players" ("name");
@@ -682,6 +682,7 @@ CREATE INDEX "index_stories_on_universe_id" ON "stories" ("universe_id");
 CREATE INDEX "index_system_one_receipts_on_player_id_and_created_at" ON "system_one_receipts" ("player_id", "created_at");
 CREATE INDEX "index_system_one_receipts_on_player_id" ON "system_one_receipts" ("player_id");
 CREATE INDEX "index_system_one_receipts_on_playthrough_id" ON "system_one_receipts" ("playthrough_id");
+CREATE UNIQUE INDEX "index_towns_on_location_id" ON "towns" ("location_id");
 CREATE INDEX "index_world_events_on_playthrough_id" ON "world_events" ("playthrough_id");
 CREATE INDEX "index_world_events_on_story_id_and_occurred_at" ON "world_events" ("story_id", "occurred_at");
 CREATE INDEX "index_world_events_on_story_id_and_scheduled_for" ON "world_events" ("story_id", "scheduled_for");
@@ -689,6 +690,5 @@ CREATE INDEX "index_world_events_on_story_id" ON "world_events" ("story_id");
 CREATE INDEX "index_world_events_on_world_mechanic_id" ON "world_events" ("world_mechanic_id");
 CREATE UNIQUE INDEX "index_world_mechanics_on_story_id_and_name" ON "world_mechanics" ("story_id", "name");
 CREATE INDEX "index_world_mechanics_on_story_id" ON "world_mechanics" ("story_id");
-CREATE UNIQUE INDEX "index_towns_on_location_id" ON "towns" ("location_id");
 PRAGMA writable_schema=OFF;
 COMMIT;

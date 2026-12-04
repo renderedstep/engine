@@ -12,14 +12,17 @@ steps:
       - 'teaser: A square in Thornwick, 22 by 22 paces.'
       - This square is 22 by 22 paces -- about 33 by 33 metres.
       - It is part of Thornwick, which is 40 by 40 paces across.
-      - 'Its ways out: The Shrine, which fronts it on the north side; to the east, Thornwick room 2; to the south, Thornwick room 4; a way out to The North Road, which is outside Thornwick. Those are every way out of this square.'
+      - 'Its ways out: The Shrine, which fronts it on the north side; to the east,
+        Thornwick room 2; to the south, Thornwick room 4; a way out to The North Road,
+        which is outside Thornwick. Those are every way out of this square.'
       - NAME THIS SQUARE. It is one square of Thornwick.
       prompt_excludes:
       - wall
       - storey
       - one room inside
       content:
-        description: A wide cobbled square with a well at its middle and the shrine's steps on its north side.
+        description: A wide cobbled square with a well at its middle and the shrine's
+          steps on its north side.
         lore: The town was laid out from this well.
         name: the well square
         items: []
@@ -54,12 +57,14 @@ steps:
       - Thornwick shop 1, which fronts it on the
       - to the west, the well square
       - NAME THIS STREET. It is one street of Thornwick.
-      - 'Places in Thornwick that are already named, so do not reuse one: the well square'
+      - 'Places in Thornwick that are already named, so do not reuse one: the well
+        square'
       prompt_excludes:
       - wall
       - storey
       content:
-        description: A narrow street of soot-dark fronts running off the square, a forge glowing at one door.
+        description: A narrow street of soot-dark fronts running off the square, a
+          forge glowing at one door.
         lore: The smiths took this street first.
         name: the forge lane
         items: []
@@ -84,7 +89,8 @@ steps:
       - wall
       - storey
       content:
-        description: A long street of tall narrow houses, washing strung between the upper windows.
+        description: A long street of tall narrow houses, washing strung between the
+          upper windows.
         lore: The tanners lived here before the river moved.
         name: the tanners' row
         items: []
@@ -109,7 +115,8 @@ steps:
       - wall
       - storey
       content:
-        description: A short street that bends back to the square, the inn's painted sign hanging over it.
+        description: A short street that bends back to the square, the inn's painted
+          sign hanging over it.
         lore: Drovers stop here on the way to market.
         name: the inn street
         items: []
