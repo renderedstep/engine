@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 /// The hosted models, in the order they are asked
 /// (`BaseAgent::REMOTE_MODEL_IDS`). Every one must honour a JSON schema.
-pub const REMOTE_MODEL_IDS: [&str; 2] = ["mistralai/mistral-medium-3.1", "minimax/minimax-m3"];
+pub const REMOTE_MODEL_IDS: [&str; 2] = ["mistralai/mistral-medium-3-5", "minimax/minimax-m3"];
 
 /// `BaseAgent::MAX_ATTEMPTS`.
 pub const MAX_ATTEMPTS: usize = 3;
