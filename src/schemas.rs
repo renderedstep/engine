@@ -692,6 +692,24 @@ pub const MOST_PEOPLE: i64 = 3;
 /// it, and exactly `wanted` people, or up to `MOST_PEOPLE` when none are
 /// asked for.
 pub fn detail(wanted: i64) -> Value {
+    detail_named(wanted, ROOM_NAME.to_string())
+}
+
+/// [`detail`] for a street or square of a town (`town`), `kind` its sort:
+/// the same but for the name, which it describes out of doors.
+pub fn detail_outdoors(wanted: i64, kind: &str) -> Value {
+    detail_named(
+        wanted,
+        format!(
+            "What this {kind} is called -- ONLY when the instructions above ask you to name it. Leave this out entirely otherwise. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the long street\". Never the name of the town it is in, never a name this story has already given to a place, a person or a thing, and never a comma."
+        ),
+    )
+}
+
+/// What a room's `name` field says, for [`detail`].
+const ROOM_NAME: &str = "What this room is called -- ONLY when the instructions above ask you to name it. Leave this out entirely otherwise. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the counting room\". Never the name of the building it is in, never a name this story has already given to a room, a person or a thing, and never a comma.";
+
+fn detail_named(wanted: i64, name: String) -> Value {
     let person = object(
     None,
     vec![
@@ -770,7 +788,7 @@ pub fn detail(wanted: i64) -> Value {
     fields.extend([
     optional(
         "name",
-        string("What this room is called -- ONLY when the instructions above ask you to name it. Leave this out entirely otherwise. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the counting room\". Never the name of the building it is in, never a name this story has already given to a room, a person or a thing, and never a comma.").max(60),
+        string(&name).max(60),
     ),
     optional(
         "items",

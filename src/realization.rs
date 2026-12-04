@@ -269,6 +269,18 @@ impl<'a> Realization<'a> {
         let Some(plan) = Plan::of(self.records, self.location) else {
             return String::new();
         };
+        if let Some(kind) = plan.outdoors() {
+            return format!(
+                "## Where This {} Is\n\
+                 The game's own records of this {kind}, already decided and not yours to\n\
+                 change. Write the {kind} around them: do not contradict a measurement, and\n\
+                 do not give it a way out this list does not have.\n{}",
+                crate::text::upcase_first(kind),
+                plan.to_prompt()
+            )
+            .trim_end()
+            .to_string();
+        }
         format!(
             "## Where This Room Is\n\
              The game's own records of this room, already decided and not yours to\n\
@@ -805,10 +817,13 @@ impl<'a> Realization<'a> {
         } else if self.place() {
             (schemas::location_place(), self.detail_prompt())
         } else {
-            (
-                schemas::detail(self.slots.len() as i64),
-                self.detail_prompt(),
-            )
+            let wanted = self.slots.len() as i64;
+            let schema =
+                match Plan::of(self.records, self.location).and_then(|plan| plan.outdoors()) {
+                    Some(kind) => schemas::detail_outdoors(wanted, kind),
+                    None => schemas::detail(wanted),
+                };
+            (schema, self.detail_prompt())
         };
         json!({
             "system": data::location_generator("system_prompt"),

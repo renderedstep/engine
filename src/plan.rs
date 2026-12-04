@@ -124,6 +124,12 @@ impl<'a> Plan<'a> {
         })
     }
 
+    /// The sort of a street or square of a town (`town`), whose plan is
+    /// said out of doors; none for any other room.
+    pub fn outdoors(&self) -> Option<&'a str> {
+        self.outdoors
+    }
+
     pub fn sentences(&self) -> Vec<String> {
         if let Some(kind) = self.outdoors {
             return vec![

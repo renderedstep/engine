@@ -296,6 +296,68 @@ fn no_street_gets_an_exits_call() {
     }
 }
 
+/// The writer of a street or square is told where it is and asked for its
+/// name out of doors, and the writer of a room of a building in the same
+/// town is asked as every room is.
+#[test]
+fn a_street_is_written_and_named_out_of_doors() {
+    let records: Value = serde_json::from_str(
+        &std::fs::read_to_string(parity_dir().join(format!("records/{SCRIPT}.json"))).unwrap(),
+    )
+    .unwrap();
+    let asked: Vec<&Value> = records["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|step| step["requests"].as_array().unwrap())
+        .filter(|request| request["purpose"] == "location")
+        .filter(|request| request["user"].as_str().unwrap().contains("## Where This"))
+        .collect();
+    let outdoor_name = |kind: &str| {
+        format!(
+            "What this {kind} is called -- ONLY when the instructions above ask you to name it. \
+             Leave this out entirely otherwise. A short noun phrase a player would type to walk \
+             into it, carrying the article English wants on it: \"the long street\". Never the \
+             name of the town it is in, never a name this story has already given to a place, a \
+             person or a thing, and never a comma."
+        )
+    };
+    let mut kinds = Vec::new();
+    for request in &asked {
+        let user = request["user"].as_str().unwrap();
+        let name = request["schema"]["schema"]["properties"]["name"]["description"]
+            .as_str()
+            .unwrap();
+        let kind = ["square", "street", "room"]
+            .into_iter()
+            .find(|kind| user.contains(&format!("## Where This {} Is", upcase_first(kind))))
+            .unwrap();
+        kinds.push(kind);
+        let header = format!(
+            "## Where This {} Is\nThe game's own records of this {kind}, already decided and \
+             not yours to\nchange. Write the {kind} around them: do not contradict a \
+             measurement, and\ndo not give it a way out this list does not have.\nThis {kind} is ",
+            upcase_first(kind)
+        );
+        assert!(user.contains(&header), "{user}");
+        if kind == "room" {
+            assert!(name.starts_with("What this room is called"), "{name}");
+            assert!(name.contains("\"the counting room\""), "{name}");
+        } else {
+            assert_eq!(name, outdoor_name(kind));
+        }
+    }
+    assert_eq!(kinds, ["square", "street", "street", "street", "room"]);
+}
+
+fn upcase_first(word: &str) -> String {
+    let mut letters = word.chars();
+    letters
+        .next()
+        .map(|first| first.to_uppercase().chain(letters).collect())
+        .unwrap_or_default()
+}
+
 /// A street is told its size, its town, which way the other streets lie
 /// and which side each building fronts it on, and never a wall, a door, a
 /// stair or a storey; a room of a building in the same town is told the
