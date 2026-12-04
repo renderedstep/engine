@@ -235,11 +235,11 @@ impl<'a> Moment<'a> {
                 string(location, "name"),
                 string(location, "description")
             ));
-            let exits: Vec<&str> = self
+            let exits: Vec<String> = self
                 .game
                 .exits()
                 .iter()
-                .map(|way| string(way, "name"))
+                .map(|way| crate::town::way_out_name(self.records(), location, way))
                 .collect();
             let exits = exits.join(", ");
             parts.push(format!(

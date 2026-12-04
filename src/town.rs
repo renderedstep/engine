@@ -22,7 +22,7 @@
 //! town in the same story is laid out the same every time. Nothing a model
 //! answers is read.
 
-use crate::boxes::{Box, WALLS};
+use crate::boxes::{Box, EAST, NORTH, SOUTH, WALLS, WEST};
 use crate::danger;
 use crate::data;
 use crate::facts::indefinite_article;
@@ -30,9 +30,11 @@ use crate::floor;
 use crate::interior::{Builder, Layout, Place, MAX_EXITS, MINIMUM_SIDE, WALKING};
 use crate::parameters::Parameters;
 use crate::plan::{box_of, interior};
-use crate::records::{id, int, Records, Row};
+use crate::realization::placeholder_name;
+use crate::records::{id, int, string, text, Records, Row};
 use crate::roll::{self, Seed};
 use crate::store::{FLOORS, TOWNS};
+use crate::text::natural_key;
 
 /// The paces a side of a town's street or square is given on average when
 /// the town's footprint is sized from its room count.
@@ -250,11 +252,168 @@ pub fn frontage_side(story: i64, building: i64, open: &[&'static str]) -> &'stat
     sides[roll::one_of(sides.len(), &mut rng)]
 }
 
-/// What a lot is called: the town, its building and how many of that
-/// building the town has been dealt so far, counting this one. No model
-/// names a lot.
+/// What a lot past [`lot_names`]' table is called: the town, its building
+/// and how many of that building the town has been dealt so far, counting
+/// this one. Every lot was named so before the table. No model names a lot.
 pub fn lot_name(town: &str, kind: &str, number: usize) -> String {
     format!("{town} {kind} {number}")
+}
+
+/// The ordinal words a closed name is counted in, "first" to
+/// "twenty-fifth": enough for every street on one side of a town of
+/// `MOST_STREETS`.
+const ORDINALS: [&str; 25] = [
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "fourteenth",
+    "fifteenth",
+    "sixteenth",
+    "seventeenth",
+    "eighteenth",
+    "nineteenth",
+    "twentieth",
+    "twenty-first",
+    "twenty-second",
+    "twenty-third",
+    "twenty-fourth",
+    "twenty-fifth",
+];
+
+/// How far a lot's name counts: "the first {kind}" to "the twelfth {kind}".
+const LOT_ORDINALS: usize = 12;
+
+/// The names a lot of `kind` may be given, in the order they are tried: "the
+/// {kind}" first when the town is dealt one lot of that kind, then "the
+/// first {kind}" to "the twelfth {kind}" from the `from`th (counting from
+/// zero). No model names a lot.
+pub fn lot_names(kind: &str, alone: bool, from: usize) -> Vec<String> {
+    let only = alone.then(|| format!("the {kind}"));
+    only.into_iter()
+        .chain(
+            ORDINALS[..LOT_ORDINALS]
+                .iter()
+                .skip(from)
+                .map(|ordinal| format!("the {ordinal} {kind}")),
+        )
+        .collect()
+}
+
+/// Whether `name` is one the town `town` deals a lot of `kind` under: one of
+/// [`lot_names`], or the shape lots were dealt under before them
+/// ([`lot_name`]).
+fn dealt_name(town: &str, kind: &str, name: &str) -> bool {
+    let key = natural_key(name);
+    if lot_names(kind, true, 0)
+        .iter()
+        .any(|dealt| natural_key(dealt) == key)
+    {
+        return true;
+    }
+    let prefix = format!("{} ", natural_key(&format!("{town} {kind}")));
+    key.strip_prefix(&prefix)
+        .is_some_and(|number| !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()))
+}
+
+/// The building a lot is, when `row` is one: a building of a town, of a
+/// kind its lots are dealt, with the teaser a lot is dealt
+/// ([`lot_teaser`]) and still under the name it was dealt. A building the
+/// world seeds is never one, whatever it is called.
+pub fn lot_kind<'r>(records: &Records, row: &'r Row) -> Option<&'r str> {
+    let kind = text(row, "kind")?;
+    let town = records.find("locations", int(row, "parent_location_id")?)?;
+    let dealt = data::location_town()
+        .lots
+        .iter()
+        .any(|(building, _)| building == kind);
+    let town_name = string(town, "name");
+    (dealt
+        && is_town(records, id(town))
+        && box_of(row).is_none()
+        && string(row, "teaser") == lot_teaser(kind, town_name)
+        && dealt_name(town_name, kind, string(row, "name")))
+    .then_some(kind)
+}
+
+/// The sort of a street or the square of a town that nobody has named yet:
+/// it still has the placeholder its town was laid out with.
+pub fn unnamed_street<'r>(records: &Records, row: &'r Row) -> Option<&'r str> {
+    box_of(row)?;
+    let town = records.find("locations", int(row, "parent_location_id")?)?;
+    (is_town(records, id(town)) && placeholder_name(town, string(row, "name")))
+        .then(|| text(row, "kind").unwrap_or(STREET))
+}
+
+/// "a" or "an" and the word: how a lot, or a street nobody has named, is
+/// introduced to a model.
+pub fn by_kind(kind: &str) -> String {
+    format!("{} {kind}", indefinite_article(kind))
+}
+
+/// How a way out of `here` to `to` is named to a model that narrates
+/// `here`: a lot by its kind ("a workshop"); a street nobody has named by
+/// its kind and the side of `here` it opens off ("a street to the south");
+/// anything else by its name.
+pub fn way_out_name(records: &Records, here: &Row, to: &Row) -> String {
+    if let Some(kind) = lot_kind(records, to) {
+        return by_kind(kind);
+    }
+    let wall = box_of(here)
+        .zip(box_of(to))
+        .filter(|_| int(here, "parent_location_id") == int(to, "parent_location_id"))
+        .and_then(|(here, there)| here.wall_towards(&there));
+    match (unnamed_street(records, to), wall) {
+        (Some(kind), Some(wall)) => format!("{} to the {wall}", by_kind(kind)),
+        _ => string(to, "name").to_string(),
+    }
+}
+
+/// The side of its town a street or square lies on: its centre against the
+/// town's, the larger offset deciding, north or south on a tie.
+pub fn direction(street: &Box, town: (i64, i64)) -> &'static str {
+    let across = 2 * street.x + street.width - town.0;
+    let down = 2 * street.y + street.depth - town.1;
+    if down.abs() >= across.abs() {
+        if down < 0 {
+            NORTH
+        } else {
+            SOUTH
+        }
+    } else if across > 0 {
+        EAST
+    } else {
+        WEST
+    }
+}
+
+/// The names a street or square nobody managed to name may be given, in
+/// the order they are tried: a closed list, by its sort and, for a street,
+/// the side of the town it lies on (`direction`).
+pub fn fallback_names(kind: &str, side: &str) -> Vec<String> {
+    if kind == SQUARE {
+        return ["the square", "the town square", "the open square"]
+            .map(str::to_string)
+            .to_vec();
+    }
+    ["street", "lane", "row", "way", "alley", "walk"]
+        .iter()
+        .map(|sort| format!("the {side} {sort}"))
+        .chain(
+            ORDINALS[1..]
+                .iter()
+                .map(|ordinal| format!("the {ordinal} {side} street")),
+        )
+        .collect()
 }
 
 /// "A" or "An", by the word's first letter.
@@ -502,5 +661,82 @@ mod tests {
         );
         assert_eq!(lot_teaser("inn", "Thornwick"), "An inn in Thornwick.");
         assert_eq!(lot_name("Thornwick", "house", 2), "Thornwick house 2");
+        assert_eq!(by_kind("inn"), "an inn");
+        assert_eq!(by_kind("workshop"), "a workshop");
+    }
+
+    /// A lot is "the {kind}" when it is the only one, then "the first
+    /// {kind}" to "the twelfth {kind}"; the shape lots were dealt under
+    /// before is still read as a lot's.
+    #[test]
+    fn a_lot_is_named_from_the_closed_table() {
+        let alone = lot_names("shop", true, 0);
+        assert_eq!(
+            alone[..3],
+            ["the shop", "the first shop", "the second shop"]
+        );
+        assert_eq!(alone.len(), 13);
+        assert_eq!(alone.last().unwrap(), "the twelfth shop");
+        let several = lot_names("house", false, 2);
+        assert_eq!(several[0], "the third house");
+        assert_eq!(several.len(), 10);
+        assert!(dealt_name("Thornwick", "house", "The third house"));
+        assert!(dealt_name("Thornwick", "house", "Thornwick house 14"));
+        assert!(!dealt_name("Thornwick", "house", "the long house"));
+        assert!(!dealt_name("Thornwick", "house", "the first shop"));
+    }
+
+    /// A street's closed names run by its side of the town, six sorts then
+    /// "the second {side} street" to "the twenty-fifth"; the square's are
+    /// three. None has a digit, and each is "the" and 2 to 4 words.
+    #[test]
+    fn a_street_nobody_named_has_a_closed_list_by_its_side() {
+        let names = fallback_names(STREET, "north");
+        assert_eq!(
+            names[..8],
+            [
+                "the north street",
+                "the north lane",
+                "the north row",
+                "the north way",
+                "the north alley",
+                "the north walk",
+                "the second north street",
+                "the third north street"
+            ]
+        );
+        assert_eq!(names.last().unwrap(), "the twenty-fifth north street");
+        assert_eq!(names.len(), 6 + 24);
+        assert_eq!(
+            fallback_names(SQUARE, "east"),
+            ["the square", "the town square", "the open square"]
+        );
+        for name in names.iter().chain(&fallback_names(SQUARE, "west")) {
+            let words = name.split(' ').count();
+            assert!(
+                name.starts_with("the ") && (2..=4).contains(&words),
+                "{name}"
+            );
+            assert!(!name.contains(|c: char| c.is_ascii_digit()), "{name}");
+        }
+    }
+
+    /// The larger offset of a street's centre from the town's decides its
+    /// side, and north or south wins a tie.
+    #[test]
+    fn a_street_lies_on_the_side_its_centre_is_furthest_towards() {
+        let street = |x, y| Box {
+            x,
+            y,
+            z: 0,
+            width: 10,
+            depth: 10,
+        };
+        assert_eq!(direction(&street(15, 0), (40, 40)), NORTH);
+        assert_eq!(direction(&street(15, 30), (40, 40)), SOUTH);
+        assert_eq!(direction(&street(30, 15), (40, 40)), EAST);
+        assert_eq!(direction(&street(0, 15), (40, 40)), WEST);
+        assert_eq!(direction(&street(30, 30), (40, 40)), SOUTH);
+        assert_eq!(direction(&street(0, 0), (40, 40)), NORTH);
     }
 }

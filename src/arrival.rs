@@ -290,18 +290,19 @@ impl<'a> Arrival<'a> {
 
     fn exit_names(&self) -> String {
         let here = Some(id(self.location));
-        let names: Vec<&str> = self
+        let names: Vec<String> = self
             .records
             .select("location_connections", |edge| {
                 int(edge, "location_id") == here
             })
             .iter()
             .map(|edge| {
-                string(
+                crate::town::way_out_name(
+                    self.records,
+                    self.location,
                     self.records
                         .find("locations", int(edge, "connected_location_id").unwrap())
                         .unwrap(),
-                    "name",
                 )
             })
             .collect();

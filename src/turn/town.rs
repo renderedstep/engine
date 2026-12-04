@@ -178,31 +178,61 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         fronted.push((*building, street));
     }
     let mut lots = Vec::new();
+    // Each lot is named once every lot is dealt, when the town's count of
+    // its kind is known: "the {kind}" for the only one, "the first {kind}"
+    // on for several, the next along when the name is refused; past the
+    // table, the town's own count, as lots were named before.
+    let alone = |kind: &str| laid.lots.iter().filter(|lot| lot.kind == kind).count() == 1;
+    let mut ordinal: Vec<(&str, usize)> = Vec::new();
     let mut dealt: Vec<(&str, usize)> = Vec::new();
     for lot in &laid.lots {
-        let lot_name = loop {
-            let count = match dealt.iter_mut().find(|(kind, _)| *kind == lot.kind) {
-                Some((_, count)) => {
-                    *count += 1;
-                    *count
-                }
-                None => {
-                    dealt.push((lot.kind, 1));
-                    1
-                }
-            };
-            let candidate = town::lot_name(&name, lot.kind, count);
-            let key = natural_key(&candidate);
-            let taken = rows
-                .records
-                .first("locations", |other| {
-                    int(other, "story_id") == Some(story)
-                        && natural_key(string(other, "name")) == key
-                })
-                .is_some();
-            if !taken {
-                break candidate;
+        let next = match ordinal.iter_mut().find(|(kind, _)| *kind == lot.kind) {
+            Some((_, next)) => next,
+            None => {
+                ordinal.push((lot.kind, 0));
+                &mut ordinal.last_mut().expect("just pushed").1
             }
+        };
+        let first_time = *next == 0 && alone(lot.kind);
+        let tabled = town::lot_names(lot.kind, first_time, *next)
+            .into_iter()
+            .enumerate()
+            .find(|(_, candidate)| {
+                !crate::realization::name_refused(rows.records, &row, None, candidate)
+            });
+        let offset = usize::from(first_time);
+        let tabled = tabled.map(|(at, candidate)| {
+            if at >= offset {
+                *next += at - offset + 1;
+            }
+            candidate
+        });
+        let lot_name = match tabled {
+            Some(candidate) => candidate,
+            None => loop {
+                let count = match dealt.iter_mut().find(|(kind, _)| *kind == lot.kind) {
+                    Some((_, count)) => {
+                        *count += 1;
+                        *count
+                    }
+                    None => {
+                        dealt.push((lot.kind, 1));
+                        1
+                    }
+                };
+                let candidate = town::lot_name(&name, lot.kind, count);
+                let key = natural_key(&candidate);
+                let taken = rows
+                    .records
+                    .first("locations", |other| {
+                        int(other, "story_id") == Some(story)
+                            && natural_key(string(other, "name")) == key
+                    })
+                    .is_some();
+                if !taken {
+                    break candidate;
+                }
+            },
         };
         let values = vec![
             ("story_id", Value::from(story)),

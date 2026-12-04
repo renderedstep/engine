@@ -116,6 +116,83 @@ pub fn placeholder_name(place: &Row, name: &str) -> bool {
         .is_some_and(|number| !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()))
 }
 
+/// `Location::RoomName::LIMIT`: a name this long or longer is refused.
+pub const ROOM_NAME_LIMIT: usize = 60;
+
+/// Whether `word` appears in `text` with no letter or digit either side.
+pub fn contains_word(text: &str, word: &str) -> bool {
+    let mut from = 0;
+    while let Some(at) = text[from..].find(word) {
+        let start = from + at;
+        let end = start + word.len();
+        let before = text[..start]
+            .chars()
+            .next_back()
+            .is_some_and(char::is_alphanumeric);
+        let after = text[end..]
+            .chars()
+            .next()
+            .is_some_and(char::is_alphanumeric);
+        if !before && !after {
+            return true;
+        }
+        from = start + word.chars().next().map_or(1, char::len_utf8);
+    }
+    false
+}
+
+/// `Location::RoomName#accept`'s test of a name for a room or building of
+/// `place`, `except` the row it is for: blank, a comma, `ROOM_NAME_LIMIT`
+/// long or longer, a placeholder, the place's own name in it, or a name
+/// the story already gives a place, a person or a thing.
+pub fn name_refused(records: &Records, place: &Row, except: Option<i64>, name: &str) -> bool {
+    if is_blank(name) || name.contains(',') || name.chars().count() >= ROOM_NAME_LIMIT {
+        return true;
+    }
+    if placeholder_name(place, name) {
+        return true;
+    }
+    let key = natural_key(name);
+    let place_key = natural_key(string(place, "name"));
+    if !place_key.is_empty() && contains_word(&key, &place_key) {
+        return true;
+    }
+    let story = int(place, "story_id");
+    let in_story = |location: Option<i64>| {
+        location
+            .and_then(|room| records.find("locations", room))
+            .is_some_and(|room| int(room, "story_id") == story)
+    };
+    let held = |who: Option<i64>| {
+        who.and_then(|who| records.find("characters", who))
+            .is_some_and(|who| int(who, "story_id") == story)
+    };
+    let places = records
+        .select("locations", |l| {
+            int(l, "story_id") == story && Some(id(l)) != except
+        })
+        .into_iter()
+        .map(|l| natural_key(string(l, "name")));
+    let people = records
+        .select("characters", |c| int(c, "story_id") == story)
+        .into_iter()
+        .flat_map(|c| {
+            [
+                natural_key(string(c, "fullname")),
+                natural_key(string(c, "nickname")),
+            ]
+        });
+    let things = records
+        .table("items")
+        .iter()
+        .filter(|item| in_story(int(item, "location_id")) || held(int(item, "character_id")))
+        .map(|item| natural_key(string(item, "name")));
+    places
+        .chain(people)
+        .chain(things)
+        .any(|taken| !taken.is_empty() && taken == key)
+}
+
 impl<'a> Realization<'a> {
     fn story(&self) -> &'a Row {
         self.records
@@ -358,8 +435,9 @@ impl<'a> Realization<'a> {
              the town together -- \"the <your name> of {name}\" -- so name the {shout} only,\n  \
              and never put the town's own name into it. A short noun phrase carrying the\n  \
              article English wants on it, 2 to 4 words: \"the tanners' row\", \"the long\n  \
-             street\", \"the well square\". Name it for what the plan above says this {kind}\n  \
-             is and for what you have just described along it. Never a comma in it{note}"
+             street\", \"the well square\" -- these show the form only; never use one. Name\n  \
+             it for what the plan above says this {kind} is and for what you have just\n  \
+             described along it. Never a comma in it{note}"
         )
     }
 
@@ -820,7 +898,7 @@ impl<'a> Realization<'a> {
             let wanted = self.slots.len() as i64;
             let schema =
                 match Plan::of(self.records, self.location).and_then(|plan| plan.outdoors()) {
-                    Some(kind) => schemas::detail_outdoors(wanted, kind),
+                    Some(kind) => schemas::detail_outdoors(wanted, kind, self.naming().is_some()),
                     None => schemas::detail(wanted),
                 };
             (schema, self.detail_prompt())

@@ -202,11 +202,18 @@ fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
         .filter(|room| !streets.contains(room) && *room != THE_SMITHY)
         .collect();
     assert!(!lots.is_empty());
+    let mut names = Vec::new();
     for lot in lots {
         let row = records.find("locations", lot).unwrap();
         let kind = text(row, "kind").unwrap();
         assert!(table.contains(&kind), "{kind}");
-        assert!(string(row, "name").starts_with(&format!("Thornwick {kind} ")));
+        let name = string(row, "name");
+        assert!(
+            name.starts_with("the ") && name.ends_with(&format!(" {kind}")),
+            "{name}"
+        );
+        assert!(!name.contains("Thornwick") && !name.contains(|c: char| c.is_ascii_digit()));
+        names.push(name.to_string());
         assert_eq!(
             string(row, "teaser"),
             format!(
@@ -224,6 +231,44 @@ fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
         assert_eq!(out.len(), 1);
         assert!(streets.contains(&out[0]));
     }
+    // One shop and one house are each "the" one; two smithies are counted,
+    // and neither is "the smithy", which The Smithy already is.
+    names.sort();
+    assert_eq!(
+        names,
+        [
+            "the first smithy",
+            "the house",
+            "the second smithy",
+            "the shop"
+        ]
+    );
+}
+
+/// A name the story already gives moves a lot to the next name of the
+/// table: with a place called "the house" in the story, the town's only
+/// house is the first house.
+#[test]
+fn a_lot_whose_name_is_taken_is_given_the_next_one() {
+    let (mut engine, story) = opened();
+    engine
+        .store()
+        .connection()
+        .execute(
+            "INSERT INTO locations (story_id, name, detail_level, created_at, updated_at) \
+             VALUES (?1, 'The House', 'stub', '2026-01-01', '2026-01-01')",
+            [story],
+        )
+        .unwrap();
+    engine.lay_out_towns(story, false).unwrap();
+    let records = engine.store().load().unwrap();
+    let houses: Vec<&str> = children(&records, THORNWICK)
+        .into_iter()
+        .map(|room| records.find("locations", room).unwrap())
+        .filter(|row| text(row, "kind") == Some("house"))
+        .map(|row| string(row, "name"))
+        .collect();
+    assert_eq!(houses, ["the first house"]);
 }
 
 /// Laid out twice from the same world, the town is the same row for row;
@@ -315,11 +360,11 @@ fn a_street_is_written_and_named_out_of_doors() {
         .collect();
     let outdoor_name = |kind: &str| {
         format!(
-            "What this {kind} is called -- ONLY when the instructions above ask you to name it. \
-             Leave this out entirely otherwise. A short noun phrase a player would type to walk \
-             into it, carrying the article English wants on it: \"the long street\". Never the \
-             name of the town it is in, never a name this story has already given to a place, a \
-             person or a thing, and never a comma."
+            "What this {kind} is called, as the instructions above ask. A short noun phrase a \
+             player would type to walk into it, carrying the article English wants on it: \"the \
+             long street\" -- this shows the form only; never use it. Never the name of the town \
+             it is in, never a name this story has already given to a place, a person or a \
+             thing, and never a comma."
         )
     };
     let mut kinds = Vec::new();
@@ -344,7 +389,15 @@ fn a_street_is_written_and_named_out_of_doors() {
             assert!(name.starts_with("What this room is called"), "{name}");
             assert!(name.contains("\"the counting room\""), "{name}");
         } else {
+            // Every street of the walk is asked its name, so the name is
+            // required.
             assert_eq!(name, outdoor_name(kind));
+            let required = &request["schema"]["schema"]["required"];
+            assert!(required.as_array().unwrap().contains(&Value::from("name")));
+            assert!(user.contains(
+                "\"the well square\" -- these show the form only; never use one. Name\n  it for \
+                 what the plan above says this"
+            ));
         }
     }
     assert_eq!(kinds, ["square", "street", "street", "street", "room"]);
@@ -384,7 +437,211 @@ fn a_street_is_told_its_shape_out_of_doors() {
         Plan::of(&records, square).unwrap().to_prompt(),
         "This square is 22 by 22 paces -- about 33 by 33 metres. It is part of Thornwick, \
          which is 40 by 40 paces across. Its ways out: The Shrine, which fronts it on the north \
-         side; to the east, Thornwick room 2; to the south, Thornwick room 4; a way out to The \
-         North Road, which is outside Thornwick. Those are every way out of this square."
+         side; a street to the east; a street to the south; a way out to The North Road, which \
+         is outside Thornwick. Those are every way out of this square."
+    );
+}
+
+/// One step of a walk through the town: the line typed, the room it
+/// writes, and the location answers it is given, each a name or none (the
+/// field left out), or `UNANSWERED` for a call that fails.
+fn naming_step(id: &str, typed: &str, answers: &[Option<&str>]) -> String {
+    let replies: String = answers
+        .iter()
+        .map(|answer| match answer {
+            Some(UNANSWERED) => "    - purpose: location\n      unavailable: true\n".to_string(),
+            name => format!(
+                "    - purpose: location\n      content:\n        description: A street.\n        \
+                 lore: It is old.\n{}        items: []\n        people: []\n",
+                name.map(|name| format!("        name: {name}\n"))
+                    .unwrap_or_default()
+            ),
+        })
+        .collect();
+    format!(
+        "- id: {id}\n  type: \"/move {typed}\"\n  browser:\n    token: {id}\n    realizes: {typed}\n    \
+         replies:\n{replies}    - purpose: arrival\n      unavailable: true\n"
+    )
+}
+
+/// What [`naming_step`] reads as a call that fails.
+const UNANSWERED: &str = "<unanswered>";
+
+/// Whether `text` holds a placeholder: a street's ("Thornwick room 2") or
+/// a lot's as lots were once named ("Thornwick house 1").
+fn placeholder_in(text: &str) -> Option<String> {
+    let mut words = text
+        .split(|c: char| c.is_whitespace() || c == '"' || c == '\\')
+        .filter(|word| !word.is_empty())
+        .peekable();
+    while let Some(word) = words.next() {
+        if word != "Thornwick" {
+            continue;
+        }
+        let mut ahead = words.clone();
+        if let (Some(sort), Some(number)) = (ahead.next(), ahead.next()) {
+            if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
+                return Some(format!("Thornwick {sort} {number}"));
+            }
+        }
+    }
+    None
+}
+
+/// A street or square whose answer names it with nothing the engine keeps
+/// (no name, a name with the town's in it, a name already taken) is asked
+/// the very same request once more, and takes that answer's name when it
+/// is kept; failing that, or when the second call fails, it takes the
+/// first free name of its closed list by the side of the town it lies on.
+/// No room of the walk is left under its placeholder, the facts paragraph
+/// says the name it took, and no request names another room by a
+/// placeholder.
+#[test]
+fn a_town_room_with_no_usable_name_is_asked_again_then_takes_a_closed_name() {
+    let source = format!(
+        "story: A Town of Three Streets\nsteps:\n{}{}{}{}",
+        naming_step("square", "Thornwick", &[None, Some("the Thornwick square")]),
+        naming_step(
+            "street-a",
+            "Thornwick room 2",
+            &[Some("the square"), Some("The Square")]
+        ),
+        naming_step("street-b", "Thornwick room 3", &[None, Some(UNANSWERED)]),
+        naming_step(
+            "street-c",
+            "Thornwick room 4",
+            &[Some("the square"), Some("the inn street")]
+        ),
+    );
+    let script = parity::Script::parse("names", &source).unwrap();
+    let mut engine = open_world(&world()).unwrap();
+    let recorded = parity::play_recording(&mut engine, &script)
+        .map_err(|(_, step, error)| format!("{step}: {error:?}"))
+        .unwrap();
+    let named: Vec<&str> = recorded
+        .iter()
+        .map(|step| step.dump["location"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        named,
+        [
+            "the square",
+            "the east street",
+            "the south street",
+            "the inn street"
+        ]
+    );
+    for (step, name) in recorded.iter().zip(&named) {
+        let asked: Vec<&Value> = step
+            .requests
+            .iter()
+            .filter(|request| request["purpose"] == "location")
+            .collect();
+        assert_eq!(asked.len(), 2, "{name}: one call, and the same once more");
+        assert_eq!(asked[0]["user"], asked[1]["user"], "{name}");
+        assert_eq!(asked[0]["schema"], asked[1]["schema"], "{name}");
+        let scenes = step.written["scenes"]["rows"].as_array().unwrap();
+        let told = scenes.last().unwrap()["description"].as_str().unwrap();
+        assert!(
+            told.starts_with(&format!("You arrive at {name}.")),
+            "{told}"
+        );
+        assert_eq!(placeholder_in(told), None, "{told}");
+    }
+    let records = engine.store().load().unwrap();
+    for room in streets(&records) {
+        let name = string(records.find("locations", room).unwrap(), "name");
+        assert!(placeholder_in(name).is_none(), "{name}");
+    }
+    for (step, typed) in recorded.iter().zip(script.steps.iter()) {
+        for request in &step.requests {
+            let mut user = request["user"].as_str().unwrap_or_default().to_string();
+            // The writer of a street is told the name it is asked to
+            // replace; no other room's placeholder reaches any request.
+            if request["purpose"] == "location" {
+                let line = "## The Place\nname: ";
+                let at = user.find(line).unwrap() + line.len();
+                let end = at + user[at..].find('\n').unwrap();
+                user.replace_range(at..end, "");
+            }
+            assert_eq!(placeholder_in(&user), None, "{}: {user}", typed.label());
+            assert_eq!(
+                placeholder_in(&request["schema"].to_string()),
+                None,
+                "{}",
+                typed.label()
+            );
+        }
+    }
+}
+
+/// A narrator is told a street nobody has named by its kind and the side it
+/// opens off, a lot by its kind, and anything else by its name.
+#[test]
+fn a_narrator_is_told_unnamed_streets_and_lots_by_kind() {
+    let (_engine, records) = laid();
+    let told = |here: i64| -> Vec<String> {
+        let here = records.find("locations", here).unwrap();
+        let mut ways: Vec<i64> = doorways_from(&records, id(here));
+        ways.sort_unstable();
+        ways.into_iter()
+            .map(|to| {
+                renderedstep_engine::town::way_out_name(
+                    &records,
+                    here,
+                    records.find("locations", to).unwrap(),
+                )
+            })
+            .collect()
+    };
+    let streets = streets(&records);
+    assert_eq!(
+        told(streets[0]),
+        [
+            "The North Road",
+            "The Shrine",
+            "a street to the east",
+            "a street to the south"
+        ]
+    );
+    assert_eq!(
+        told(streets[1]),
+        [
+            "The Smithy",
+            "a square to the west",
+            "a street to the south",
+            "a shop"
+        ]
+    );
+}
+
+/// A street the world file named is not asked for a name, and its schema's
+/// name field is the optional one it always was.
+#[test]
+fn a_named_street_is_not_asked_its_name() {
+    let (_engine, mut records) = laid();
+    let street = streets(&records)[1];
+    records.set("locations", street, "name", Value::from("the old street"));
+    let row = records.find("locations", street).unwrap();
+    let request = renderedstep_engine::realization::Realization {
+        records: &records,
+        location: row,
+        slots: Vec::new(),
+    }
+    .request(None);
+    let user = request["user"].as_str().unwrap();
+    assert!(!user.contains("NAME THIS"), "{user}");
+    let schema = &request["schema"]["schema"];
+    assert!(!schema["required"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from("name")));
+    assert_eq!(
+        schema["properties"]["name"]["description"],
+        "What this street is called -- ONLY when the instructions above ask you to name it. \
+         Leave this out entirely otherwise. A short noun phrase a player would type to walk \
+         into it, carrying the article English wants on it: \"the long street\". Never the name \
+         of the town it is in, never a name this story has already given to a place, a person \
+         or a thing, and never a comma."
     );
 }

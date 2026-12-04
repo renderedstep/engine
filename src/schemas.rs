@@ -696,8 +696,18 @@ pub fn detail(wanted: i64) -> Value {
 }
 
 /// [`detail`] for a street or square of a town (`town`), `kind` its sort:
-/// the same but for the name, which it describes out of doors.
-pub fn detail_outdoors(wanted: i64, kind: &str) -> Value {
+/// the same but for the name, which it describes out of doors, and which
+/// is required when the instructions ask for it (`naming`).
+pub fn detail_outdoors(wanted: i64, kind: &str, naming: bool) -> Value {
+    if naming {
+        return detail_with_name(
+            wanted,
+            format!(
+                "What this {kind} is called, as the instructions above ask. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the long street\" -- this shows the form only; never use it. Never the name of the town it is in, never a name this story has already given to a place, a person or a thing, and never a comma."
+            ),
+            true,
+        );
+    }
     detail_named(
         wanted,
         format!(
@@ -710,6 +720,11 @@ pub fn detail_outdoors(wanted: i64, kind: &str) -> Value {
 const ROOM_NAME: &str = "What this room is called -- ONLY when the instructions above ask you to name it. Leave this out entirely otherwise. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the counting room\". Never the name of the building it is in, never a name this story has already given to a room, a person or a thing, and never a comma.";
 
 fn detail_named(wanted: i64, name: String) -> Value {
+    detail_with_name(wanted, name, false)
+}
+
+/// [`detail_named`], its `name` field required when `required`.
+fn detail_with_name(wanted: i64, name: String, required: bool) -> Value {
     let person = object(
     None,
     vec![
@@ -785,11 +800,13 @@ fn detail_named(wanted: i64, name: String) -> Value {
         optional("people", people.max_items(MOST_PEOPLE))
     };
     let mut fields = prose_fields();
+    let name = string(&name).max(60);
     fields.extend([
-    optional(
-        "name",
-        string(&name).max(60),
-    ),
+    if required {
+        field("name", name)
+    } else {
+        optional("name", name)
+    },
     optional(
         "items",
         array(
