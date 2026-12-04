@@ -81,6 +81,7 @@ pub mod spot;
 pub mod stat_block;
 pub mod store;
 pub mod text;
+pub mod town;
 pub mod turn;
 pub mod volition;
 pub mod wear;

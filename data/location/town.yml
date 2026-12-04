@@ -1,0 +1,21 @@
+# The buildings a town's lots are dealt: what stands on every frontage of a
+# laid-out town that no building the world seeds takes. Owned by this engine
+# and read by `src/town.rs`; `src/data.rs` (`town()`) declares its shape and
+# refuses any other.
+#
+# Each key is a building of `location/kind.yml` and each value the weight it
+# is dealt with, one weighted draw a lot (`Roll::INTERIOR`, on the town's own
+# row). The word is written into the lot's teaser ("A house in Thornwick.")
+# and decides the rooms the lot is laid out with when somebody first walks
+# in, as any building's own kind does; no model picks it.
+#
+# The weights are a first cut for a town with no climate or terrain read
+# yet: mostly houses, then the trades a town lives on.
+---
+lots:
+  house: 10
+  shop: 3
+  workshop: 2
+  smithy: 1
+  inn: 1
+  warehouse: 1

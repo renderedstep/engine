@@ -137,11 +137,16 @@ pub const PLAYTHROUGH_FLOORS: &str = "playthrough_floors";
 /// it, and when it began.
 pub const PLAYTHROUGH_RESTS: &str = "playthrough_rests";
 
+/// A town's own layout numbers, one row per place laid out as a town
+/// (`town`): how many streets it is drawn with and whether it has a square.
+/// The game's migration adds it; a database from before it holds no town.
+pub const TOWNS: &str = "towns";
+
 /// Tables the engine loads only where the database has them: a database
 /// from before one was added reads as holding no rows of it. The engine
 /// writes only [`PLAYTHROUGH_FLOORS`] and [`PLAYTHROUGH_RESTS`] of them, and
 /// only where they are there.
-pub const OPTIONAL_LOADED: &[&str] = &[FLOORS, PLAYTHROUGH_FLOORS, PLAYTHROUGH_RESTS];
+pub const OPTIONAL_LOADED: &[&str] = &[FLOORS, PLAYTHROUGH_FLOORS, PLAYTHROUGH_RESTS, TOWNS];
 
 /// The shape of each table of [`OPTIONAL_LOADED`], as [`shape`] would state
 /// it, foreign keys included. [`shape`] leaves these facts out when every
@@ -203,6 +208,19 @@ pub const OPTIONAL_SHAPES: &[(&str, &[&str])] = &[
             "index playthrough_rests (location_id)",
             "index playthrough_rests (playthrough_id)",
             "index playthrough_rests (scene_id)",
+        ],
+    ),
+    (
+        TOWNS,
+        &[
+            "column towns.created_at datetime(6) not null pk=0",
+            "column towns.id integer not null pk=1",
+            "column towns.location_id integer not null pk=0",
+            "column towns.square boolean not null default FALSE pk=0",
+            "column towns.streets integer not null pk=0",
+            "column towns.updated_at datetime(6) not null pk=0",
+            "foreign key towns.location_id -> locations.id on update NO ACTION on delete CASCADE",
+            "index towns (location_id) unique",
         ],
     ),
 ];

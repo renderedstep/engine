@@ -269,6 +269,18 @@ impl<'a> Realization<'a> {
         let Some(plan) = Plan::of(self.records, self.location) else {
             return String::new();
         };
+        if let Some(kind) = plan.outdoors() {
+            return format!(
+                "## Where This {} Is\n\
+                 The game's own records of this {kind}, already decided and not yours to\n\
+                 change. Write the {kind} around them: do not contradict a measurement, and\n\
+                 do not give it a way out this list does not have.\n{}",
+                crate::text::upcase_first(kind),
+                plan.to_prompt()
+            )
+            .trim_end()
+            .to_string();
+        }
         format!(
             "## Where This Room Is\n\
              The game's own records of this room, already decided and not yours to\n\
@@ -284,6 +296,9 @@ impl<'a> Realization<'a> {
         let Some(place) = self.naming() else {
             return String::new();
         };
+        if crate::town::is_town(self.records, id(place)) {
+            return self.street_name_instruction(place);
+        }
         let name = string(place, "name");
         let named: Vec<&str> = self
             .records
@@ -310,6 +325,41 @@ impl<'a> Realization<'a> {
              store\", \"the harbourmaster's office\". Name it for what the floor plan above\n  \
              says this room is and for what you have just described standing in it. Never\n  \
              a comma in it{note}"
+        )
+    }
+
+    /// The naming line for a street or the square of a town (`town`): the
+    /// room's own sort and the town, and the town's streets already named.
+    fn street_name_instruction(&self, town: &Row) -> String {
+        let name = string(town, "name");
+        let kind = text(self.location, "kind").unwrap_or(crate::town::STREET);
+        let shout = kind.to_uppercase();
+        let named: Vec<&str> = self
+            .records
+            .select("locations", |row| {
+                int(row, "parent_location_id") == Some(id(town))
+                    && id(row) != id(self.location)
+                    && box_of(row).is_some()
+            })
+            .iter()
+            .map(|row| string(row, "name"))
+            .filter(|sibling| !is_blank(sibling) && !placeholder_name(town, sibling))
+            .collect();
+        let note = if named.is_empty() {
+            String::new()
+        } else {
+            format!(
+                ". Places in {name} that are already named, so do not reuse one: {}",
+                named.join("; ")
+            )
+        };
+        format!(
+            "\n- NAME THIS {shout}. It is one {kind} of {name}. The player reads the {kind} and\n  \
+             the town together -- \"the <your name> of {name}\" -- so name the {shout} only,\n  \
+             and never put the town's own name into it. A short noun phrase carrying the\n  \
+             article English wants on it, 2 to 4 words: \"the tanners' row\", \"the long\n  \
+             street\", \"the well square\". Name it for what the plan above says this {kind}\n  \
+             is and for what you have just described along it. Never a comma in it{note}"
         )
     }
 
@@ -767,10 +817,13 @@ impl<'a> Realization<'a> {
         } else if self.place() {
             (schemas::location_place(), self.detail_prompt())
         } else {
-            (
-                schemas::detail(self.slots.len() as i64),
-                self.detail_prompt(),
-            )
+            let wanted = self.slots.len() as i64;
+            let schema =
+                match Plan::of(self.records, self.location).and_then(|plan| plan.outdoors()) {
+                    Some(kind) => schemas::detail_outdoors(wanted, kind),
+                    None => schemas::detail(wanted),
+                };
+            (schema, self.detail_prompt())
         };
         json!({
             "system": data::location_generator("system_prompt"),

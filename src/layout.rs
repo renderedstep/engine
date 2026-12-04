@@ -149,7 +149,8 @@ pub struct LaidOut {
 }
 
 /// Every room of `story` that stands on its own and has no layout yet, in
-/// id order, as it would be laid out: its box from [`own_box`], and a spot,
+/// id order, but a town, whose streets are laid out inside it instead
+/// (`town`), as it would be laid out: its box from [`own_box`], and a spot,
 /// as `Placement` rolls one in the world, for each of the world's own
 /// things lying loose on its floor and each person in it but the
 /// protagonist, whose spot is never kept. A thing on or in a piece keeps no
@@ -160,7 +161,9 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
     let unplaced = |row: &Row| int(row, "x").is_none() || int(row, "y").is_none();
     records
         .select("locations", |row| {
-            int(row, "story_id") == Some(story) && wants_one(row)
+            int(row, "story_id") == Some(story)
+                && wants_one(row)
+                && !crate::town::is_town(records, id(row))
         })
         .into_iter()
         .map(|room| {

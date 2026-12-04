@@ -15,6 +15,7 @@
 //! a new one, but never a new door into a room already written. A building
 //! is laid out into rooms as it is written, and walked into at its entry.
 
+use super::super::doorway::{self, Rows};
 use super::{model, Turn};
 use crate::cast;
 use crate::danger;
@@ -55,15 +56,6 @@ const ROOM_NAME_LIMIT: usize = 60;
 
 /// `Location::Population::BANDS`' words.
 const POPULATION_WORDS: [&str; 3] = ["nobody", "a person or two", "a crowd"];
-
-/// `LocationConnection::DISTANCES` and `TRAVEL_METHODS`' words.
-const DISTANCES: [&str; 5] = [
-    "adjacent",
-    "a short walk",
-    "across the district",
-    "a long journey",
-    "days away",
-];
 
 /// `Character::Registry::PERSON_LIMITS`, in the order the sheet is read.
 const PERSON_LIMITS: [(&str, usize); 12] = [
@@ -345,6 +337,10 @@ impl Turn<'_, '_> {
     /// Writes a room out in full, if nobody has, and hands back the agent
     /// that paid for it, for the turn's scene to claim.
     pub(super) fn realize(&mut self, location: i64) -> Result<Option<Agent>, Error> {
+        if crate::town::is_town(&self.m.records, location) {
+            self.lay_out_town(location)?;
+            return Ok(None);
+        }
         let row = self.location(location)?;
         let pending = !checkpoint(&row).is_empty();
         if text(&row, "detail_level") == Some("realized") && !pending {
@@ -363,6 +359,32 @@ impl Turn<'_, '_> {
         self.write_detail(location, &mut agent)?;
         self.write_exits(location, &mut agent)?;
         Ok(Some(agent))
+    }
+
+    /// A town is never written: nothing describes it but its streets. The
+    /// first time anybody walks into one the world's loader left unlaid,
+    /// it is laid out here with no model, exactly as the loader would have
+    /// (`turn::town`), and walked into at its first street.
+    fn lay_out_town(&mut self, location: i64) -> Result<(), Error> {
+        self.m.store.savepoint()?;
+        let laid = super::super::town::lay_out(&mut self.rows(), location);
+        let laid = match laid {
+            Ok(laid) => {
+                self.m.store.release()?;
+                laid
+            }
+            Err(error) => {
+                self.m.store.rollback_to();
+                return Err(error);
+            }
+        };
+        for room in laid
+            .iter()
+            .flat_map(|town| town.streets.iter().chain(&town.lots))
+        {
+            self.bind(Bound::Place, *room)?;
+        }
+        Ok(())
     }
 
     /// A conversation picked up from a checkpoint replays the room's written
@@ -1146,6 +1168,14 @@ impl Turn<'_, '_> {
             .map(|_| ())
     }
 
+    /// The database and the records, to write both together.
+    fn rows(&mut self) -> Rows<'_> {
+        Rows {
+            store: self.m.store,
+            records: &mut self.m.records,
+        }
+    }
+
     /// `#connect!` with the columns a moved doorway carries (`carried`);
     /// the doorway written, or none when it was already there.
     fn connect_carrying(
@@ -1156,34 +1186,7 @@ impl Turn<'_, '_> {
         method: &str,
         carried: Vec<(&'static str, Value)>,
     ) -> Result<Option<i64>, Error> {
-        let exists = self
-            .m
-            .records
-            .first("location_connections", |edge| {
-                int(edge, "location_id") == Some(from)
-                    && int(edge, "connected_location_id") == Some(to)
-            })
-            .is_some();
-        if exists {
-            return Ok(None);
-        }
-        if !DISTANCES.contains(&distance)
-            || crate::arrival::travel_minutes(distance, method).is_none()
-        {
-            return Err(model(Failure::Rejected(format!(
-                "an exit labelled {distance:?} by {method:?} is not one the engine can walk"
-            ))));
-        }
-        let mut values = vec![
-            ("location_id", Value::from(from)),
-            ("connected_location_id", Value::from(to)),
-            ("distance", Value::from(distance)),
-            ("travel_method", Value::from(method)),
-        ];
-        let time = super::super::travel_time(&values);
-        values.push(("time_to_travel", time));
-        values.extend(carried);
-        Ok(Some(id(&self.m.insert("location_connections", values)?)))
+        doorway::connect_carrying(&mut self.rows(), from, to, distance, method, carried)
     }
 
     /// `#connect_exit!`.
@@ -1533,62 +1536,7 @@ impl Turn<'_, '_> {
         if doorstep.is_empty() {
             return Ok(());
         }
-        let mut ways: Vec<(i64, String, String)> = Vec::new();
-        for edge in self.m.records.select("location_connections", |edge| {
-            int(edge, "location_id") == Some(location)
-                || int(edge, "connected_location_id") == Some(location)
-        }) {
-            let far = if int(edge, "location_id") == Some(location) {
-                int(edge, "connected_location_id")
-            } else {
-                int(edge, "location_id")
-            };
-            let Some(far) = far else { continue };
-            if !ways.iter().any(|(known, _, _)| *known == far) {
-                ways.push((
-                    far,
-                    string(edge, "distance").to_string(),
-                    string(edge, "travel_method").to_string(),
-                ));
-            }
-        }
-        for (neighbour, distance, method) in ways {
-            let sides = [(location, neighbour), (neighbour, location)]
-                .map(|(from, to)| self.doorway_side(from, to, (to, from)));
-            for toll in sides.iter().flat_map(|side| &side.tolls) {
-                self.m.update(
-                    "playthrough_tolls",
-                    *toll,
-                    vec![("location_connection_id", Value::Null)],
-                )?;
-            }
-            let doomed: Vec<i64> = self
-                .m
-                .records
-                .select("location_connections", |edge| {
-                    let (from, to) = (int(edge, "location_id"), int(edge, "connected_location_id"));
-                    (from == Some(location) && to == Some(neighbour))
-                        || (from == Some(neighbour) && to == Some(location))
-                })
-                .iter()
-                .map(|edge| id(edge))
-                .collect();
-            for edge in doomed {
-                for passage in self
-                    .m
-                    .records
-                    .select("playthrough_passages", |passage| {
-                        int(passage, "location_connection_id") == Some(edge)
-                    })
-                    .into_iter()
-                    .map(id)
-                    .collect::<Vec<_>>()
-                {
-                    self.m.records.remove("playthrough_passages", passage);
-                }
-                self.m.store.delete("location_connections", edge)?;
-                self.m.records.remove("location_connections", edge);
-            }
+        for (neighbour, distance, method) in doorway::ways_of(&self.m.records, location) {
             let down = way_down
                 .filter(|(_, down)| {
                     neighbour == *down
@@ -1600,103 +1548,25 @@ impl Turn<'_, '_> {
                             == Some(*down)
                 })
                 .map(|(room, _)| room);
-            let room = match down {
-                Some(room) => Some(room).filter(|room| self.exits_from(*room) < MAX_EXITS),
-                None => doorstep
-                    .iter()
-                    .copied()
-                    .find(|room| self.exits_from(*room) < MAX_EXITS),
-            };
-            let Some(room) = room else {
-                continue;
-            };
-            let [outward, inward] = sides;
-            for ((from, to), side) in [((room, neighbour), outward), ((neighbour, room), inward)] {
-                let Some(written) =
-                    self.connect_carrying(from, to, &distance, &method, side.values)?
-                else {
-                    continue;
-                };
-                for mut opening in side.passages {
-                    opening.push(("location_connection_id", Value::from(written)));
-                    self.m.insert("playthrough_passages", opening)?;
-                }
-                for toll in side.tolls {
-                    self.m.update(
-                        "playthrough_tolls",
-                        toll,
-                        vec![("location_connection_id", Value::from(written))],
-                    )?;
-                }
-            }
+            let doorstep = &doorstep;
+            doorway::move_doorway(
+                &mut self.rows(),
+                location,
+                neighbour,
+                (&distance, &method),
+                |rows| match down {
+                    Some(room) => {
+                        Some(room).filter(|room| rows.exits_from(*room) < MAX_EXITS as usize)
+                    }
+                    None => doorstep
+                        .iter()
+                        .copied()
+                        .find(|room| rows.exits_from(*room) < MAX_EXITS as usize),
+                },
+            )?;
         }
         Ok(())
     }
-
-    /// One side of a doorway about to be moved, `from` to `to`: its barrier,
-    /// its key, its hazard, and the passages and tolls of every game that
-    /// went through it. A side that was never written is made from the way
-    /// back (`back`), with no hazard and nothing gone through it.
-    fn doorway_side(&self, from: i64, to: i64, back: (i64, i64)) -> Side {
-        let row = |(from, to): (i64, i64)| {
-            self.m
-                .records
-                .first("location_connections", |edge| {
-                    int(edge, "location_id") == Some(from)
-                        && int(edge, "connected_location_id") == Some(to)
-                })
-                .cloned()
-        };
-        let own = row((from, to));
-        let Some(source) = own.clone().or_else(|| row(back)) else {
-            return Side::default();
-        };
-        let mut columns = vec!["barrier", "key_template_id"];
-        if own.is_some() {
-            columns.extend(["hazard", "hazard_die"]);
-        }
-        let values = columns
-            .into_iter()
-            .map(|column| (column, source.get(column).cloned().unwrap_or(Value::Null)))
-            .collect();
-        let Some(own) = own else {
-            return Side {
-                values,
-                ..Side::default()
-            };
-        };
-        let through = |table: &str| {
-            self.m.records.select(table, |row| {
-                int(row, "location_connection_id") == Some(id(&own))
-            })
-        };
-        Side {
-            values,
-            passages: through("playthrough_passages")
-                .into_iter()
-                .map(|passage| {
-                    super::super::PASSAGE_COLUMNS
-                        .iter()
-                        .map(|column| {
-                            (
-                                *column,
-                                passage.get(*column).cloned().unwrap_or(Value::Null),
-                            )
-                        })
-                        .collect()
-                })
-                .collect(),
-            tolls: through("playthrough_tolls").into_iter().map(id).collect(),
-        }
-    }
-}
-
-/// One side of a doorway as `#open_the_way_in!` moves it onto a room.
-#[derive(Default)]
-struct Side {
-    values: Vec<(&'static str, Value)>,
-    passages: Vec<Vec<(&'static str, Value)>>,
-    tolls: Vec<i64>,
 }
 
 /// A value as Ruby's `to_s` writes it: a string itself, null empty.

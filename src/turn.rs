@@ -32,10 +32,12 @@ use serde_json::Value;
 
 pub mod chooser;
 mod divide;
+mod doorway;
 mod notice;
 mod search;
 mod snap;
 mod told;
+pub mod town;
 pub use told::{Fixed, Turn, Turned};
 
 /// `Character::ABILITIES`, in order: a check's sequence is its place here.
@@ -807,7 +809,9 @@ impl<'s> Mechanics<'s> {
     }
 
     /// `Location::Interior.way_in`: a laid-out place is walked into at its
-    /// entry room, and anything else at itself.
+    /// entry room, its first room with a box, and anything else at itself.
+    /// A town's buildings are places inside it with no box of their own,
+    /// and never its way in.
     fn way_in(&self, location: i64) -> i64 {
         let Some(place) = self.records.find("locations", location) else {
             return location;
@@ -819,7 +823,7 @@ impl<'s> Mechanics<'s> {
         }
         self.records
             .first("locations", |room| {
-                int(room, "parent_location_id") == Some(location)
+                int(room, "parent_location_id") == Some(location) && plan::box_of(room).is_some()
             })
             .map_or(location, id)
     }

@@ -458,6 +458,44 @@ impl Engine {
         })
     }
 
+    /// Lays out every town of a story that has no streets yet (a place with
+    /// a `towns` row, [`crate::town`]): its streets and square, their
+    /// doorways, its ways in and anchored buildings moved onto them, and a
+    /// lot on every frontage left, in one transaction; with `dry_run`, says
+    /// what it would lay out and writes nothing. Asks no model. Run again,
+    /// it finds nothing to do. A world's loader runs it before
+    /// [`Engine::lay_out_rooms`]; a town it leaves unlaid is laid out the
+    /// same on the turn somebody first walks into it.
+    pub fn lay_out_towns(
+        &mut self,
+        story: i64,
+        dry_run: bool,
+    ) -> Result<Vec<crate::turn::town::LaidTown>, Error> {
+        let store = &self.store;
+        let work = || {
+            let mut records = store.load()?;
+            if records.find("stories", story).is_none() {
+                return Err(Error::NoSuchStory(format!("#{story}")));
+            }
+            crate::turn::town::lay_out_all(
+                &mut crate::turn::town::Rows {
+                    store,
+                    records: &mut records,
+                },
+                story,
+            )
+        };
+        if !dry_run {
+            return transaction(store, work);
+        }
+        guarded(|| {
+            store.begin()?;
+            let result = panic::catch_unwind(AssertUnwindSafe(work));
+            store.rollback();
+            result.unwrap_or_else(|panicked| panic::resume_unwind(panicked))
+        })
+    }
+
     /// Gives every thing of a story, in the world and in each of its games,
     /// that names no place on a body but whose name the kits' `wear` table
     /// reads as a garment its place ([`crate::wear::unmarked`]), in one

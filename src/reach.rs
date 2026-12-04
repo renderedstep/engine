@@ -101,12 +101,16 @@ pub fn step_back(room: &Box, from: Spot, away: Spot) -> Result<Spot, Refused> {
 
 /// Every place of a story the party could stand in that has no layout, so
 /// that no spot in it can be measured: neither a box of its own nor a
-/// footprint whose rooms are walked into instead. A warning only: nothing
-/// plays differently for it.
+/// footprint whose rooms are walked into instead, nor a town whose streets
+/// are (`crate::town`), which has its footprint once they are laid out. A
+/// warning only: nothing plays differently for it.
 pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
     records
         .select("locations", |row| {
-            int(row, "story_id") == Some(story) && box_of(row).is_none() && !interior(row)
+            int(row, "story_id") == Some(story)
+                && box_of(row).is_none()
+                && !interior(row)
+                && !crate::town::is_town(records, id(row))
         })
         .into_iter()
         .map(|room| Finding {
