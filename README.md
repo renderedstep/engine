@@ -62,7 +62,7 @@ rule rewrites them here, and the game vendors them at the commit it pins.
 | `schemas` | the `RubyLLM::Schema` classes a request carries | each schema's `to_json_schema` output, key for key |
 | `identity` | `Eval::RequestIdentity` | the canonical form of a set of requests and its 16-hex digest |
 | `arrival` | `Scene::Generator`, `Scene::ArrivalContext` | the arrival writer's request for walking into a place |
-| `realization` | `Location::Generator`, `Character::Desires.instructions` | the room writer's detail and exits requests; for a street or square of a town (`town`), its plan block, its naming line and its detail schema's `name` description are said of that street or square instead of a room |
+| `realization` | `Location::Generator`, `Character::Desires.instructions` | the room writer's detail and exits requests; for a street or square of a town (`town`), its plan block, its naming line and its detail schema's `name` description are said of that street or square instead of a room, and its plan block, like a lot's teaser, is followed by one sentence of what the town holds, counted from its laid-out rows (`town::facts`) |
 | `dialogue` | `InteractionAgent`, `Character#interaction_instructions`, `Playthrough::NpcAction` | the character pass and narrator pass of one exchange |
 | `clock` | Rails' datetime columns | a stored time as whole seconds since the epoch, and back |
 | `store` | the schema `db/schema.rb` describes | the database on a connection of its own: the schema version and the shape of every table it touches checked, every table the loop reads loaded as records, a row inserted or updated |

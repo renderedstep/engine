@@ -416,6 +416,110 @@ pub fn fallback_names(kind: &str, side: &str) -> Vec<String> {
         .collect()
 }
 
+/// "a street", "3 streets"; "a smithy", "2 smithies"; "a barracks", "2
+/// barracks".
+fn counted(count: usize, noun: &str) -> String {
+    if count == 1 {
+        return by_kind(noun);
+    }
+    let plural =
+        if noun.ends_with("ss") || ["sh", "ch", "x", "z"].iter().any(|end| noun.ends_with(end)) {
+            format!("{noun}es")
+        } else if noun.ends_with('s') {
+            noun.to_string()
+        } else if let Some(stem) = noun
+            .strip_suffix('y')
+            .filter(|stem| !stem.ends_with(['a', 'e', 'i', 'o', 'u']))
+        {
+            format!("{stem}ies")
+        } else {
+            format!("{noun}s")
+        };
+    format!("{count} {plural}")
+}
+
+/// One sentence of what the town `town` (its own row) holds, counted from
+/// its laid-out rows and never from a model's answer: its streets, whether
+/// it has a square, and the buildings its streets lead into, by kind, most
+/// first and then by word ("Thornwick has 3 streets and a square, and 9
+/// buildings: 5 houses, 2 shops, an inn and a temple."). A building with no
+/// kind is counted among "others". The writer of a street, the square or a
+/// lot of the town reads it; none before the town is laid out.
+pub fn facts(records: &Records, town: &Row) -> Option<String> {
+    let rooms = records.select("locations", |room| {
+        int(room, "parent_location_id") == Some(id(town)) && box_of(room).is_some()
+    });
+    if rooms.is_empty() {
+        return None;
+    }
+    let squares = rooms
+        .iter()
+        .filter(|room| text(room, "kind") == Some(SQUARE))
+        .count();
+    let streets = rooms.len() - squares;
+    let mut buildings: Vec<i64> = rooms
+        .iter()
+        .flat_map(|room| {
+            records.select("location_connections", |edge| {
+                int(edge, "location_id") == Some(id(room))
+            })
+        })
+        .filter_map(|edge| building_of(records, int(edge, "connected_location_id")?))
+        .collect();
+    buildings.sort_unstable();
+    buildings.dedup();
+    let mut kinds: Vec<(&str, usize)> = Vec::new();
+    let mut others = 0;
+    for building in &buildings {
+        match records
+            .find("locations", *building)
+            .and_then(|row| text(row, "kind"))
+            .filter(|kind| !kind.trim().is_empty())
+        {
+            Some(kind) => match kinds.iter_mut().find(|(seen, _)| *seen == kind) {
+                Some((_, count)) => *count += 1,
+                None => kinds.push((kind, 1)),
+            },
+            None => others += 1,
+        }
+    }
+    kinds.sort_by(|(a, m), (b, n)| n.cmp(m).then(a.cmp(b)));
+    let mut ways: Vec<String> = Vec::new();
+    if streets > 0 {
+        ways.push(counted(streets, STREET));
+    }
+    if squares > 0 {
+        ways.push(counted(squares, SQUARE));
+    }
+    let mut kinds: Vec<String> = kinds
+        .into_iter()
+        .map(|(kind, count)| counted(count, kind))
+        .collect();
+    if others > 0 {
+        kinds.push(if others == 1 {
+            "one other".to_string()
+        } else {
+            format!("{others} others")
+        });
+    }
+    let buildings = match kinds.split_last() {
+        None => "no buildings".to_string(),
+        Some((last, rest)) => {
+            let listed = if rest.is_empty() {
+                last.clone()
+            } else {
+                format!("{} and {last}", rest.join(", "))
+            };
+            format!("{}: {listed}", counted(buildings.len(), "building"))
+        }
+    };
+    Some(format!(
+        "{} has {}, and {buildings}.",
+        string(town, "name"),
+        ways.join(" and ")
+    ))
+}
+
 /// "A" or "An", by the word's first letter.
 fn capital_article(word: &str) -> &'static str {
     match indefinite_article(word) {
@@ -644,6 +748,20 @@ mod tests {
             assert_eq!(side, frontage_side(3, building, &["east", "south"]));
             assert!(WALLS.contains(&frontage_side(3, building, &[])));
         }
+    }
+
+    #[test]
+    fn a_count_is_said_with_its_article_or_its_plural() {
+        assert_eq!(counted(1, "street"), "a street");
+        assert_eq!(counted(1, "inn"), "an inn");
+        assert_eq!(counted(3, "street"), "3 streets");
+        assert_eq!(counted(2, "smithy"), "2 smithies");
+        assert_eq!(counted(2, "factory"), "2 factories");
+        assert_eq!(counted(2, "apartment block"), "2 apartment blocks");
+        assert_eq!(counted(2, "fortress"), "2 fortresses");
+        assert_eq!(counted(2, "barracks"), "2 barracks");
+        assert_eq!(counted(2, "bathhouse"), "2 bathhouses");
+        assert_eq!(counted(12, "house"), "12 houses");
     }
 
     #[test]

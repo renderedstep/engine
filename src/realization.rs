@@ -347,13 +347,21 @@ impl<'a> Realization<'a> {
             return String::new();
         };
         if let Some(kind) = plan.outdoors() {
+            // The town's own count goes after the sentence naming the town.
+            let mut said = plan.sentences();
+            if let Some(facts) = self
+                .parent()
+                .and_then(|town| crate::town::facts(self.records, town))
+            {
+                said.insert(2.min(said.len()), facts);
+            }
             return format!(
                 "## Where This {} Is\n\
                  The game's own records of this {kind}, already decided and not yours to\n\
                  change. Write the {kind} around them: do not contradict a measurement, and\n\
                  do not give it a way out this list does not have.\n{}",
                 crate::text::upcase_first(kind),
-                plan.to_prompt()
+                said.join(" ")
             )
             .trim_end()
             .to_string();
@@ -722,8 +730,14 @@ impl<'a> Realization<'a> {
 
     /// `#detail_prompt`.
     pub fn detail_prompt(&self) -> String {
+        // A lot of a town is told the town's own count under its teaser.
+        let town = crate::town::lot_kind(self.records, self.location)
+            .and(self.parent())
+            .and_then(|town| crate::town::facts(self.records, town))
+            .map(|facts| format!("town: {facts}\n"))
+            .unwrap_or_default();
         let place = format!(
-            "## The Place\nname: {}\nteaser: {}\n",
+            "## The Place\nname: {}\nteaser: {}\n{town}",
             string(self.location, "name"),
             string(self.location, "teaser")
         );

@@ -480,7 +480,14 @@ fn placeholder_in(text: &str) -> Option<String> {
         }
         let mut ahead = words.clone();
         if let (Some(sort), Some(number)) = (ahead.next(), ahead.next()) {
-            if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
+            // A placeholder's middle word is "room" or a lot's kind, never
+            // a verb as in "Thornwick has 3 streets".
+            let placed = sort == "room"
+                || renderedstep_engine::data::location_town()
+                    .lots
+                    .iter()
+                    .any(|(kind, _)| kind == sort);
+            if placed && !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
                 return Some(format!("Thornwick {sort} {number}"));
             }
         }
@@ -644,4 +651,102 @@ fn a_named_street_is_not_asked_its_name() {
          of the town it is in, never a name this story has already given to a place, a person \
          or a thing, and never a comma."
     );
+}
+
+/// What the town holds, counted from its laid-out rows.
+const THORNWICK_FACTS: &str = "Thornwick has 3 streets and a square, and 7 buildings: 3 \
+                               smithies, a house, an inn, a shop and a temple.";
+
+fn realization_user(records: &Records, location: i64) -> String {
+    renderedstep_engine::realization::Realization {
+        records,
+        location: records.find("locations", location).unwrap(),
+        slots: Vec::new(),
+    }
+    .request(None)["user"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+/// The writer of a street, the square and a lot is told the town's own
+/// count in one sentence: a street after the sentence naming its town, a
+/// lot under its teaser. A building the world seeds, the narrator's plan
+/// and every other request of the walk are told nothing of it.
+#[test]
+fn a_street_and_a_lot_are_told_what_the_town_holds_and_nothing_else_is() {
+    let (_engine, records) = laid();
+    let town = records.find("locations", THORNWICK).unwrap();
+    assert_eq!(
+        renderedstep_engine::town::facts(&records, town).as_deref(),
+        Some(THORNWICK_FACTS)
+    );
+    let streets = streets(&records);
+    for street in &streets {
+        let user = realization_user(&records, *street);
+        assert!(
+            user.contains(&format!(
+                "It is part of Thornwick, which is 40 by 40 paces across. {THORNWICK_FACTS} \
+                 Its ways out: "
+            )),
+            "{user}"
+        );
+        assert_eq!(user.matches("Thornwick has").count(), 1);
+        let row = records.find("locations", *street).unwrap();
+        assert!(!Plan::of(&records, row)
+            .unwrap()
+            .to_prompt()
+            .contains("Thornwick has"));
+    }
+    let lots: Vec<i64> = children(&records, THORNWICK)
+        .into_iter()
+        .filter(|room| !streets.contains(room) && *room != THE_SMITHY)
+        .collect();
+    assert_eq!(lots.len(), 4);
+    for lot in lots {
+        let user = realization_user(&records, lot);
+        let teaser = string(records.find("locations", lot).unwrap(), "teaser");
+        assert!(
+            user.contains(&format!(
+                "teaser: {teaser}\ntown: {THORNWICK_FACTS}\n\n## Instructions\n"
+            )),
+            "{user}"
+        );
+        assert_eq!(user.matches("Thornwick has").count(), 1);
+    }
+    for anchor in [THE_SHRINE, THE_INN, THE_SMITHY] {
+        let user = realization_user(&records, anchor);
+        assert!(!user.contains("Thornwick has"), "{user}");
+        assert!(!user.contains("\ntown: "), "{user}");
+    }
+    let walked: Value = serde_json::from_str(
+        &std::fs::read_to_string(parity_dir().join(format!("records/{SCRIPT}.json"))).unwrap(),
+    )
+    .unwrap();
+    let told: Vec<String> = walked["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|step| step["requests"].as_array().unwrap())
+        .filter(|request| request.to_string().contains("Thornwick has"))
+        .map(|request| {
+            let user = request["user"].as_str().unwrap();
+            assert_eq!(request["purpose"], "location");
+            ["square", "street"]
+                .into_iter()
+                .find(|kind| user.contains(&format!("## Where This {} Is", upcase_first(kind))))
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    assert_eq!(told, ["square", "street", "street", "street"]);
+}
+
+/// A town with no streets laid out yet holds nothing to count.
+#[test]
+fn a_town_not_yet_laid_out_is_told_nothing() {
+    let (engine, _story) = opened();
+    let records = engine.store().load().unwrap();
+    let town = records.find("locations", THORNWICK).unwrap();
+    assert_eq!(renderedstep_engine::town::facts(&records, town), None);
 }
