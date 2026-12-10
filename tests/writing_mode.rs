@@ -469,3 +469,51 @@ fn the_migration_opens_whole_and_is_refused_halfway() {
         "the old key beside the new is not the migration"
     );
 }
+
+/// Run in development, Rails ends every statement with its query log tags,
+/// which SQLite keeps in the index's SQL after the condition. The
+/// migration still reads whole, with that comment or a line comment; a
+/// different condition is still a difference.
+#[test]
+fn a_comment_after_a_partial_index_condition_is_not_part_of_it() {
+    for comment in [
+        " /*application='TextAdventure'*/",
+        "/*application='TextAdventure'*/ /* another */ ",
+        " -- application='TextAdventure'\n",
+    ] {
+        let migration = MIGRATION
+            .replace(
+                "WHERE character_id IS NULL;",
+                &format!("WHERE character_id IS NULL{comment};"),
+            )
+            .replace(
+                "WHERE character_id IS NOT NULL;",
+                &format!("WHERE character_id IS NOT NULL{comment};"),
+            );
+        assert_ne!(migration, MIGRATION);
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(&format!("{}{migration}", world()))
+            .unwrap();
+        let sql: String = conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE name = 'index_playthrough_paragraphs_on_line'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(sql.contains("application='TextAdventure'"), "{sql}");
+        Store::from_connection(conn).expect(comment);
+    }
+
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
+    conn.execute_batch(&format!(
+        "{}{} /*application='TextAdventure'*/",
+        world(),
+        MIGRATION.replace("WHERE character_id IS NOT NULL;", "WHERE id > 0;")
+    ))
+    .unwrap();
+    assert!(matches!(
+        Store::from_connection(conn),
+        Err(Error::SchemaChanged { .. })
+    ));
+}

@@ -324,7 +324,7 @@ pub fn shape(conn: &Connection) -> Result<Vec<String>, Error> {
             let condition = match (partial, sql) {
                 (true, Some(sql)) => sql
                     .find(" WHERE ")
-                    .map_or(String::new(), |at| sql[at..].to_string()),
+                    .map_or(String::new(), |at| format!(" {}", uncommented(&sql[at..]))),
                 _ => String::new(),
             };
             facts.push(format!(
@@ -395,6 +395,28 @@ pub fn shape(conn: &Connection) -> Result<Vec<String>, Error> {
     }
     facts.sort();
     Ok(facts)
+}
+
+/// A partial index's condition as it reads, less the comments SQLite keeps
+/// after it in `sqlite_master.sql` and the space around it: Rails' query
+/// log tags end every statement it runs in development with one
+/// (`/*application='...'*/`), so the same migration reads the same in
+/// every environment.
+fn uncommented(condition: &str) -> &str {
+    let mut condition = condition.trim();
+    loop {
+        let last_line = condition.rfind('\n').map_or(0, |at| at + 1);
+        if condition.ends_with("*/") {
+            match condition.rfind("/*") {
+                Some(open) => condition = condition[..open].trim_end(),
+                None => return condition,
+            }
+        } else if let Some(dash) = condition[last_line..].find("--") {
+            condition = condition[..last_line + dash].trim_end();
+        } else {
+            return condition;
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
