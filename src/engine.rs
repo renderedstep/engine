@@ -8,7 +8,7 @@
 //! could not be rescued.
 
 use crate::glance::Glance;
-use crate::narrates::{self, Consent, FactsCard, WouldAsk};
+use crate::narrates::{self, Consent, FactsCard, Revise, WouldAsk};
 use crate::outcome::{Outcome, State};
 use crate::playthrough::{Game, Mode};
 use crate::records::{flag, id, int, text};
@@ -69,6 +69,23 @@ pub enum Error {
         playthrough: i64,
         scene: i64,
     },
+    /// A call that belongs to the owner's own games, made of a game with an
+    /// invited player (`playthroughs.player_id`). Nothing was written.
+    Invited {
+        playthrough: i64,
+    },
+    /// The scene holds no draft a model wrote for this game
+    /// ([`narrates::draft`]), so there is nothing to keep, edit or rewrite.
+    /// Nothing was written.
+    NoDraft {
+        playthrough: i64,
+        scene: i64,
+    },
+    /// An edit or a rewrite with no words in it. Nothing was written.
+    NoWords {
+        playthrough: i64,
+        scene: i64,
+    },
 }
 
 impl std::fmt::Display for Error {
@@ -100,6 +117,18 @@ impl std::fmt::Display for Error {
             Error::NotChosen { playthrough, scene } => write!(
                 f,
                 "scene {scene} is not one the game chose in playthrough {playthrough}"
+            ),
+            Error::Invited { playthrough } => write!(
+                f,
+                "playthrough {playthrough} has an invited player, and only the owner's own games keep their drafts"
+            ),
+            Error::NoDraft { playthrough, scene } => write!(
+                f,
+                "scene {scene} holds no draft a model wrote in playthrough {playthrough}"
+            ),
+            Error::NoWords { playthrough, scene } => write!(
+                f,
+                "no words were given for scene {scene} in playthrough {playthrough}"
             ),
         }
     }
@@ -629,23 +658,69 @@ impl Engine {
             if let Some(consent) = consent {
                 values.push(("consent", Value::from(consent.as_str())));
             }
-            match narrates::paragraph(&records, scene).map(id) {
-                Some(kept) => {
-                    values.push(("audit", Value::Null));
-                    store.update("playthrough_paragraphs", kept, &values)?;
-                    Ok(kept)
-                }
-                None => {
-                    values.extend([
-                        ("playthrough_id", Value::from(playthrough)),
-                        ("scene_id", Value::from(scene)),
-                        ("author", Value::from(narrates::PLAYER)),
-                    ]);
-                    store
-                        .insert("playthrough_paragraphs", &values)
-                        .map(|row| id(&row))
-                }
+            keep_row(store, &records, playthrough, scene, values)
+        })
+    }
+
+    /// Writing mode: keeps what the owner did with a model's draft of a
+    /// paragraph of their own game ([`narrates::Revise`]) beside the scene
+    /// and never in it, and returns its row's id. A keep copies the draft's
+    /// words; an edit or a rewrite keeps the words given. Which of the three
+    /// it was is kept with them (`revision`), and so is what the owner let
+    /// the row be used for (`consent`).
+    ///
+    /// The scene is any of the game's log a model wrote
+    /// ([`narrates::draft`]): an act, an arrival, a conversation, the
+    /// opening or the ending, on an old turn as on a new one. The same
+    /// writer as [`Engine::write_paragraph`]: a second revision of the scene
+    /// replaces the first and clears what the game's check found in it
+    /// (`audit`), which the game checks again on its side. The engine reads
+    /// nothing from it, and the scene keeps the draft, which is what a
+    /// later prompt is told.
+    ///
+    /// Refused, having written nothing: with [`Error::Invited`] in a game
+    /// an invited player plays; with [`Error::NoDraft`] for a scene that
+    /// holds no model's draft of this game, every scene of a game the player
+    /// narrates among them; with [`Error::NoWords`] for an edit or a rewrite
+    /// with no words; and as [`Error::Unsupported`] in a database before the
+    /// game's migration that gives the row its `revision`.
+    pub fn revise_paragraph(
+        &mut self,
+        playthrough: i64,
+        scene: i64,
+        revise: Revise,
+        consent: Consent,
+    ) -> Result<i64, Error> {
+        let store = &self.store;
+        transaction(store, || {
+            let records = store.load()?;
+            let Some(game) = records.find("playthroughs", playthrough) else {
+                return Err(Error::NoSuchPlaythrough(playthrough));
+            };
+            if !store.has_column("playthrough_paragraphs", "revision") {
+                return Err(Error::Unsupported(
+                    "keeping a draft before the game's migration for it".to_string(),
+                ));
             }
+            if int(game, "player_id").is_some() {
+                return Err(Error::Invited { playthrough });
+            }
+            let Some(draft) = narrates::draft(&records, playthrough, scene) else {
+                return Err(Error::NoDraft { playthrough, scene });
+            };
+            let words = match revise {
+                Revise::Keep => draft,
+                Revise::Edit(words) | Revise::Rewrite(words) => words,
+            };
+            if words.trim().is_empty() {
+                return Err(Error::NoWords { playthrough, scene });
+            }
+            let values = vec![
+                ("text", Value::from(words)),
+                ("revision", Value::from(revise.as_str())),
+                ("consent", Value::from(consent.as_str())),
+            ];
+            keep_row(store, &records, playthrough, scene, values)
         })
     }
 
@@ -771,6 +846,35 @@ impl Engine {
                 })
                 .map_err(|_| Error::NoSuchStory(title.to_string()))
         })
+    }
+}
+
+/// Writes the player's row beside a scene of this game
+/// ([`narrates::paragraph`]): over the one already there, clearing what the
+/// game's check found in its words (`audit`), or as a new row.
+fn keep_row(
+    store: &Store,
+    records: &crate::records::Records,
+    playthrough: i64,
+    scene: i64,
+    mut values: Vec<(&str, Value)>,
+) -> Result<i64, Error> {
+    match narrates::paragraph(records, playthrough, scene).map(id) {
+        Some(kept) => {
+            values.push(("audit", Value::Null));
+            store.update("playthrough_paragraphs", kept, &values)?;
+            Ok(kept)
+        }
+        None => {
+            values.extend([
+                ("playthrough_id", Value::from(playthrough)),
+                ("scene_id", Value::from(scene)),
+                ("author", Value::from(narrates::PLAYER)),
+            ]);
+            store
+                .insert("playthrough_paragraphs", &values)
+                .map(|row| id(&row))
+        }
     }
 }
 
