@@ -225,6 +225,35 @@ pub const OPTIONAL_SHAPES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// The game's migration that keeps what the owner did with a model's draft
+/// (writing mode, [`crate::narrates::Revise`]), as it leaves
+/// `playthrough_paragraphs`: which of keep, edit or rewrite a row is
+/// (`revision`, none for a paragraph the player wrote in a game they
+/// narrate); room for a row that is one person's line of a scene
+/// (`character_id`, none for the scene's paragraph); and a unique key that
+/// takes in the game, since a story's opening scene is every game's first:
+/// one paragraph per game and scene, and beside it one line per person.
+pub const PARAGRAPHS_REVISED: &[&str] = &[
+    "column playthrough_paragraphs.character_id integer pk=0",
+    "column playthrough_paragraphs.revision varchar pk=0",
+    "foreign key playthrough_paragraphs.character_id -> characters.id on update NO ACTION on delete NO ACTION",
+    "index playthrough_paragraphs (character_id)",
+    "index playthrough_paragraphs (scene_id)",
+    "index playthrough_paragraphs (playthrough_id, scene_id, author) unique WHERE character_id IS NULL",
+    "index playthrough_paragraphs (playthrough_id, scene_id, author, character_id) unique WHERE character_id IS NOT NULL",
+];
+
+/// Migrations the engine is written ahead of, each as the facts of
+/// [`SHAPE`] it takes away and the facts it leaves in their place. [`shape`]
+/// reads a database the migration ran on whole as [`SHAPE`] states it, so a
+/// database opens before the migration or after it, and one halfway is
+/// still a difference. The engine asks [`Store::has_column`] before it
+/// writes what only the migration has.
+pub const AHEAD: &[(&[&str], &[&str])] = &[(
+    &["index playthrough_paragraphs (scene_id, author) unique"],
+    PARAGRAPHS_REVISED,
+)];
+
 /// What the engine relies on in a database, one fact per line, sorted: for
 /// every table it touches, each column's declared type (in lower case, as
 /// SQLite compares it), nullability, default
@@ -235,7 +264,8 @@ pub const OPTIONAL_SHAPES: &[(&str, &[&str])] = &[
 /// not touch, with no foreign key into one it does, is left out, so a
 /// migration that only adds such a table leaves the shape as it was. So is
 /// a column of [`OPTIONAL_COLUMNS`], and a table of [`OPTIONAL_LOADED`]
-/// that is missing or whole.
+/// that is missing or whole. A migration of [`AHEAD`] that ran whole reads
+/// as the shape before it.
 pub fn shape(conn: &Connection) -> Result<Vec<String>, Error> {
     let touched: Vec<&str> = TABLES
         .iter()
@@ -294,7 +324,7 @@ pub fn shape(conn: &Connection) -> Result<Vec<String>, Error> {
             let condition = match (partial, sql) {
                 (true, Some(sql)) => sql
                     .find(" WHERE ")
-                    .map_or(String::new(), |at| sql[at..].to_string()),
+                    .map_or(String::new(), |at| format!(" {}", uncommented(&sql[at..]))),
                 _ => String::new(),
             };
             facts.push(format!(
@@ -356,8 +386,37 @@ pub fn shape(conn: &Connection) -> Result<Vec<String>, Error> {
         }
         facts.retain(|fact| *fact != missing);
     }
+    for (before, after) in AHEAD {
+        let has = |fact: &&str| facts.iter().any(|found| found == fact);
+        if after.iter().all(has) && !before.iter().any(has) {
+            facts.retain(|fact| !after.contains(&fact.as_str()));
+            facts.extend(before.iter().map(|fact| fact.to_string()));
+        }
+    }
     facts.sort();
     Ok(facts)
+}
+
+/// A partial index's condition as it reads, less the comments SQLite keeps
+/// after it in `sqlite_master.sql` and the space around it: Rails' query
+/// log tags end every statement it runs in development with one
+/// (`/*application='...'*/`), so the same migration reads the same in
+/// every environment.
+fn uncommented(condition: &str) -> &str {
+    let mut condition = condition.trim();
+    loop {
+        let last_line = condition.rfind('\n').map_or(0, |at| at + 1);
+        if condition.ends_with("*/") {
+            match condition.rfind("/*") {
+                Some(open) => condition = condition[..open].trim_end(),
+                None => return condition,
+            }
+        } else if let Some(dash) = condition[last_line..].find("--") {
+            condition = condition[..last_line + dash].trim_end();
+        } else {
+            return condition;
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

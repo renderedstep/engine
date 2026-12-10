@@ -24,11 +24,18 @@
 //! narrator's prompt digest beside the player's words, so each paragraph is
 //! a reference written against the very request a model would have answered.
 //! The row also says what the player let it be used for ([`Consent`]).
+//!
+//! WRITING MODE KEEPS ITS ROWS HERE TOO. In the owner's own game the model
+//! narrates, the owner keeps, edits or rewrites a model's draft of any
+//! paragraph of the log ([`Revise`], [`draft`]); the row is their version,
+//! beside the scene as a paragraph the player wrote is, with which of the
+//! three it was (`revision`). The scene keeps the draft, and no prompt reads
+//! the row.
 
 use crate::model::Call;
 use crate::playthrough::Game;
 use crate::prompt_version;
-use crate::records::{id, int, string, text, Records, Row};
+use crate::records::{flag, id, int, string, text, Records, Row};
 use crate::turn::chooser;
 use serde_json::{json, Value};
 
@@ -184,11 +191,78 @@ pub fn chosen_scenes(records: &Records, playthrough: i64) -> Vec<i64> {
         .collect()
 }
 
-/// The player's paragraph for a scene, if they wrote one.
-pub fn paragraph(records: &Records, scene: i64) -> Option<&Row> {
+/// The player's paragraph for a scene of this game, if they wrote one or
+/// made a draft theirs ([`Revise`]). Only this game's: a story's opening
+/// scene is every game's first. A row for one person's line of the scene
+/// (`character_id`) is not the paragraph.
+pub fn paragraph(records: &Records, playthrough: i64, scene: i64) -> Option<&Row> {
     records.first("playthrough_paragraphs", |row| {
-        int(row, "scene_id") == Some(scene) && text(row, "author") == Some(PLAYER)
+        int(row, "playthrough_id") == Some(playthrough)
+            && int(row, "scene_id") == Some(scene)
+            && text(row, "author") == Some(PLAYER)
+            && int(row, "character_id").is_none()
     })
+}
+
+/// What the owner did with a model's draft of a paragraph, in a game the
+/// model narrates (writing mode): the words the row keeps, and the word
+/// `playthrough_paragraphs.revision` keeps for it.
+///
+/// THE DRAFT STAYS IN THE SCENE. The row is the owner's version beside it,
+/// as a paragraph the player wrote is, and no rule and no prompt reads it:
+/// a later prompt is still told the scene's own words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Revise<'a> {
+    /// "These words are mine now": the row keeps a copy of the draft.
+    Keep,
+    /// The draft, changed: the row keeps the changed words.
+    Edit(&'a str),
+    /// Words written in place of the draft, from an empty box.
+    Rewrite(&'a str),
+}
+
+impl Revise<'_> {
+    /// The column's value: `kept`, `edited` or `rewritten`. A paragraph the
+    /// player wrote in a game they narrate has none.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Revise::Keep => "kept",
+            Revise::Edit(_) => "edited",
+            Revise::Rewrite(_) => "rewritten",
+        }
+    }
+
+    /// Every value the column holds.
+    pub const ALL: [&'static str; 3] = ["kept", "edited", "rewritten"];
+}
+
+/// The scenes whose words are the engine's own and no model's
+/// (`Scene::ENGINE_AUTHORED`): a blow, a hazard's toll, and the arc's
+/// closing words.
+const ENGINE_AUTHORED: [&str; 3] = ["attack", "hazard", "conclude"];
+
+/// The draft a model wrote for a scene of this game, in a game the model
+/// narrates: the scene's words, where the scene is in the game's log
+/// ([`Game::scene_chain`], the opening among them) and a model wrote them.
+/// None for engine copy ([`ENGINE_AUTHORED`], or the engine's words in place
+/// of a narration that failed), for a scene with no words, for a scene of
+/// another game, and in a game the player narrates, whose scenes keep the
+/// engine's words.
+pub fn draft(records: &Records, playthrough: i64, scene: i64) -> Option<&str> {
+    let game = Game::new(records, playthrough);
+    if game.player_narrates() {
+        return None;
+    }
+    let row = game
+        .scene_chain()
+        .into_iter()
+        .find(|row| id(row) == scene)?;
+    if flag(row, "engine_fallback")
+        || ENGINE_AUTHORED.contains(&text(row, "resolved_action").unwrap_or(""))
+    {
+        return None;
+    }
+    text(row, "description").filter(|words| !words.trim().is_empty())
 }
 
 /// The scene waiting for the player's paragraph: the latest turn the game
@@ -201,7 +275,7 @@ pub fn waiting(records: &Records, playthrough: i64) -> Option<i64> {
     chosen_scenes(records, playthrough)
         .last()
         .copied()
-        .filter(|scene| paragraph(records, *scene).is_none())
+        .filter(|scene| paragraph(records, playthrough, *scene).is_none())
 }
 
 /// The card for a scene a turn the game chose was answered with; none for
