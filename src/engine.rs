@@ -75,8 +75,9 @@ pub enum Error {
         playthrough: i64,
     },
     /// The scene holds no draft a model wrote for this game
-    /// ([`narrates::draft`]), so there is nothing to keep, edit or rewrite.
-    /// Nothing was written.
+    /// ([`narrates::draft`]), or, for a person's line, no answer of theirs
+    /// a model wrote ([`narrates::reply`]), so there is nothing to keep,
+    /// edit or rewrite. Nothing was written.
     NoDraft {
         playthrough: i64,
         scene: i64,
@@ -658,7 +659,7 @@ impl Engine {
             if let Some(consent) = consent {
                 values.push(("consent", Value::from(consent.as_str())));
             }
-            keep_row(store, &records, playthrough, scene, values)
+            keep_row(store, &records, playthrough, scene, None, values)
         })
     }
 
@@ -691,6 +692,48 @@ impl Engine {
         revise: Revise,
         consent: Consent,
     ) -> Result<i64, Error> {
+        self.revise(playthrough, scene, None, revise, consent)
+    }
+
+    /// Writing mode for one line of a conversation: keeps what the owner
+    /// did with what a person said in a scene of their own game
+    /// ([`narrates::reply`], the person's own answer, which the narrator
+    /// then wrote the paragraph around), and returns its row's id. The row
+    /// is [`Engine::revise_paragraph`]'s with the person's `character_id`,
+    /// beside the scene's paragraph and apart from it: one line per game,
+    /// scene and person, and a second revision replaces the first and
+    /// clears its `audit`. A keep copies the person's answer as the model
+    /// wrote it (`interactions.action`), which stays as it was.
+    ///
+    /// The scene is any conversation of the game's log the person answered
+    /// in, on an old turn as on a new one, and one whose narration failed
+    /// among them. Refused, having written nothing, as
+    /// [`Engine::revise_paragraph`] is: [`Error::Invited`],
+    /// [`Error::NoWords`] and [`Error::Unsupported`] alike, and
+    /// [`Error::NoDraft`] for a scene where that person gave no answer a
+    /// model wrote in this game, every scene of a game the player narrates
+    /// among them.
+    pub fn revise_line(
+        &mut self,
+        playthrough: i64,
+        scene: i64,
+        character: i64,
+        revise: Revise,
+        consent: Consent,
+    ) -> Result<i64, Error> {
+        self.revise(playthrough, scene, Some(character), revise, consent)
+    }
+
+    /// [`Engine::revise_paragraph`], or with a person
+    /// [`Engine::revise_line`].
+    fn revise(
+        &mut self,
+        playthrough: i64,
+        scene: i64,
+        character: Option<i64>,
+        revise: Revise,
+        consent: Consent,
+    ) -> Result<i64, Error> {
         let store = &self.store;
         transaction(store, || {
             let records = store.load()?;
@@ -705,7 +748,11 @@ impl Engine {
             if int(game, "player_id").is_some() {
                 return Err(Error::Invited { playthrough });
             }
-            let Some(draft) = narrates::draft(&records, playthrough, scene) else {
+            let draft = match character {
+                None => narrates::draft(&records, playthrough, scene),
+                Some(character) => narrates::reply(&records, playthrough, scene, character),
+            };
+            let Some(draft) = draft else {
                 return Err(Error::NoDraft { playthrough, scene });
             };
             let words = match revise {
@@ -720,7 +767,7 @@ impl Engine {
                 ("revision", Value::from(revise.as_str())),
                 ("consent", Value::from(consent.as_str())),
             ];
-            keep_row(store, &records, playthrough, scene, values)
+            keep_row(store, &records, playthrough, scene, character, values)
         })
     }
 
@@ -849,17 +896,23 @@ impl Engine {
     }
 }
 
-/// Writes the player's row beside a scene of this game
-/// ([`narrates::paragraph`]): over the one already there, clearing what the
+/// Writes the player's row beside a scene of this game: the paragraph
+/// ([`narrates::paragraph`]), or with a person their line
+/// ([`narrates::line`]); over the one already there, clearing what the
 /// game's check found in its words (`audit`), or as a new row.
 fn keep_row(
     store: &Store,
     records: &crate::records::Records,
     playthrough: i64,
     scene: i64,
+    character: Option<i64>,
     mut values: Vec<(&str, Value)>,
 ) -> Result<i64, Error> {
-    match narrates::paragraph(records, playthrough, scene).map(id) {
+    let found = match character {
+        None => narrates::paragraph(records, playthrough, scene),
+        Some(character) => narrates::line(records, playthrough, scene, character),
+    };
+    match found.map(id) {
         Some(kept) => {
             values.push(("audit", Value::Null));
             store.update("playthrough_paragraphs", kept, &values)?;
@@ -871,6 +924,9 @@ fn keep_row(
                 ("scene_id", Value::from(scene)),
                 ("author", Value::from(narrates::PLAYER)),
             ]);
+            if let Some(character) = character {
+                values.push(("character_id", Value::from(character)));
+            }
             store
                 .insert("playthrough_paragraphs", &values)
                 .map(|row| id(&row))

@@ -1,6 +1,8 @@
 //! Writing mode: the owner keeps, edits or rewrites a model's draft of a
 //! paragraph of their own game, and the engine keeps their version beside
-//! the scene (`Engine::revise_paragraph`), with which of the three it was.
+//! the scene (`Engine::revise_paragraph`), with which of the three it was;
+//! and the same of what a person said in a conversation, a line of its own
+//! (`Engine::revise_line`).
 //! Every test stands at the gate with Maren, in a game the model narrates,
 //! over the game's migration for it unless it says otherwise, and asks no
 //! model but the replies it is handed.
@@ -516,4 +518,254 @@ fn a_comment_after_a_partial_index_condition_is_not_part_of_it() {
         Store::from_connection(conn),
         Err(Error::SchemaChanged { .. })
     ));
+}
+
+/// Maren's answer in the talk turn ([`talk`]), as the model wrote it.
+const ANSWER: &str = "\"Good morning,\" I say.";
+
+/// `(character_id, text, revision, audit)` of a row.
+fn line_of(engine: &Engine, row: i64) -> (Option<i64>, String, Option<String>, Option<String>) {
+    engine
+        .store()
+        .connection()
+        .query_row(
+            "SELECT character_id, text, revision, audit FROM playthrough_paragraphs WHERE id = ?1",
+            [row],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap()
+}
+
+fn answer(engine: &Engine, scene: i64) -> String {
+    engine
+        .store()
+        .connection()
+        .query_row(
+            "SELECT action FROM interactions WHERE scene_id = ?1 AND character_id = ?2",
+            [scene, MAREN],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+#[test]
+fn a_kept_line_copies_the_answer_and_sits_beside_the_paragraph() {
+    let (mut engine, playthrough) = gate();
+    let scene = talk(
+        &mut engine,
+        playthrough,
+        "talk",
+        narrated("Maren looks up at you."),
+    );
+    let line = engine
+        .revise_line(playthrough, scene, MAREN, Revise::Keep, Consent::Owner)
+        .unwrap();
+    let paragraph = engine
+        .revise_paragraph(playthrough, scene, Revise::Keep, Consent::Owner)
+        .unwrap();
+    assert_ne!(line, paragraph, "a line is a row of its own");
+    assert_eq!(
+        line_of(&engine, line),
+        (
+            Some(MAREN),
+            ANSWER.to_string(),
+            Some("kept".to_string()),
+            None
+        )
+    );
+    let (played, at, author, _, _, consent, _) = kept(&engine, line);
+    assert_eq!(
+        (played, at, author.as_str(), consent.as_str()),
+        (playthrough, scene, "player", "owner")
+    );
+    assert_eq!(line_of(&engine, paragraph).0, None);
+    assert_eq!(line_of(&engine, paragraph).1, "Maren looks up at you.");
+    assert_eq!(answer(&engine, scene), ANSWER, "the answer stays put");
+    assert_eq!(description(&engine, scene), "Maren looks up at you.");
+}
+
+#[test]
+fn a_line_is_edited_then_rewritten_in_one_row_whose_check_is_cleared() {
+    let (mut engine, playthrough) = gate();
+    let scene = talk(&mut engine, playthrough, "talk", narrated("Maren nods."));
+    let edited = engine
+        .revise_line(
+            playthrough,
+            scene,
+            MAREN,
+            Revise::Edit("\"Morning,\" I say."),
+            Consent::Owner,
+        )
+        .unwrap();
+    assert_eq!(
+        line_of(&engine, edited).2.as_deref(),
+        Some("edited"),
+        "an edit"
+    );
+    engine
+        .store()
+        .connection()
+        .execute(
+            "UPDATE playthrough_paragraphs SET audit = '{\"flags\":[]}' WHERE id = ?1",
+            [edited],
+        )
+        .unwrap();
+    let rewritten = engine
+        .revise_line(
+            playthrough,
+            scene,
+            MAREN,
+            Revise::Rewrite("THE OWNER'S OWN WORDS"),
+            Consent::Owner,
+        )
+        .unwrap();
+    assert_eq!(rewritten, edited, "a second revision replaces the first");
+    assert_eq!(
+        line_of(&engine, rewritten),
+        (
+            Some(MAREN),
+            "THE OWNER'S OWN WORDS".to_string(),
+            Some("rewritten".to_string()),
+            None
+        )
+    );
+    assert_eq!(rows(&engine), 1);
+    assert_eq!(answer(&engine, scene), ANSWER);
+}
+
+/// Decision 2 of the plan holds for a line: the next conversation, the
+/// person's and the narrator's prompts alike, leaves the owner's words out.
+#[test]
+fn the_next_conversation_is_never_told_the_owners_line() {
+    let (mut engine, playthrough) = gate();
+    let scene = talk(&mut engine, playthrough, "first", narrated("Maren nods."));
+    engine
+        .revise_line(
+            playthrough,
+            scene,
+            MAREN,
+            Revise::Rewrite("THE OWNER'S OWN WORDS"),
+            Consent::Owner,
+        )
+        .unwrap();
+    talk(
+        &mut engine,
+        playthrough,
+        "second",
+        narrated("Maren nods again."),
+    );
+}
+
+/// The person answers before the narrator writes, so a narration that
+/// failed leaves the scene engine copy and the line still the model's.
+#[test]
+fn a_failed_narration_still_leaves_the_line_a_draft() {
+    let (mut engine, playthrough) = gate();
+    let scene = talk(
+        &mut engine,
+        playthrough,
+        "fails",
+        json!({
+            "purpose": "interaction-narration",
+            "failure": { "kind": "provider", "message": "narrator unavailable" },
+        }),
+    );
+    assert_eq!(
+        engine.revise_paragraph(playthrough, scene, Revise::Keep, Consent::Owner),
+        Err(Error::NoDraft { playthrough, scene })
+    );
+    let line = engine
+        .revise_line(playthrough, scene, MAREN, Revise::Keep, Consent::Owner)
+        .unwrap();
+    assert_eq!(line_of(&engine, line).1, ANSWER);
+}
+
+#[test]
+fn a_scene_with_no_answer_from_that_person_holds_no_line() {
+    let (mut engine, playthrough) = gate();
+    let opening = current_scene(&engine, playthrough);
+    assert_eq!(
+        engine.revise_line(playthrough, opening, MAREN, Revise::Keep, Consent::Owner),
+        Err(Error::NoDraft {
+            playthrough,
+            scene: opening
+        }),
+        "the opening, where nobody answered"
+    );
+    let scene = talk(&mut engine, playthrough, "talk", narrated("Maren nods."));
+    let nobody = MAREN + 1_000;
+    assert_eq!(
+        engine.revise_line(playthrough, scene, nobody, Revise::Keep, Consent::Owner),
+        Err(Error::NoDraft { playthrough, scene }),
+        "somebody who did not answer"
+    );
+    let story = story(&engine);
+    let other = engine.start(story).unwrap();
+    assert_eq!(
+        engine.revise_line(other, scene, MAREN, Revise::Keep, Consent::Owner),
+        Err(Error::NoDraft {
+            playthrough: other,
+            scene
+        }),
+        "another game's conversation"
+    );
+    for revise in [Revise::Edit(" "), Revise::Rewrite("")] {
+        assert_eq!(
+            engine.revise_line(playthrough, scene, MAREN, revise, Consent::Owner),
+            Err(Error::NoWords { playthrough, scene })
+        );
+    }
+    assert_eq!(rows(&engine), 0);
+}
+
+#[test]
+fn a_line_is_refused_in_an_invited_game_and_before_the_migration() {
+    let (mut engine, playthrough) = gate();
+    let scene = talk(&mut engine, playthrough, "talk", narrated("Maren nods."));
+    let conn = engine.store().connection();
+    conn.execute(
+        "INSERT INTO players (id, created_at, updated_at, name, token_digest)
+         VALUES (1, '2026-12-01', '2026-12-01', 'A guest', 'digest')",
+        [],
+    )
+    .unwrap();
+    conn.execute(
+        "UPDATE playthroughs SET player_id = 1 WHERE id = ?1",
+        [playthrough],
+    )
+    .unwrap();
+    assert_eq!(
+        engine.revise_line(playthrough, scene, MAREN, Revise::Keep, Consent::Owner),
+        Err(Error::Invited { playthrough })
+    );
+    assert_eq!(rows(&engine), 0);
+
+    let mut engine = gate_with("");
+    let story = story(&engine);
+    let playthrough = engine.start(story).unwrap();
+    let scene = talk(&mut engine, playthrough, "talk", narrated("Maren nods."));
+    assert!(matches!(
+        engine.revise_line(playthrough, scene, MAREN, Revise::Keep, Consent::Owner),
+        Err(Error::Unsupported(_))
+    ));
+}
+
+/// A game the player narrates keeps the engine's words, and so has no
+/// person's answer for the owner to make theirs.
+#[test]
+fn a_game_the_player_narrates_has_no_line_to_revise() {
+    let mut engine = gate_with(MIGRATION);
+    let story = story(&engine);
+    let playthrough = engine.start_in(story, Mode::PlayerNarrates).unwrap();
+    let mut replay = Replay::new(Vec::new());
+    let scene = engine
+        .act(playthrough, "act", false, &mut replay, &mut |_| {})
+        .unwrap()
+        .turned
+        .scene
+        .unwrap();
+    assert_eq!(
+        engine.revise_line(playthrough, scene, MAREN, Revise::Keep, Consent::Owner),
+        Err(Error::NoDraft { playthrough, scene })
+    );
 }
