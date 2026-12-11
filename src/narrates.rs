@@ -27,10 +27,11 @@
 //!
 //! WRITING MODE KEEPS ITS ROWS HERE TOO. In the owner's own game the model
 //! narrates, the owner keeps, edits or rewrites a model's draft of any
-//! paragraph of the log ([`Revise`], [`draft`]); the row is their version,
-//! beside the scene as a paragraph the player wrote is, with which of the
-//! three it was (`revision`). The scene keeps the draft, and no prompt reads
-//! the row.
+//! paragraph of the log ([`Revise`], [`draft`]), and of what a person said
+//! in a conversation ([`reply`]); the row is their version, beside the
+//! scene as a paragraph the player wrote is, with which of the three it was
+//! (`revision`), and a person's line names the person (`character_id`). The
+//! scene and the conversation keep the drafts, and no prompt reads the row.
 
 use crate::model::Call;
 use crate::playthrough::Game;
@@ -202,6 +203,43 @@ pub fn paragraph(records: &Records, playthrough: i64, scene: i64) -> Option<&Row
             && text(row, "author") == Some(PLAYER)
             && int(row, "character_id").is_none()
     })
+}
+
+/// The owner's version of what one person said in a scene of this game
+/// ([`Revise`], [`reply`]), if they made it theirs: the row beside the scene
+/// with that person's `character_id`. Only this game's, as with
+/// [`paragraph`].
+pub fn line(records: &Records, playthrough: i64, scene: i64, character: i64) -> Option<&Row> {
+    records.first("playthrough_paragraphs", |row| {
+        int(row, "playthrough_id") == Some(playthrough)
+            && int(row, "scene_id") == Some(scene)
+            && text(row, "author") == Some(PLAYER)
+            && int(row, "character_id") == Some(character)
+    })
+}
+
+/// What a person said in a conversation of this game, as the model wrote
+/// it in their own voice (`interactions.action`, the first of the two
+/// passes of a conversation): the draft of their line, in a game the model
+/// narrates. The scene is in the game's log ([`Game::scene_chain`]) and
+/// the person answered in it. None for a scene where they did not answer,
+/// for a reply with no words, for a scene of another game, and in a game
+/// the player narrates.
+///
+/// A NARRATION THAT FAILED LEAVES THE LINE A DRAFT. The scene then holds
+/// the engine's words in place of the narrator's ([`draft`] is none), but
+/// the person's answer came first and is still the model's.
+pub fn reply(records: &Records, playthrough: i64, scene: i64, character: i64) -> Option<&str> {
+    let game = Game::new(records, playthrough);
+    if game.player_narrates() || !game.scene_chain().iter().any(|row| id(row) == scene) {
+        return None;
+    }
+    records
+        .first("interactions", |row| {
+            int(row, "scene_id") == Some(scene) && int(row, "character_id") == Some(character)
+        })
+        .and_then(|row| text(row, "action"))
+        .filter(|words| !words.trim().is_empty())
 }
 
 /// What the owner did with a model's draft of a paragraph, in a game the
