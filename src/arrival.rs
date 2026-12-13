@@ -206,14 +206,7 @@ impl<'a> Arrival<'a> {
             return int(story, "start_time").unwrap() as f64;
         }
         let Some(previous) = self.previous_scene else {
-            let at = self
-                .records
-                .select("scenes", |scene| int(scene, "story_id") == Some(id(story)))
-                .iter()
-                .filter_map(|scene| int(scene, "story_timestamp"))
-                .max()
-                .or_else(|| int(story, "start_time"));
-            return at.unwrap() as f64;
+            return crate::playthrough::story_clock(self.records, story).unwrap() as f64;
         };
         let origin = self.origin().map(id);
         let edge = self.records.first("location_connections", |edge| {

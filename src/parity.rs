@@ -69,6 +69,9 @@ pub struct Step {
     pub player: String,
     /// The step reloads the world file instead of typing a line.
     pub reseed: bool,
+    /// The step puts the game back at the checkpoint the step with this id
+    /// took, instead of typing a line.
+    pub restore: Option<String>,
     /// A fixed character decision for a conversation.
     pub npc_action: Option<String>,
     /// The browser submission the step plays, with its fixed provider
@@ -134,6 +137,7 @@ impl Script {
                     typed: scalar(&row["type"]),
                     player,
                     reseed: !row["reseed"].is_badvalue(),
+                    restore: scalar(&row["restore"]),
                     npc_action: scalar(&row["npc_action"]),
                     browser: (!row["browser"].is_badvalue()).then(|| json_of(&row["browser"])),
                 }
@@ -460,6 +464,9 @@ fn play_step_recording(
 ) -> Result<(Value, Vec<Value>), Error> {
     if step.reseed {
         return Err(Error::Unsupported("reloading the world file".into()));
+    }
+    if step.restore.is_some() {
+        return Err(Error::Unsupported("restoring a checkpoint".into()));
     }
     if let Some(browser) = &step.browser {
         return play_browser(engine, step, browser, playthrough);

@@ -58,6 +58,14 @@ fn the_nightly_shuffle_turns_the_mobile_doorways_as_the_ruby_engine_does() {
         [story, game],
     )
     .unwrap();
+    // The game stands at that scene, as the turn that wrote it would leave
+    // it: the world clock is the time the story's games stand at, and a
+    // scene none of them stands on is a dead branch that moves nothing.
+    conn.execute(
+        "UPDATE playthroughs SET current_scene_id = last_insert_rowid() WHERE id = ?1",
+        [game],
+    )
+    .unwrap();
 
     let outcome = engine.play(game, "look", &mut |_| {}).unwrap();
     let records = engine.store().load().unwrap();

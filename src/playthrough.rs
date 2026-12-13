@@ -56,6 +56,26 @@ pub fn floor_of<'a>(records: &'a Records, location: &Row) -> Option<&'a Row> {
     })
 }
 
+/// The world clock (`Story#clock`): the latest story time any game of the
+/// story stands at, its current scene's, or with none the story's start. It
+/// is what world mechanics and scheduled events run up to, and what the
+/// dice seeded off the story's clock read. A scene no game's chain reaches,
+/// such as the dead branch a restore to a checkpoint leaves, is not world
+/// time: the clock goes back with the game that left it.
+pub fn story_clock(records: &Records, story: &Row) -> Option<i64> {
+    let story_id = id(story);
+    records
+        .select("playthroughs", |game| {
+            int(game, "story_id") == Some(story_id)
+        })
+        .iter()
+        .filter_map(|game| int(game, "current_scene_id"))
+        .filter_map(|scene| records.find("scenes", scene))
+        .filter_map(|scene| int(scene, "story_timestamp"))
+        .max()
+        .or_else(|| int(story, "start_time"))
+}
+
 /// `Playthrough::EndNotice#reason`: why a finished game is over, off records.
 /// An ending row means the story concluded, a protagonist at zero means death,
 /// and neither means the game stopped with no reason recorded.
@@ -274,13 +294,7 @@ impl<'a> Game<'a> {
         {
             return Some(at);
         }
-        let story = self.story_id();
-        self.records
-            .select("scenes", |scene| int(scene, "story_id") == Some(story))
-            .iter()
-            .filter_map(|scene| int(scene, "story_timestamp"))
-            .max()
-            .or_else(|| int(self.story(), "start_time"))
+        story_clock(self.records, self.story())
     }
 
     fn vitals_row(&self, character: i64) -> Option<&'a Row> {

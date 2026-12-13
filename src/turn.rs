@@ -416,16 +416,10 @@ impl<'s> Mechanics<'s> {
         self.game().story_now()
     }
 
-    /// `Story#clock`: the latest scene's story time, or the story's start.
+    /// `Story#clock`: the latest story time any game of the story stands at,
+    /// or the story's start ([`crate::playthrough::story_clock`]).
     fn clock(&self) -> i64 {
-        let story = self.story_id();
-        self.records
-            .select("scenes", |scene| int(scene, "story_id") == Some(story))
-            .iter()
-            .filter_map(|scene| int(scene, "story_timestamp"))
-            .max()
-            .or_else(|| int(self.game().story(), "start_time"))
-            .unwrap_or_default()
+        crate::playthrough::story_clock(&self.records, self.game().story()).unwrap_or_default()
     }
 
     fn player(&self) -> Option<Row> {

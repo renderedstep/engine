@@ -1,0 +1,599 @@
+{
+  "script": "a-checkpoint-at-every-door",
+  "story": "The Counting House by the Ford",
+  "steps": [
+    {
+      "step": "step 1 into-the-house",
+      "player": "first",
+      "typed": "go to the Counting House",
+      "dump": {
+        "location": {
+          "id": 1000000002,
+          "name": "The Counting House",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Back Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {},
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Yard -> The Counting House",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Counting House",
+        "resolved_by": "grammar",
+        "note": "the world: Cal got clear of flooded on The Counting House\nthe story: Reach the counting house.",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 1,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 take-the-ledger",
+      "player": "first",
+      "typed": "take the ledger",
+      "dump": {
+        "location": {
+          "id": 1000000002,
+          "name": "The Counting House",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Back Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {},
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "took: ledger (was lying in The Counting House, now carried by Cal)",
+        "refused": false,
+        "offers": null,
+        "understood": "take -> ledger",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 back-to-the-yard",
+      "player": "first",
+      "typed": "go to the Yard",
+      "dump": {
+        "location": {
+          "id": 1000000001,
+          "name": "The Yard",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Counting House",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Maren"
+          }
+        ],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {
+          "Maren": 53
+        },
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Counting House -> The Yard",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Yard",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 she-comes-along",
+      "player": "first",
+      "typed": "talk to Maren",
+      "dump": {
+        "location": {
+          "id": 1000000001,
+          "name": "The Yard",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Counting House",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Maren"
+          }
+        ],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {
+          "Maren": 53
+        },
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "Maren is now accompanying Cal and will travel with them.",
+        "refused": false,
+        "offers": null,
+        "understood": "talk -> Maren",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 5 in-together",
+      "player": "first",
+      "typed": "/move The Counting House",
+      "dump": {
+        "location": {
+          "id": 1000000002,
+          "name": "The Counting House",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Back Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Maren"
+          }
+        ],
+        "foes": [],
+        "inscription": [],
+        "hp": 5,
+        "hp_of": {
+          "Maren": 53
+        },
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Counting House",
+        "resolved_by": "grammar",
+        "note": "in-together: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 1,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 6 out-by-the-lane",
+      "player": "first",
+      "typed": "/move The Back Lane",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Back Lane",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Counting House",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "lantern"
+          }
+        ],
+        "carrying": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Maren"
+          }
+        ],
+        "foes": [],
+        "inscription": [],
+        "hp": 5,
+        "hp_of": {
+          "Maren": 53
+        },
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Back Lane",
+        "resolved_by": "grammar",
+        "note": "out: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "reached"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 7 back-to-the-first-door",
+      "player": "first",
+      "typed": null,
+      "dump": {
+        "location": {
+          "id": 1000000002,
+          "name": "The Counting House",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Back Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000003,
+            "name": "ledger"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {},
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": false,
+        "change": null,
+        "refused": false,
+        "offers": null,
+        "understood": null,
+        "resolved_by": null,
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "bound"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 8 on-to-the-lane-again",
+      "player": "first",
+      "typed": "go to the Back Lane",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Back Lane",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Counting House",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000005,
+            "name": "lantern"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {},
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Counting House -> The Back Lane",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Back Lane",
+        "resolved_by": "grammar",
+        "note": "the story: Take the back lane out.\nthe story can end here (/end): Cal carries the ledger out alone.",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "reached"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 9 and-back-to-the-lane",
+      "player": "first",
+      "typed": null,
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Back Lane",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Counting House",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000005,
+            "name": "lantern"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 8,
+        "hp_of": {},
+        "abilities": {
+          "strength": 8,
+          "dexterity": 6,
+          "will": 10
+        },
+        "dead": false,
+        "changed": false,
+        "change": null,
+        "refused": false,
+        "offers": null,
+        "understood": null,
+        "resolved_by": null,
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {
+          "1": "reached",
+          "2": "reached"
+        },
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0,
+        "shown": null
+      }
+    }
+  ]
+}
