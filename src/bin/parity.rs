@@ -9,8 +9,8 @@
 //! `ENGINE_STEP=N parity --database FILE --player NAME SCRIPT.yml` plays
 //! step `N` alone on a database the Ruby engine's runner prepared and keeps,
 //! and prints its one dump: the shared-database contract, where the runner
-//! plays each `reseed:` step itself and fills `shown`, which this engine
-//! prints as null.
+//! plays each `reseed:` and `restore:` step itself and fills `shown`, which
+//! this engine prints as null.
 //!
 //! `parity --check DIR` plays every script in `DIR/scripts` on the worlds in
 //! `DIR/worlds`, compares each with its golden file in `DIR/goldens`, and

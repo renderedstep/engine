@@ -476,8 +476,8 @@ ENGINE="target/release/parity --worlds $PWD/parity/worlds" GOLDENS=$PWD/parity/g
 ```
 
 In the shared-database mode the game repository's runner prepares the world in a
-database file of its own, plays each `reseed:` step itself, and asks for one
-typed step at a time:
+database file of its own, plays each `reseed:` and `restore:` step itself,
+and asks for one typed step at a time:
 
 ```sh
 ENGINE_STEP=3 target/release/parity --database walk.sqlite3 --player first script.yml

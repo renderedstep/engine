@@ -1,8 +1,10 @@
 # Scripts that agree step for step when the Ruby engine's runner plays them
 # in its shared-database mode (`parity/runner.sh`), and that the whole-script
 # check cannot: the runner reloads the world file itself for a `reseed:`
-# step, renders the notices a browser step asserts as `shown`, and asks this
+# step, puts the game back at a checkpoint itself for a `restore:` step,
+# renders the notices a browser step asserts as `shown`, and asks this
 # engine for each typed step.
+a-checkpoint-at-every-door
 hazard-notices-survive-quiet-arrival
 reseed-a-played-world
 re-seeding-a-building-somebody-is-inside

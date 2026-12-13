@@ -1,0 +1,109 @@
+---
+story: The Counting House by the Ford
+steps:
+- id: into-the-house
+  type: go to the Counting House
+  expect:
+    changed: true
+    location: The Counting House (realized)
+    here:
+    - ledger
+    carrying: []
+    present: []
+    hazards: 1
+    hp: 8
+    quest:
+      1: reached
+      2: bound
+- id: take-the-ledger
+  type: take the ledger
+  expect:
+    carrying:
+    - ledger
+    here: []
+- id: back-to-the-yard
+  type: go to the Yard
+  expect:
+    location: The Yard (realized)
+    present:
+    - Maren
+- id: she-comes-along
+  type: talk to Maren
+  npc_action: follow
+  expect:
+    present:
+    - Maren
+- id: in-together
+  type: "/move The Counting House"
+  browser:
+    token: in-together
+    replies:
+    - purpose: arrival
+      content:
+        description: The water is over your boots again, and Maren wades in behind
+          you.
+        summary: Cal and Maren come back into the flooded counting house.
+  expect:
+    location: The Counting House (realized)
+    present:
+    - Maren
+    hazards: 1
+    hp: 5
+- id: out-by-the-lane
+  type: "/move The Back Lane"
+  browser:
+    token: out
+    replies:
+    - purpose: arrival
+      content:
+        description: The lane climbs out of the water, a lantern on its gate.
+        summary: Cal and Maren climb out into the back lane.
+  expect:
+    location: The Back Lane (realized)
+    present:
+    - Maren
+    here:
+    - lantern
+    carrying:
+    - ledger
+    quest:
+      1: reached
+      2: reached
+- id: back-to-the-first-door
+  restore: into-the-house
+  expect:
+    changed: false
+    location: The Counting House (realized)
+    here:
+    - ledger
+    carrying: []
+    present: []
+    hp: 8
+    exits:
+    - The Back Lane (realized)
+    - The Yard (realized)
+    quest:
+      1: reached
+      2: bound
+    ending: none
+- id: on-to-the-lane-again
+  type: go to the Back Lane
+  expect:
+    changed: true
+    location: The Back Lane (realized)
+    here:
+    - lantern
+    carrying: []
+    present: []
+    hazards: 0
+    quest:
+      1: reached
+      2: reached
+- id: and-back-to-the-lane
+  restore: on-to-the-lane-again
+  expect:
+    changed: false
+    location: The Back Lane (realized)
+    here:
+    - lantern
+    hp: 8
