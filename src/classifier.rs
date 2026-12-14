@@ -233,6 +233,7 @@ pub fn call(records: &Records, room: &Room, typed: &str) -> Call {
     for person in &room.cast {
         targets.push(person.fullname.clone());
         targets.extend(person.nickname.clone());
+        targets.extend(person.called.iter().cloned());
     }
     targets.extend(room.lying.iter().map(|thing| thing.name.clone()));
     targets.extend(room.carried.iter().map(|thing| thing.name.clone()));
@@ -286,12 +287,20 @@ fn command_prompt(records: &Records, room: &Room, typed: &str) -> String {
     let cast = room
         .cast
         .iter()
-        .map(
-            |person| match person.nickname.as_deref().filter(|n| !n.trim().is_empty()) {
-                Some(nickname) => format!("- {} ({nickname})", person.fullname),
-                None => format!("- {}", person.fullname),
-            },
-        )
+        .map(|person| {
+            let mut also: Vec<&str> = person
+                .nickname
+                .as_deref()
+                .filter(|n| !n.trim().is_empty())
+                .into_iter()
+                .collect();
+            also.extend(person.called.iter().map(String::as_str));
+            if also.is_empty() {
+                format!("- {}", person.fullname)
+            } else {
+                format!("- {} ({})", person.fullname, also.join(", "))
+            }
+        })
         .collect();
     let things = |things: &[crate::room::Thing]| {
         things

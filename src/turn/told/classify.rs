@@ -219,6 +219,7 @@ impl Turn<'_, '_> {
                     Record::Person(person) => {
                         let mut names = vec![person.fullname.clone()];
                         names.extend(person.nickname.clone());
+                        names.extend(person.called.iter().cloned());
                         names
                     }
                     other => vec![other.label()],

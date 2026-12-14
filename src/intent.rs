@@ -1,7 +1,7 @@
 //! What one typed line turned out to be, whichever reader read it, and how
 //! a model's answer is resolved back to the room's records.
 
-use crate::room::{Choice, Record, Room, Thing, INTENTS, NOTHING};
+use crate::room::{without_determiners, Choice, Record, Room, Thing, INTENTS, NOTHING};
 use crate::text::{casecmp, ruby_strip};
 
 /// The actions a reach that resolved to nothing is counted for.
@@ -208,14 +208,27 @@ fn find_exit(exits: &[Record], name: &str) -> Option<Record> {
 }
 
 /// A full name or a nickname; a person with no nickname answers to a blank.
+/// Failing that, any name they answer to ([`crate::room::Person::names`]),
+/// read with the possessive or determiner in front of it taken off, so
+/// "your mother" is whoever is called "mother".
 fn find_character(cast: &[Record], name: &str) -> Option<Record> {
-    cast.iter()
-        .find(|record| match record {
-            Record::Person(person) => {
-                casecmp(&person.fullname, name)
-                    || casecmp(person.nickname.as_deref().unwrap_or(""), name)
-            }
-            _ => false,
+    let as_named = cast.iter().find(|record| match record {
+        Record::Person(person) => {
+            casecmp(&person.fullname, name)
+                || casecmp(person.nickname.as_deref().unwrap_or(""), name)
+        }
+        _ => false,
+    });
+    let bare = without_determiners(name);
+    as_named
+        .or_else(|| {
+            cast.iter().find(|record| match record {
+                Record::Person(person) => person
+                    .names()
+                    .iter()
+                    .any(|known| casecmp(known, name) || casecmp(known, bare)),
+                _ => false,
+            })
         })
         .cloned()
 }

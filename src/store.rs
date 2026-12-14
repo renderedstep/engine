@@ -100,7 +100,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// it fell in a game (migration 20261031120000), which read as null, and so
 /// as a floor that never falls; and a floor's supplies, whether a room is
 /// safe and the marker on a thing a floor left (migration 20261031150000),
-/// which read as none, not safe and no supply. [`shape`] leaves them out,
+/// which read as none, not safe and no supply; and the other names a person
+/// is called by (`characters.called`, a JSON array of strings in a text
+/// column), which reads as none. [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
 pub const OPTIONAL_COLUMNS: &[&str] = &[
@@ -119,6 +121,7 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column floors.healing_description text pk=0",
     "column locations.sanctuary boolean not null default FALSE pk=0",
     "column items.supply varchar pk=0",
+    "column characters.called text pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor

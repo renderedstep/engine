@@ -4654,7 +4654,21 @@ pub fn person_of(row: &Row) -> Person {
         nickname: text(row, "nickname")
             .filter(|name| !crate::text::is_blank(name))
             .map(str::to_string),
+        called: called_of(row),
     }
+}
+
+/// The other names a person is called by (`characters.called`, a JSON array
+/// of strings): none where the column is missing, null or not such an
+/// array, and no blank one.
+fn called_of(row: &Row) -> Vec<String> {
+    text(row, "called")
+        .and_then(|json| serde_json::from_str::<Vec<Value>>(json).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|name| name.as_str().map(str::to_string))
+        .filter(|name| !crate::text::is_blank(name))
+        .collect()
 }
 
 /// A thing as the grammar reads it.

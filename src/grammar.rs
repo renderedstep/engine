@@ -11,7 +11,7 @@
 use crate::cascade::{self, Leave, HERE_WORDS};
 use crate::data;
 use crate::intent::Intent;
-use crate::room::{Choice, Record, Room, REMOVE, WAIT, WEAR};
+use crate::room::{without_determiners, Choice, Record, Room, REMOVE, WAIT, WEAR};
 use crate::text::{
     inspect, is_blank, is_ruby_space, ruby_downcase, ruby_strip, split_words, squish_ascii,
 };
@@ -259,17 +259,16 @@ fn normalize_line(text: &str) -> String {
     squish_ascii(ruby_strip(text))
 }
 
-/// The names a record answers to: a person has two.
+/// The names a record answers to: a person has every name of
+/// [`crate::room::Person::names`].
 fn names_of(record: &Record) -> Vec<String> {
-    let names = match record {
-        Record::Person(person) => vec![Some(person.fullname.clone()), person.nickname.clone()],
-        other => vec![Some(other.label())],
-    };
-    names
-        .into_iter()
-        .flatten()
-        .filter(|name| !is_blank(name))
-        .collect()
+    match record {
+        Record::Person(person) => person.names(),
+        other => vec![other.label()],
+    }
+    .into_iter()
+    .filter(|name| !is_blank(name))
+    .collect()
 }
 
 fn names(records: &[Record]) -> String {
@@ -985,16 +984,33 @@ impl<'a> Grammar<'a> {
     }
 
     /// Exact first, then an unambiguous prefix, then an unambiguous fragment
-    /// read both ways round -- as typed, then without its leading words.
+    /// read both ways round -- as typed, then without its leading words; and
+    /// last, among the people alone, without the possessive or determiner in
+    /// front of a person's name ("your mother", "Ida's mother").
     fn resolve(&self, records: &[Record], typed: &str) -> Match {
         let mut ambiguous = None;
-        for wanted in readings_of(typed) {
-            let found = match_once(records, &wanted);
+        let readings = readings_of(typed);
+        for wanted in &readings {
+            let found = match_once(records, wanted);
             if found.found() {
                 return found;
             }
             if ambiguous.is_none() && found.ambiguous() {
                 ambiguous = Some(found);
+            }
+        }
+        let people: Vec<Record> = records
+            .iter()
+            .filter(|record| matches!(record, Record::Person(_)))
+            .cloned()
+            .collect();
+        let bare = normalize(without_determiners(&without_leading_words(&normalize(
+            typed,
+        ))));
+        if !people.is_empty() && !bare.is_empty() && !readings.contains(&bare) {
+            let found = match_once(&people, &bare);
+            if found.found() {
+                return found;
             }
         }
         ambiguous.unwrap_or_default()
