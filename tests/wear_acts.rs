@@ -490,9 +490,14 @@ fn a_told_wear_beside_a_foe_is_the_engines_line_and_the_blow_after_it_is_all_the
             "The game has already told the player's act, in its own words: You take off the \
              wool scarf. It stays in your hands.\n",
             "Abel Moss struck Wren Calloway for",
-            "The player is carrying: linen shirt, wool scarf.\n\nThe player is wearing: oilskin coat.\n",
+            // The thing taken off is marked, as a thing picked up is.
+            "The player is carrying: linen shirt, wool scarf (taken off just now, on this turn).\n\n\
+             The player is wearing: oilskin coat.\n",
+            // The wear before it is the game's own line, which no model
+            // wrote, so it carries no label.
+            "The turn before this one: You put on the wool scarf.\n",
         ],
-        "prompt_excludes": ["The player types", "ALREADY happened", "Narrate what happens"],
+        "prompt_excludes": ["The player types", "What happens on this turn", "Narrate what happens"],
     }))
     .unwrap()]);
     let submitted = engine

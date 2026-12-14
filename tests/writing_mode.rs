@@ -304,7 +304,8 @@ fn the_next_turn_is_told_the_draft_and_never_the_owners_words() {
         json!({
             "purpose": "interaction-narration",
             "content": "Maren nods again.",
-            "prompt_includes": ["Maren looks up at you."],
+            // The draft, labelled as what it is.
+            "prompt_includes": ["The turn before this one: Earlier narration, not a record: Maren looks up at you."],
             "prompt_excludes": ["THE OWNER'S OWN WORDS"],
         }),
     );

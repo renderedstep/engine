@@ -7,6 +7,7 @@ use crate::memory::{self, CONCLUSIONS};
 use crate::plan::Plan;
 use crate::playthrough::{got_clear, Game};
 use crate::records::{flag, id, int, string, text, Records, Row};
+use crate::room::{REMOVE, WEAR};
 use crate::text::{is_blank, is_ruby_space, presence, ruby_strip, truncate};
 
 /// How many characters of what a character already concluded a prompt may
@@ -72,6 +73,8 @@ pub const RECAP_SCENES: usize = 12;
 pub enum Direction {
     Taken,
     Dropped,
+    Worn,
+    Removed,
 }
 
 impl Direction {
@@ -79,6 +82,8 @@ impl Direction {
         match self {
             Direction::Taken => "taken",
             Direction::Dropped => "dropped",
+            Direction::Worn => "worn",
+            Direction::Removed => "removed",
         }
     }
 
@@ -86,6 +91,8 @@ impl Direction {
         match self {
             Direction::Taken => "picked up just now, on this turn",
             Direction::Dropped => "put down just now, on this turn",
+            Direction::Worn => "put on just now, on this turn",
+            Direction::Removed => "taken off just now, on this turn",
         }
     }
 }
@@ -160,6 +167,11 @@ pub fn killed_by(game: &Game, body: &Row, now: Option<i64>) -> Option<String> {
         _ => format!("killed by {killer}"),
     })
 }
+
+/// What a prompt puts before an earlier scene's words where a model wrote
+/// them: whatever a model added (a kettle, a shawl, a coat swaying with no
+/// breeze) is not the game's record of what happened.
+pub const EARLIER_NARRATION: &str = "Earlier narration, not a record:";
 
 /// `Scene.recap_line`: a scene's summary, or its first sentence.
 pub fn recap_line(scene: &Row) -> Option<String> {
@@ -342,7 +354,7 @@ impl<'a> Moment<'a> {
         }
         if let Some(previous) = self.what_just_happened() {
             parts.push(format!(
-                "What just happened: {}",
+                "The turn before this one: {}",
                 self.just_happened(previous)
             ));
         }
@@ -593,7 +605,7 @@ impl<'a> Moment<'a> {
             return None;
         }
         Some(format!(
-            "What else happened here, recorded by the game: {}",
+            "Also on this turn, recorded by the game, and to be told: {}",
             acts.join(" ")
         ))
     }
@@ -661,23 +673,67 @@ impl<'a> Moment<'a> {
 
     /// What a prompt is told a scene was. In a game the player narrates it
     /// is the engine's fact for the turn, or its own words where it stated
-    /// none, and never anybody's paragraph.
-    fn told(&self, scene: &'a Row) -> &'a str {
+    /// none, and never anybody's paragraph. Otherwise it is the scene's own
+    /// words, labelled as earlier narration where a model wrote them.
+    fn told(&self, scene: &'a Row) -> String {
         if self.game.player_narrates() {
             if let Some(fact) = presence(text(scene, "engine_fact")) {
-                return fact;
+                return fact.to_string();
             }
         }
-        string(scene, "description")
+        self.labelled(scene, string(scene, "description"))
+    }
+
+    /// `words`, one of `scene`'s, with the label for earlier narration in
+    /// front where a model wrote the scene.
+    fn labelled(&self, scene: &Row, words: &str) -> String {
+        if self.model_wrote(scene) {
+            format!("{EARLIER_NARRATION} {words}")
+        } else {
+            words.to_string()
+        }
+    }
+
+    /// Whether a model wrote the words `scene` keeps. In a game the model
+    /// narrates every scene is a model's words but the engine's own: words
+    /// standing in for a model that failed, words that are the scene's
+    /// fact (the arc's conclusion), and a put on, take off, pick up or put
+    /// down told in the game's line with no model's answer attributed to it
+    /// (one with a reaction, or narrated before the game told these acts
+    /// itself, has one). A game the player narrates keeps the engine's
+    /// words, never the player's.
+    fn model_wrote(&self, scene: &Row) -> bool {
+        if self.game.player_narrates() || flag(scene, "engine_fallback") {
+            return false;
+        }
+        let words = ruby_strip(string(scene, "description"));
+        if presence(text(scene, "engine_fact")).is_some_and(|fact| ruby_strip(fact) == words) {
+            return false;
+        }
+        let own_act = matches!(
+            text(scene, "resolved_action"),
+            Some("take" | "drop" | WEAR | REMOVE)
+        );
+        !own_act || self.answered(scene)
+    }
+
+    /// Whether a model's answer is attributed to `scene`.
+    fn answered(&self, scene: &Row) -> bool {
+        self.records()
+            .first("messages", |message| {
+                int(message, "scene_id") == Some(id(scene))
+                    && text(message, "role") == Some("assistant")
+            })
+            .is_some()
     }
 
     /// What the request is told just happened. The ending is told the
     /// concluding turn's fact rather than its paragraph, unless that turn
     /// was a move, whose fact is a list of the room, or stated none.
-    fn just_happened(&self, scene: &'a Row) -> &'a str {
+    fn just_happened(&self, scene: &'a Row) -> String {
         if self.ending.is_some() && text(scene, "resolved_action") != Some("move") {
             if let Some(fact) = presence(text(scene, "engine_fact")) {
-                return fact;
+                return fact.to_string();
             }
         }
         self.told(scene)
@@ -738,13 +794,15 @@ impl<'a> Moment<'a> {
             let Some(line) = line else {
                 continue;
             };
+            // The label is not counted, so labelling a line never leaves a
+            // turn out.
             let length = line.chars().count();
             if length > room {
                 dropped += 1;
                 continue;
             }
             room -= length;
-            lines.push(line);
+            lines.push(self.labelled(scene, &line));
         }
         if lines.is_empty() {
             return None;

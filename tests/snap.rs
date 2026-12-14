@@ -238,10 +238,10 @@ fn a_break_tells_the_narrator_what_came_away_and_what_is_left() {
         "A branch cracks away in your hands.",
         &[
             "The player is carrying: branch.",
-            "What has ALREADY happened, recorded by the game: ON THIS TURN, and not before it, \
+            "What happens on this turn, recorded by the game: ON THIS TURN, and not before it, \
              Mira Vell broke a branch off the old beech. The branch is in their hands now. The \
              old beech has one branch left that could be broken off. Do not write anything else coming away, being picked up \
-             or being carried.\nNarrate it as done.",
+             or being carried.\nTell it as happening now, as stated.",
             "The physical result above belongs to this exact typed command.",
         ],
     );

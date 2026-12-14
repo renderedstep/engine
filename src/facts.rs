@@ -30,12 +30,12 @@ pub fn bare_name(item: &Row) -> String {
         .to_string()
 }
 
-/// `Scene::Narrator#prompt_for`: the moment, what the game already did,
+/// `Scene::Narrator#prompt_for`: the moment, what the game did on this turn,
 /// the line about what kind of turn this is, and what the player typed.
 pub fn framing(context: &str, command: &str, fact: Option<&str>, doing: Option<&str>) -> String {
     let fact = match fact.filter(|fact| !is_blank(fact)) {
         Some(fact) => format!(
-            "\nWhat has ALREADY happened, recorded by the game: {fact}\nNarrate it as done. Do not contradict it and do not undo it.\n"
+            "\nWhat happens on this turn, recorded by the game: {fact}\nTell it as happening now, as stated. Do not contradict it, undo it, or tell it as having happened before.\n"
         ),
         None => String::new(),
     };

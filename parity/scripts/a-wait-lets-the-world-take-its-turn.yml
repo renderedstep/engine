@@ -9,7 +9,7 @@ steps:
     - purpose: narration
       content: You stand by the counter and let the minutes go.
       prompt_excludes:
-      - What has ALREADY happened
+      - What happens on this turn
       - You let time pass
   expect:
     changed: true

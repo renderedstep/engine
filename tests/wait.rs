@@ -170,7 +170,7 @@ fn a_told_wait_writes_its_scene_moves_the_clock_and_the_world_takes_its_turn() {
         "purpose": "narration",
         "content": "You stand by the counter and let the minutes go.",
         "prompt_includes": ["The player types: wait"],
-        "prompt_excludes": ["What has ALREADY happened", "You let time pass"],
+        "prompt_excludes": ["What happens on this turn", "You let time pass"],
     }))
     .unwrap()]);
     let submitted = engine

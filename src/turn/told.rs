@@ -967,7 +967,17 @@ impl<'s, 'm> Turn<'s, 'm> {
         if matches!(choice.kind.as_str(), WEAR | REMOVE) {
             // Told in the engine's own sentence, as a take is: the sentence
             // is the whole of the act, so the scene keeps no fact beside it.
-            return self.tell_own_act(command, fact.clone(), None, fact, None);
+            // The moment marks the thing put on or taken off, as it marks a
+            // thing picked up.
+            let handled = choice.item.as_ref().map(|thing| Handled {
+                item: thing.id,
+                direction: if choice.kind == WEAR {
+                    Direction::Worn
+                } else {
+                    Direction::Removed
+                },
+            });
+            return self.tell_own_act(command, fact.clone(), None, fact, handled);
         }
         if let Some(part) = part {
             // The narrator is told what came away; the engine's own sentence

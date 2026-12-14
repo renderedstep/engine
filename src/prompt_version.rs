@@ -212,9 +212,14 @@ pub fn scaffold() -> String {
     texts.push(facts::thrown(None, &bare, throws[0].0, throws[0].1));
     texts.push(facts::carries(&bare, "light", 12));
     texts.extend(
-        [Direction::Taken, Direction::Dropped]
-            .into_iter()
-            .map(|direction| direction.note().to_string()),
+        [
+            Direction::Taken,
+            Direction::Dropped,
+            Direction::Worn,
+            Direction::Removed,
+        ]
+        .into_iter()
+        .map(|direction| direction.note().to_string()),
     );
     texts.join(JOINER)
 }
@@ -303,7 +308,7 @@ mod tests {
     fn every_branch_of_every_fact_sentence_is_rendered() {
         let text = scaffold();
         for said in [
-            "Narrate it as done. Do not contradict it and do not undo it.",
+            "Tell it as happening now, as stated. Do not contradict it, undo it, or tell it as having happened before.",
             "The player types: <what the player typed>",
             "picked the <item> up",
             "it was lying in this room",

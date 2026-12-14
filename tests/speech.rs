@@ -298,7 +298,7 @@ fn what_is_said_is_told_by_the_paragraph_of_its_own_line() {
         vec![reply(json!({
             "purpose": "narration",
             "content": "Bell speaks.",
-            "prompt_includes": [format!("What else happened here, recorded by the game: {told}")],
+            "prompt_includes": [format!("Also on this turn, recorded by the game, and to be told: {told}")],
         }))],
     );
     let said = speech(&engine);
@@ -474,8 +474,8 @@ fn the_one_you_address_does_not_interrupt() {
         "purpose": "interaction-narration",
         "content": "Bell looks up, and Rowe says something.",
         "prompt_includes": [
-            "What else happened here, recorded by the game: Rowe spoke up unasked",
-            "Rowe also spoke up unasked, as \"What else happened here\" above records. \
+            "Also on this turn, recorded by the game, and to be told: Rowe spoke up unasked",
+            "Rowe also spoke up unasked, as \"Also on this turn\" above records. \
              Narrate that too, as part of this exchange, in a sentence or two of its own. \
              Nothing Rowe said changes what is recorded above.",
         ],

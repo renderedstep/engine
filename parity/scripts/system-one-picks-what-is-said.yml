@@ -12,8 +12,8 @@ steps:
     - purpose: narration
       content: You lift the brass tally off the counter, and Tamsin says good morning.
       prompt_includes:
-      - 'What else happened here, recorded by the game: Tamsin Gale spoke up unasked
-        and greeted Ansel Mott.'
+      - 'Also on this turn, recorded by the game, and to be told: Tamsin Gale spoke
+        up unasked and greeted Ansel Mott.'
       prompt_excludes:
       - Tamsin Gale spoke up unasked and asked
       - Rowe Harker spoke up unasked

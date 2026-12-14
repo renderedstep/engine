@@ -474,7 +474,7 @@ fn walk(world: &str, title: &str, turns: usize) -> Walked {
             .or_else(|| text(current, "description"))
             .unwrap();
         assert!(
-            prompt.contains(&format!("What just happened: {told}")),
+            prompt.contains(&format!("The turn before this one: {told}")),
             "{world}: the prompt was not told the engine's fact:\n{prompt}"
         );
         println!("{world} turn {turn}: {typed} (card: {card:?})");
