@@ -29,6 +29,10 @@ pub const COMMAND: &str = "<what the player typed>";
 pub const FACT: &str = "<what the app already did>";
 /// Where the words written on a thing would go.
 pub const WORDS: &str = "<what is written on it>";
+/// Where the game's own line for the player's act would go.
+pub const ACT: &str = "<the game's line for the act>";
+/// Where what else the game recorded would go.
+pub const RECORDED: &str = "<what else the game recorded>";
 
 const ITEM: &str = "<item>";
 const DESCRIPTION: &str = "<its description>";
@@ -70,6 +74,7 @@ pub fn scaffold() -> String {
             .into_iter()
             .map(|intent| facts::framing(FACTS, COMMAND, Some(FACT), Some(intent))),
     );
+    texts.push(facts::reaction_framing(FACTS, ACT, &[RECORDED.to_string()]));
     texts.extend([
         facts::taken(&plain, Some(&somebody), None),
         facts::taken(&described, Some(&somebody), Some(&somewhere)),
@@ -276,7 +281,18 @@ mod tests {
     #[test]
     fn every_placeholder_is_rendered_and_no_record_is() {
         let text = scaffold();
-        for placeholder in [FACTS, COMMAND, FACT, WORDS, ITEM, DESCRIPTION, WHO, WHERE] {
+        for placeholder in [
+            FACTS,
+            COMMAND,
+            FACT,
+            WORDS,
+            ACT,
+            RECORDED,
+            ITEM,
+            DESCRIPTION,
+            WHO,
+            WHERE,
+        ] {
             assert!(text.contains(placeholder), "{placeholder} is not rendered");
         }
         assert!(text.contains("The party tried to pick up and throw the <item>"));
@@ -321,6 +337,11 @@ mod tests {
             let doing = crate::data::narrator_doing(intent).unwrap();
             assert!(text.contains(doing), "the {intent} line is not rendered");
         }
+        let reaction = crate::data::narrator_reaction()
+            .replace("%{act}", ACT)
+            .replace("%{recorded}", RECORDED);
+        assert!(text.contains(&reaction), "the reaction ask is not rendered");
+        assert!(!text.contains("%{"), "a reaction placeholder is left in");
     }
 
     #[test]

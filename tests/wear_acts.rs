@@ -449,9 +449,8 @@ fn a_told_wear_with_nothing_else_to_tell_is_said_in_the_engines_words() {
 }
 
 #[test]
-fn a_told_wear_with_more_to_tell_asks_the_narrator_with_the_engines_sentence_as_done() {
+fn a_told_wear_beside_a_foe_is_the_engines_line_and_the_blow_after_it_is_all_the_narrator_tells() {
     let (mut engine, playthrough) = ferry();
-    // A foe in the room strikes back, so the turn is more than the act.
     engine
         .store()
         .connection()
@@ -460,36 +459,53 @@ fn a_told_wear_with_more_to_tell_asks_the_narrator_with_the_engines_sentence_as_
             [],
         )
         .unwrap();
-    let mut replay = Replay::new(vec![Reply::from_value(&serde_json::json!({
-        "purpose": "narration",
-        "content": "You wind the scarf twice about your throat.",
-        "prompt_includes": [
-            "The player types: wear scarf",
-            "What has ALREADY happened, recorded by the game: You put on the wool scarf.\n",
-            "The player is carrying: linen shirt.\n\nThe player is wearing: wool scarf, oilskin coat.\n",
-        ],
-    }))
-    .unwrap()]);
+    let told = |engine: &Engine, scene: i64| -> (String, Option<String>) {
+        engine
+            .store()
+            .connection()
+            .query_row(
+                "SELECT description, engine_fact FROM scenes WHERE id = ?1",
+                [scene],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    // Nobody has done anything yet, so nobody is asked.
+    let mut replay = Replay::new(Vec::new());
     let submitted = engine
         .submit(playthrough, "/wear scarf", "w", &mut replay, &mut |_| {})
         .unwrap();
     replay.finish().unwrap();
-    assert_eq!(submitted.turned.refusal, None);
     let scene = submitted.turned.scene.expect("the wear's scene");
-    let told: (String, Option<String>) = engine
-        .store()
-        .connection()
-        .query_row(
-            "SELECT description, engine_fact FROM scenes WHERE id = ?1",
-            [scene],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .unwrap();
     assert_eq!(
-        told,
+        told(&engine, scene),
+        ("You put on the wool scarf.".to_string(), None)
+    );
+
+    // The foe struck back after it; the next act's narrator tells only that.
+    let mut replay = Replay::new(vec![Reply::from_value(&serde_json::json!({
+        "purpose": "narration",
+        "content": "Abel's fist catches your jaw.",
+        "prompt_includes": [
+            "The game has already told the player's act, in its own words: You take off the \
+             wool scarf. It stays in your hands.\n",
+            "Abel Moss struck Wren Calloway for",
+            "The player is carrying: linen shirt, wool scarf.\n\nThe player is wearing: oilskin coat.\n",
+        ],
+        "prompt_excludes": ["The player types", "ALREADY happened", "Narrate what happens"],
+    }))
+    .unwrap()]);
+    let submitted = engine
+        .submit(playthrough, "/remove scarf", "r", &mut replay, &mut |_| {})
+        .unwrap();
+    replay.finish().unwrap();
+    let scene = submitted.turned.scene.expect("the remove's scene");
+    assert_eq!(
+        told(&engine, scene),
         (
-            "You wind the scarf twice about your throat.".to_string(),
-            Some("You put on the wool scarf.".to_string())
+            "You take off the wool scarf. It stays in your hands.\n\nAbel's fist catches your jaw."
+                .to_string(),
+            None
         )
     );
 }

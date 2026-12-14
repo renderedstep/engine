@@ -965,19 +965,9 @@ impl<'s, 'm> Turn<'s, 'm> {
             return self.narrate(command, None, None, None, Some(fact));
         }
         if matches!(choice.kind.as_str(), WEAR | REMOVE) {
-            // Told in the engine's own sentence where nothing else on the
-            // turn waits to be told, as a plain take is. Otherwise the
-            // narrator is told that sentence as done, and the moment says
-            // what the player is wearing now; the engine's sentence stands
-            // where none answers.
-            if self.done("narrated") {
-                return self.saved("narrated").map(Option::flatten);
-            }
-            self.speak_up(None)?;
-            if self.fixed.is_none() && !self.m.game().player_narrates() && self.plain() {
-                return self.tell_in_engine_words(&fact, None).map(Some);
-            }
-            return self.narrate(command, Some(fact.clone()), None, None, Some(fact));
+            // Told in the engine's own sentence, as a take is: the sentence
+            // is the whole of the act, so the scene keeps no fact beside it.
+            return self.tell_own_act(command, fact.clone(), None, fact, None);
         }
         if let Some(part) = part {
             // The narrator is told what came away; the engine's own sentence
@@ -1104,48 +1094,76 @@ impl<'s, 'm> Turn<'s, 'm> {
         self.commit("take", |turn| turn.m.take(item, None).map(|_| ()))?;
         let fact = facts::taken(&row, taker.as_ref(), from.as_ref());
         let words = format!("You pick up {}.", facts::own_name(&row));
-        if self.done("narrated") {
-            return self.saved("narrated").map(Option::flatten);
-        }
-        // A plain take is told in the engine's own sentence, with no
-        // narrator asked: there is nothing else on the turn to tell. A turn
-        // played on a fixed reading is a bench measuring the narrator's
-        // request, so it is always asked.
-        self.speak_up(None)?;
-        if self.fixed.is_none() && !self.m.game().player_narrates() && self.plain() {
-            return self.tell_in_engine_words(&words, Some(&fact)).map(Some);
-        }
-        self.narrate(
+        self.tell_own_act(
             command,
-            Some(fact),
-            None,
+            words,
+            Some(fact.clone()),
+            fact,
             Some(Handled {
                 item,
                 direction: Direction::Taken,
             }),
-            Some(words),
         )
     }
 
-    /// Whether the paragraph about to be asked for would tell the act alone:
-    /// nobody spoke up, no blow, toll or act of somebody else's waits to be
-    /// told, no foe here strikes back, and no step of an arc is reached.
-    fn plain(&self) -> bool {
-        let game = self.m.game();
-        let untold = |table: &str, told: fn(&Row) -> bool| {
-            game.own(table)
-                .into_iter()
-                .any(|row| int(row, "scene_id").is_none() && told(row))
+    /// A thing put on, taken off, picked up or put down: told in the
+    /// engine's own sentence `words`, which the scene keeps with `kept` as
+    /// its fact. No narrator ever tells the act. Where somebody or something
+    /// else did a thing the game recorded and no scene has told (spoke up,
+    /// acted, struck, or the place took its toll), the narrator is asked to
+    /// tell only that, and what it writes follows the sentence; where
+    /// nothing did, nobody is asked.
+    ///
+    /// A turn played on a fixed reading is a bench measuring the narrator's
+    /// request, and a game the player narrates keeps the request it would
+    /// have sent, so both ask as for any other line, with `told` as what has
+    /// already happened and the sentence where no narrator answers.
+    fn tell_own_act(
+        &mut self,
+        command: &str,
+        words: String,
+        kept: Option<String>,
+        told: String,
+        handled: Option<Handled>,
+    ) -> Result<Option<Told>, Error> {
+        if self.done("narrated") {
+            return self.saved("narrated").map(Option::flatten);
+        }
+        if self.fixed.is_some() || self.m.game().player_narrates() {
+            return self.narrate(command, Some(told), None, handled, Some(words));
+        }
+        self.speak_up(None)?;
+        let Some(call) = narration::reaction_call(self.m.game(), &words, handled) else {
+            return self.tell_in_engine_words(&words, kept.as_deref()).map(Some);
         };
-        let here = self.m.here();
-        self.m.spoke.is_empty()
-            && !untold("playthrough_blows", |_| true)
-            && !untold("playthrough_tolls", |_| true)
-            && !untold("playthrough_volitions", |row| {
-                text(row, "status") == Some("applied")
-            })
-            && game.foes_in(here.as_ref()).is_empty()
-            && !self.m.arc_step_due(ACTION_SECONDS)
+        // The sentence leads the stream, so what streamed is what the scene
+        // keeps; a narrator that sends nothing leaves the sentence alone.
+        let lead = format!("{words}\n\n");
+        let mut agent = Agent::new(self.filed(NARRATION));
+        let asked = {
+            let on_chunk = &mut *self.on_chunk;
+            let mut led = false;
+            let mut streamed = |chunk: &str| {
+                if !led {
+                    led = true;
+                    on_chunk(&lead);
+                }
+                on_chunk(chunk);
+            };
+            let mut book = Book {
+                store: self.m.store,
+                records: &mut self.m.records,
+            };
+            self.models
+                .ask(&mut book, &mut agent, &call, None, Some(&mut streamed))
+        };
+        let (text, failed) = match asked {
+            Ok(answer) if !is_blank(answer.text()) => (format!("{lead}{}", answer.text()), None),
+            Ok(_) => (words, Some(Failure::Rejected("Narration was blank".into()))),
+            Err(failure) => (words, Some(failure)),
+        };
+        self.keep_narration(&text, kept.as_deref(), failed, &agent)
+            .map(Some)
     }
 
     fn drop_item(&mut self, item: i64, command: &str) -> Result<Option<Told>, Error> {
@@ -1160,32 +1178,28 @@ impl<'s, 'm> Turn<'s, 'm> {
         })?;
         if broken(&self.m.row("items", item)?) {
             let fact = facts::dropped_and_broke(&row, &here, dropper.as_ref());
-            return self.narrate(
-                command,
-                Some(fact),
-                None,
-                None,
-                Some(format!(
-                    "You put down {} in {}, and it breaks.",
-                    definite_name(&row),
-                    string(&here, "name")
-                )),
+            let words = format!(
+                "You put down {} in {}, and it breaks.",
+                definite_name(&row),
+                string(&here, "name")
             );
+            return self.tell_own_act(command, words, Some(fact.clone()), fact, None);
         }
         let fact = facts::dropped(&row, &here, dropper.as_ref());
-        self.narrate(
+        let words = format!(
+            "You put down {} in {}.",
+            definite_name(&row),
+            string(&here, "name")
+        );
+        self.tell_own_act(
             command,
-            Some(fact),
-            None,
+            words,
+            Some(fact.clone()),
+            fact,
             Some(Handled {
                 item,
                 direction: Direction::Dropped,
             }),
-            Some(format!(
-                "You put down {} in {}.",
-                definite_name(&row),
-                string(&here, "name")
-            )),
         )
     }
 
@@ -1673,6 +1687,21 @@ impl<'s, 'm> Turn<'s, 'm> {
                 None => return Err(model(Failure::Rejected("Narration was blank".into()))),
             }
         }
+        self.keep_narration(&text, fact.as_deref(), failed, &agent)
+            .map(Some)
+    }
+
+    /// The scene a narrator's answer writes: `text` as its words and `fact`
+    /// as what the game did. `failed` is why the words are the engine's
+    /// own, if they are; then the scene tells none of the tolls or acts
+    /// waiting, which wait for the next paragraph.
+    fn keep_narration(
+        &mut self,
+        text: &str,
+        fact: Option<&str>,
+        failed: Option<Failure>,
+        agent: &Agent,
+    ) -> Result<Told, Error> {
         let used_fallback = failed.is_some();
         let safety = failed.as_ref().is_some_and(Failure::crisis);
         let setup = failed == Some(Failure::NoModel);
@@ -1681,11 +1710,8 @@ impl<'s, 'm> Turn<'s, 'm> {
             let at = turn.m.story_now() + turn.spends;
             let mut values = vec![
                 ("location_id", here.map_or(Value::Null, Value::from)),
-                ("description", Value::from(text.as_str())),
-                (
-                    "engine_fact",
-                    fact.as_deref().map_or(Value::Null, Value::from),
-                ),
+                ("description", Value::from(text)),
+                ("engine_fact", fact.map_or(Value::Null, Value::from)),
                 ("engine_fallback", Value::Bool(used_fallback)),
                 ("story_timestamp", Value::from(at)),
             ];
@@ -1708,8 +1734,8 @@ impl<'s, 'm> Turn<'s, 'm> {
             store: self.m.store,
             records: &mut self.m.records,
         };
-        self.models.attribute(&mut book, &agent, told.id)?;
-        Ok(Some(told))
+        self.models.attribute(&mut book, agent, told.id)?;
+        Ok(told)
     }
 
     /// A look around the room, in a game the player narrates: everything in

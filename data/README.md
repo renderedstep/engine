@@ -14,7 +14,7 @@ built against the commit it pins (`data::files`).
 | `playthrough/classifier/request.yml` | `cascade`: the wording of a System One request |
 | `playthrough/classifier.yml` | `classifier`: the classifier's instructions |
 | `scene/generator.yml` | `arrival`: the arrival writer's instructions |
-| `scene/narrator.yml` | `narration`: the narrator's instructions and what each kind of turn is |
+| `scene/narrator.yml` | `narration`: the narrator's instructions, what each kind of turn is, and the ask on a turn whose put on, take off, pick up or put down the game told in its own line (tell only what else happened) |
 | `scene/ending.yml` | `turn`: the instructions the last paragraph of a game is written under |
 | `location/generator.yml` | `realization`: the room writer's instructions |
 | `character/desires.yml` | `realization`: the desire block's extra lines for a roomful |

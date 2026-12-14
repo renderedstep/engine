@@ -190,13 +190,7 @@ fn a_reach_that_found_nothing_is_counted_with_what_was_on_offer_and_the_paragrap
         "a reach that found nothing is not a second thing named"
     );
 
-    let taken = submit(
-        &mut engine,
-        game,
-        "/take red coin",
-        "coin",
-        &[json!({"purpose": "narration", "content": "You pocket the red coin."})],
-    );
+    let taken = submit(&mut engine, game, "/take red coin", "coin", &[]);
     let read = taken.turned.scene.expect("the take's scene");
     submit(
         &mut engine,
@@ -310,9 +304,10 @@ fn a_played_line_keeps_what_was_typed_the_fact_it_was_told_from_and_the_scene_be
     let mut replay = Replay::new(
         [
             reading("take", "red coin", "nothing"),
-            json!({"purpose": "narration", "content": "You stoop for the coin."}),
+            // The take asks no narrator; the foe here strikes back after
+            // it, and the put down's narrator tells only that.
             reading("drop", "red coin", "nothing"),
-            json!({"purpose": "narration", "content": "You set the coin back down."}),
+            json!({"purpose": "narration", "content": "The blow still smarts."}),
             reading("other", "nothing", "nothing"),
             json!({
                 "purpose": "narration",
@@ -364,10 +359,7 @@ fn a_played_line_keeps_what_was_typed_the_fact_it_was_told_from_and_the_scene_be
     assert_eq!(previous, Some(opening));
     let fact = fact.expect("the take's fact");
     assert!(fact.contains("picked the red coin up"), "{fact}");
-    assert!(
-        narrations[0].contains(&fact),
-        "the fact the prose was written against"
-    );
+    assert_eq!(narrations.len(), 2, "the take asked no narrator");
 
     let (typed, action, fact, previous) = row(scenes[1]);
     assert_eq!(
@@ -375,7 +367,27 @@ fn a_played_line_keeps_what_was_typed_the_fact_it_was_told_from_and_the_scene_be
         ("put the coin back down", "drop")
     );
     assert_eq!(previous, Some(scenes[0]));
-    assert!(narrations[1].contains(&fact.expect("the drop's fact")));
+    let fact = fact.expect("the drop's fact");
+    assert!(fact.contains("put the red coin down"), "{fact}");
+    // The narrator was handed the game's line as told, not the fact, and
+    // never the line the player typed.
+    assert!(!narrations[0].contains(&fact));
+    assert!(!narrations[0].contains("The player types"));
+    let description: String = column(
+        &engine,
+        "SELECT description FROM scenes WHERE id = ?1",
+        scenes[1],
+    );
+    let (line, told) = description
+        .split_once("\n\n")
+        .expect("a line and a paragraph");
+    assert!(line.starts_with("You put down the red coin in "), "{line}");
+    assert!(
+        narrations[0].contains(&format!("in its own words: {line}\n")),
+        "{}",
+        narrations[0]
+    );
+    assert_eq!(told, "The blow still smarts.");
 
     let (typed, action, fact, previous) = row(scenes[2]);
     assert_eq!((typed.as_str(), action.as_str()), ("hum a tune", "other"));
@@ -490,33 +502,38 @@ fn a_take_told_in_the_engines_own_words_leaves_a_toll_its_words_never_told() {
 }
 
 #[test]
-fn a_crisis_answer_to_a_take_is_told_in_the_engines_words_and_the_notice_is_kept_for_a_redelivery()
-{
+fn a_crisis_answer_to_a_reaction_is_told_in_the_engines_words_and_the_notice_is_kept_for_a_redelivery(
+) {
     let (mut engine, game) = gate("");
+    // The take asks nobody; the foe here strikes back after it, and the
+    // put down that follows asks the narrator to tell that.
+    submit(&mut engine, game, "/take red coin", "pickup", &[]);
     let crisis = json!({
         "purpose": "narration",
         "failure": {"kind": "crisis", "message": "If you are struggling, please reach out."},
     });
-    let taken = submit(&mut engine, game, "/take red coin", "pickup", &[crisis]);
-    assert!(taken.turned.safety_notice);
-    assert!(taken
+    let dropped = submit(&mut engine, game, "/drop red coin", "drop", &[crisis]);
+    assert!(dropped.turned.safety_notice);
+    assert!(!dropped
         .state
         .carrying
         .iter()
         .any(|thing| thing.name == "red coin"));
-    let scene = taken.turned.scene.expect("the take's scene");
-    assert_eq!(
-        engine
-            .store()
-            .connection()
-            .query_row(
-                "SELECT description, engine_fallback FROM scenes WHERE id = ?1",
-                [scene],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?))
-            )
-            .unwrap(),
-        ("You pick up the red coin.".to_string(), true)
+    let scene = dropped.turned.scene.expect("the put down's scene");
+    let (description, fallback) = engine
+        .store()
+        .connection()
+        .query_row(
+            "SELECT description, engine_fallback FROM scenes WHERE id = ?1",
+            [scene],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, bool>(1)?)),
+        )
+        .unwrap();
+    assert!(
+        description.starts_with("You put down the red coin in ") && !description.contains('\n'),
+        "{description}"
     );
+    assert!(fallback);
     assert_eq!(current_scene(&engine, game), Some(scene));
     assert_eq!(
         count(
@@ -527,7 +544,7 @@ fn a_crisis_answer_to_a_take_is_told_in_the_engines_words_and_the_notice_is_kept
         1
     );
 
-    let again = submit(&mut engine, game, "/take red coin", "pickup", &[]);
+    let again = submit(&mut engine, game, "/drop red coin", "drop", &[]);
     assert_eq!(again.turned.scene, Some(scene));
     assert!(
         again.turned.safety_notice,
@@ -975,19 +992,31 @@ fn a_plain_take_is_the_engines_own_sentence_and_asks_no_narrator() {
 }
 
 #[test]
-fn a_take_that_reaches_a_step_of_the_arc_is_narrated() {
+fn a_take_that_reaches_a_step_of_the_arc_is_told_in_the_engines_words() {
     let (mut engine, game) = started("the-unrecorded-hour", "The Unrecorded Hour", "");
     engine
         .play(game, "go to the Supply Closet", &mut |_| {})
         .unwrap();
+    let beats = "SELECT COUNT(*) FROM playthrough_beats";
+    let before = count(&engine, beats);
     let submitted = submit(
         &mut engine,
         game,
         "/take Perrin's private index",
         "take",
-        &[json!({ "purpose": "narration", "content": "You take the index." })],
+        &[],
     );
-    assert!(submitted.turned.scene.is_some());
+    let scene = submitted.turned.scene.expect("the take's scene");
+    let description: String = column(
+        &engine,
+        "SELECT description FROM scenes WHERE id = ?1",
+        scene,
+    );
+    assert_eq!(description, "You pick up Perrin's private index.");
+    assert!(
+        count(&engine, beats) > before,
+        "the step is reached all the same"
+    );
 }
 
 #[test]

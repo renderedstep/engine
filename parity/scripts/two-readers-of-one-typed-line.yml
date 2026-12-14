@@ -15,8 +15,6 @@ steps:
         target_take: available_item_1
         named_more_than_one: 0.02
         target_present: 0.95
-    - purpose: narration
-      content: You stoop and close your hand around the coin.
   expect:
     carrying:
     - red coin

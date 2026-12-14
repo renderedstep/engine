@@ -529,18 +529,22 @@ impl<'a> Moment<'a> {
             .collect()
     }
 
-    fn struck_fact(&self) -> Option<String> {
-        let blows: Vec<&Row> = self
-            .game
+    /// What the game recorded as happening besides the player's act and no
+    /// scene has told yet: every blow, then every toll, then every applied
+    /// act of somebody else's, each in the sentence the moment states it
+    /// in. Empty when nothing waits to be told.
+    pub fn recorded_besides(&self) -> Vec<String> {
+        let mut told = self.blows_told();
+        told.extend(self.tolls_told());
+        told.extend(self.acts_told().into_iter().map(str::to_string));
+        told
+    }
+
+    fn blows_told(&self) -> Vec<String> {
+        self.game
             .own("playthrough_blows")
             .into_iter()
             .filter(|blow| int(blow, "scene_id").is_none())
-            .collect();
-        if blows.is_empty() {
-            return None;
-        }
-        let told: Vec<String> = blows
-            .iter()
             .map(|blow| {
                 let name = |column: &str| {
                     string(self.game.character(int(blow, column).unwrap()), "fullname")
@@ -559,7 +563,14 @@ impl<'a> Moment<'a> {
                     name("target_id")
                 )
             })
-            .collect();
+            .collect()
+    }
+
+    fn struck_fact(&self) -> Option<String> {
+        let told = self.blows_told();
+        if told.is_empty() {
+            return None;
+        }
         Some(format!(
             "Blows landed, recorded by the game: {} Those are the numbers and they do not change. \
              Do not decide who lives, who dies, or how much anything hurt.",
@@ -567,14 +578,17 @@ impl<'a> Moment<'a> {
         ))
     }
 
-    fn volition_fact(&self) -> Option<String> {
-        let acts: Vec<&str> = self
-            .game
+    fn acts_told(&self) -> Vec<&'a str> {
+        self.game
             .own("playthrough_volitions")
             .into_iter()
             .filter(|row| int(row, "scene_id").is_none() && text(row, "status") == Some("applied"))
             .map(|row| string(row, "fact"))
-            .collect();
+            .collect()
+    }
+
+    fn volition_fact(&self) -> Option<String> {
+        let acts = self.acts_told();
         if acts.is_empty() {
             return None;
         }
@@ -584,20 +598,20 @@ impl<'a> Moment<'a> {
         ))
     }
 
-    fn toll_fact(&self) -> Option<String> {
-        let tolls: Vec<&Row> = self
-            .game
+    fn tolls_told(&self) -> Vec<String> {
+        self.game
             .own("playthrough_tolls")
             .into_iter()
             .filter(|toll| int(toll, "scene_id").is_none())
-            .collect();
-        if tolls.is_empty() {
+            .map(|toll| one_toll(&self.game, toll))
+            .collect()
+    }
+
+    fn toll_fact(&self) -> Option<String> {
+        let told = self.tolls_told();
+        if told.is_empty() {
             return None;
         }
-        let told: Vec<String> = tolls
-            .iter()
-            .map(|toll| one_toll(&self.game, toll))
-            .collect();
         Some(format!(
             "The place itself, recorded by the game: {} Those are the numbers and they do not change. \
              Do not decide how much anything hurt, and do not write a wound the game did not record.",

@@ -73,8 +73,6 @@ steps:
         target_drop: player_item_1
         named_more_than_one: 0
         target_present: 0.97
-    - purpose: narration
-      content: You leave the daybook open on the desk.
   expect:
     changed: true
     refused: false

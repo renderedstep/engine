@@ -62,7 +62,6 @@ steps:
   type: "/take blank closure writ"
   browser:
     token: take-the-writ
-    fail: narration
   expect:
     changed: true
     refused: false

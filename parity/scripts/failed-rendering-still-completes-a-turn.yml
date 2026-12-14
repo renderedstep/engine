@@ -5,7 +5,6 @@ steps:
   type: "/take red coin"
   browser:
     token: pickup
-    fail: narration
   expect:
     carrying:
     - red coin

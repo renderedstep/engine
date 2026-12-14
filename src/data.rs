@@ -191,6 +191,14 @@ pub fn narrator_instructions() -> &'static str {
     text_of(&FILE, "scene/narrator.yml", NARRATOR, "instructions")
 }
 
+/// `config/engine/scene/narrator.yml`'s `reaction`: the whole ask on a turn
+/// whose act the game told in its own line, with `%{act}` and `%{recorded}`
+/// still in it.
+pub fn narrator_reaction() -> &'static str {
+    static FILE: OnceLock<Yaml> = OnceLock::new();
+    text_of(&FILE, "scene/narrator.yml", NARRATOR, "reaction")
+}
+
 /// `Scene::Narrator::DOING`: what the narrator is told a kind of turn is, for
 /// the kinds that have a sentence.
 pub fn narrator_doing(intent: &str) -> Option<&'static str> {

@@ -44,6 +44,31 @@ pub fn call(
     }
 }
 
+/// The call on a turn the player put something on, took it off, picked it
+/// up or put it down, whose act the game told in its own line `act`: the
+/// narrator's instructions and the moment, asking it to tell only what else
+/// the game recorded. None when nothing else was recorded, which asks no
+/// narrator at all.
+pub fn reaction_call(game: Game, act: &str, handled: Option<Handled>) -> Option<Call> {
+    let moment = Moment {
+        game,
+        handled,
+        ending: None,
+    };
+    let recorded = moment.recorded_besides();
+    if recorded.is_empty() {
+        return None;
+    }
+    Some(Call {
+        system: Some(data::narrator_instructions().to_string()),
+        ..Call::prompt(facts::reaction_framing(
+            &moment.narration_context(true, true),
+            act,
+            &recorded,
+        ))
+    })
+}
+
 /// The last paragraph's call, on the line that concluded the story's arc:
 /// the ending's instructions and the moment with the outcome `outcome` (a
 /// `quest_outcomes` row) this game reached.
