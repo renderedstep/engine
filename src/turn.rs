@@ -127,6 +127,23 @@ pub fn took_off(item: &Row) -> String {
     )
 }
 
+/// What a `take` did, in the engine's words: "You pick up the cap." or
+/// "You pick up Ida's coat."
+pub fn picked_up(item: &Row) -> String {
+    format!("You pick up {}.", crate::facts::own_name(item))
+}
+
+/// What a `drop` did, in the engine's words: "You put down Ida's coat in
+/// the Marsh Kitchen.", and ", and it breaks" where it broke.
+pub fn put_down(item: &Row, here: &Row, breaks: bool) -> String {
+    format!(
+        "You put down {} in {}{}.",
+        crate::facts::own_name(item),
+        crate::moment::own_name(string(here, "name")),
+        if breaks { ", and it breaks" } else { "" }
+    )
+}
+
 /// What a refused line left behind, said only in this mode
 /// (`Playthrough::Mechanics::ROW_WRITTEN`).
 fn row_written(kind: &str) -> Option<&'static str> {
@@ -4768,4 +4785,58 @@ pub(crate) fn blow_to_s(
         string(target, "fullname"),
         condition.in_words()
     )
+}
+
+#[cfg(test)]
+mod own_act_lines {
+    use super::{picked_up, put_down, put_on, took_off};
+    use crate::records::Row;
+    use serde_json::json;
+
+    fn named(name: &str) -> Row {
+        json!({ "name": name }).as_object().unwrap().clone()
+    }
+
+    /// A possessive, a proper name and an ordinary noun, with what each
+    /// line calls them.
+    const NAMES: [(&str, &str); 3] = [
+        ("Ida's coat", "Ida's coat"),
+        ("Excalibur", "Excalibur"),
+        ("lamp", "the lamp"),
+    ];
+
+    #[test]
+    fn each_own_act_line_names_the_thing_as_a_sentence_would() {
+        let here = named("The Marsh Kitchen");
+        for (name, called) in NAMES {
+            let item = named(name);
+            assert_eq!(put_on(&item, false), format!("You put on {called}."));
+            assert_eq!(
+                took_off(&item),
+                format!("You take off {called}. It stays in your hands.")
+            );
+            assert_eq!(picked_up(&item), format!("You pick up {called}."));
+            assert_eq!(
+                put_down(&item, &here, false),
+                format!("You put down {called} in the Marsh Kitchen.")
+            );
+            assert_eq!(
+                put_down(&item, &here, true),
+                format!("You put down {called} in the Marsh Kitchen, and it breaks.")
+            );
+        }
+    }
+
+    #[test]
+    fn a_room_keeps_its_name_mid_sentence() {
+        let coat = named("Ida's coat");
+        assert_eq!(
+            put_down(&coat, &named("Marsh Kitchen"), false),
+            "You put down Ida's coat in Marsh Kitchen."
+        );
+        assert_eq!(
+            put_down(&coat, &named("Ida's Kitchen"), false),
+            "You put down Ida's coat in Ida's Kitchen."
+        );
+    }
 }

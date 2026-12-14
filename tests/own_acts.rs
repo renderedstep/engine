@@ -121,7 +121,7 @@ const ACTS: [(&str, &str); 4] = [
     ("/take flat cap", "You pick up the flat cap."),
     (
         "/drop linen shirt",
-        "You put down the linen shirt in The Cloakroom.",
+        "You put down the linen shirt in the Cloakroom.",
     ),
 ];
 
