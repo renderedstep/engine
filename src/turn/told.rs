@@ -1103,7 +1103,7 @@ impl<'s, 'm> Turn<'s, 'm> {
         let taker = self.m.player();
         self.commit("take", |turn| turn.m.take(item, None).map(|_| ()))?;
         let fact = facts::taken(&row, taker.as_ref(), from.as_ref());
-        let words = format!("You pick up {}.", facts::own_name(&row));
+        let words = super::picked_up(&row);
         self.tell_own_act(
             command,
             words,
@@ -1188,19 +1188,11 @@ impl<'s, 'm> Turn<'s, 'm> {
         })?;
         if broken(&self.m.row("items", item)?) {
             let fact = facts::dropped_and_broke(&row, &here, dropper.as_ref());
-            let words = format!(
-                "You put down {} in {}, and it breaks.",
-                definite_name(&row),
-                string(&here, "name")
-            );
+            let words = super::put_down(&row, &here, true);
             return self.tell_own_act(command, words, Some(fact.clone()), fact, None);
         }
         let fact = facts::dropped(&row, &here, dropper.as_ref());
-        let words = format!(
-            "You put down {} in {}.",
-            definite_name(&row),
-            string(&here, "name")
-        );
+        let words = super::put_down(&row, &here, false);
         self.tell_own_act(
             command,
             words,
