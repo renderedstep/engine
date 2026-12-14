@@ -213,9 +213,8 @@ pub fn dressed(room: &Room, command: &str) -> bool {
     let called: Vec<String> = room
         .cast
         .iter()
-        .flat_map(|person| [Some(&person.fullname), person.nickname.as_ref()])
-        .flatten()
-        .flat_map(|name| words_of(name))
+        .flat_map(|person| person.names())
+        .flat_map(|name| words_of(&name))
         .collect();
     let removes = words.iter().enumerate().any(|(at, word)| {
         GARMENT_WORDS.contains(&word.as_str())
@@ -443,9 +442,9 @@ impl<'a> State<'a> {
         entry.insert("kind".into(), json!(group.kind));
         entry.insert("name".into(), json!(name));
         if let Record::Person(person) = record {
-            let nickname = crate::text::ruby_strip(person.nickname.as_deref().unwrap_or(""));
-            if !crate::text::is_blank(nickname) && nickname != name {
-                entry.insert("aliases".into(), json!([nickname]));
+            let aliases = person.aliases();
+            if !aliases.is_empty() {
+                entry.insert("aliases".into(), json!(aliases));
             }
         }
         // The block's own intent first, then the rest in table order.
@@ -855,6 +854,7 @@ mod tests {
                 id: 1,
                 fullname: "Cal".into(),
                 nickname: None,
+                called: Vec::new(),
             }),
             here: Some(Place {
                 id: 10,
@@ -884,6 +884,7 @@ mod tests {
             id: 2,
             fullname: "Halkett Rowe".into(),
             nickname: Some("Rowe".into()),
+            called: Vec::new(),
         }
     }
 
@@ -1020,6 +1021,7 @@ mod tests {
             id: 3,
             fullname: "Orrin Tace".into(),
             nickname: Some("Warden Tace".into()),
+            called: Vec::new(),
         }]);
         room.carried = vec![
             Thing::new(20, "oilskin coat", true),
@@ -1099,9 +1101,33 @@ mod tests {
             id: 4,
             fullname: "Don Pell".into(),
             nickname: None,
+            called: Vec::new(),
         });
         assert!(!dressed(&room, "Don, look at my coat"));
         assert!(dressed(&room, "remove my coat"));
+    }
+
+    #[test]
+    fn a_word_somebody_here_is_called_is_that_person() {
+        let mut room = pegs();
+        room.cast.push(Person {
+            id: 4,
+            fullname: "Donald Pell".into(),
+            nickname: Some("Pell".into()),
+            called: vec!["Don".into()],
+        });
+        assert!(!dressed(&room, "Don, look at my coat"));
+        assert!(dressed(&room, "remove my coat"));
+    }
+
+    #[test]
+    fn a_person_entry_lists_what_they_are_called_after_the_nickname() {
+        let mut person = rowe();
+        person.called = vec!["Rowe".into(), " uncle ".into(), "Halkett Rowe".into()];
+        let room = room(vec![person.clone()]);
+        let state = State::new(&room, "talk to my uncle");
+        let entry = state.entry_for(&Record::Person(person), &GROUPS[1]);
+        assert_eq!(entry["aliases"], json!(["Rowe", "uncle"]));
     }
 
     #[test]

@@ -40,6 +40,7 @@ fn cloakroom() -> Room {
             id: 1,
             fullname: "Wren Calloway".into(),
             nickname: None,
+            called: Vec::new(),
         }),
         here: Some(Place {
             id: 10,
@@ -49,6 +50,7 @@ fn cloakroom() -> Room {
             id: 2,
             fullname: "Abel Moss".into(),
             nickname: None,
+            called: Vec::new(),
         }],
         carried: vec![
             wearable(20, "oilskin coat", true, "outer", true),

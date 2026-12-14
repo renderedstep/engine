@@ -46,6 +46,11 @@ fn person(value: &Value) -> Person {
         id: value["id"].as_i64().expect("id"),
         fullname: text(&value["fullname"]),
         nickname: value["nickname"].as_str().map(str::to_string),
+        called: list(&value["called"])
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_string)
+            .collect(),
     }
 }
 

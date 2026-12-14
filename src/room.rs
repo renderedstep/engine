@@ -12,12 +12,67 @@ pub struct Place {
     pub name: String,
 }
 
-/// A person. The nickname is the only second name any record answers to.
+/// A person. The fullname is the name they are shown by; they also answer
+/// to their nickname and to what the player calls them (`called`, as
+/// "mother"), which [`Person::names`] lists.
 #[derive(Clone, Debug)]
 pub struct Person {
     pub id: i64,
     pub fullname: String,
     pub nickname: Option<String>,
+    /// The other names they are called by (`characters.called`), none blank.
+    pub called: Vec<String>,
+}
+
+impl Person {
+    /// Every name they answer to, in order: the fullname, the nickname, then
+    /// each name they are called by. A blank name is left out.
+    pub fn names(&self) -> Vec<String> {
+        std::iter::once(&self.fullname)
+            .chain(self.nickname.as_ref())
+            .chain(&self.called)
+            .filter(|name| !crate::text::is_blank(name))
+            .cloned()
+            .collect()
+    }
+
+    /// The names they answer to besides their fullname, each once, none the
+    /// fullname itself, stripped: the nickname, then what they are called.
+    pub fn aliases(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for name in self.nickname.iter().chain(&self.called) {
+            let name = crate::text::ruby_strip(name);
+            if !crate::text::is_blank(name)
+                && name != self.fullname
+                && !out.iter().any(|n| n == name)
+            {
+                out.push(name.to_string());
+            }
+        }
+        out
+    }
+}
+
+/// Words taken off the front of a name before it is matched to a person:
+/// "your mother", "Ida's mother" and "the guard" each name whoever is
+/// called the rest. Each word goes only where something is left after it.
+pub fn without_determiners(name: &str) -> &str {
+    const DETERMINERS: &[&str] = &["your", "my", "his", "her", "their", "our", "the", "a", "an"];
+    let mut rest = crate::text::ruby_strip(name);
+    loop {
+        let Some((word, after)) = rest.split_once(crate::text::is_ruby_space) else {
+            return rest;
+        };
+        let after = crate::text::ruby_strip(after);
+        let lower = crate::text::ruby_downcase(word);
+        let possessive = ["'s", "\u{2019}s"]
+            .iter()
+            .any(|ending| lower.len() > ending.len() && lower.ends_with(ending));
+        if after.is_empty() || !(DETERMINERS.contains(&lower.as_str()) || possessive) {
+            return rest;
+        }
+        rest = after;
+    }
 }
 
 /// A thing, lying on this game's floor or in this game's hands.

@@ -39,6 +39,7 @@ fn copying_room() -> Room {
             id: 1,
             fullname: "Tamsin Rook".into(),
             nickname: None,
+            called: Vec::new(),
         }),
         here: Some(Place {
             id: 10,
@@ -48,6 +49,7 @@ fn copying_room() -> Room {
             id: 2,
             fullname: "Wren".into(),
             nickname: None,
+            called: Vec::new(),
         }],
         carried: vec![made_of(20, "letter", "paper", true), tinderbox],
         lying: vec![

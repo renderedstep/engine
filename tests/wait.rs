@@ -28,6 +28,7 @@ fn office() -> Room {
             id: 1,
             fullname: "Wick".into(),
             nickname: None,
+            called: Vec::new(),
         }),
         here: Some(Place {
             id: 10,
@@ -37,6 +38,7 @@ fn office() -> Room {
             id: 2,
             fullname: "Bell".into(),
             nickname: None,
+            called: Vec::new(),
         }],
         carried: vec![Thing::new(20, "folded paper", true)],
         ..Room::default()
