@@ -3550,31 +3550,6 @@ impl<'s> Mechanics<'s> {
         }
     }
 
-    /// Whether the arc would reach a step if it ran now, `later` seconds on
-    /// in the story: a turn that reaches one is more than its act.
-    pub(crate) fn arc_step_due(&self, later: i64) -> bool {
-        let reached = self.reached_steps();
-        self.open_arcs().iter().any(|quest| {
-            outcome::steps(&self.records, quest)
-                .into_iter()
-                .any(|step| {
-                    if reached.contains(&id(step)) {
-                        return false;
-                    }
-                    if text(step, "trigger_kind") == Some("time_passed") {
-                        return match (self.start_time(), int(step, "minutes")) {
-                            (Some(start), Some(minutes)) => {
-                                self.story_now() + later >= start + minutes * 60
-                                    && self.companion_with_player(step)
-                            }
-                            _ => false,
-                        };
-                    }
-                    self.beat_reached(step)
-                })
-        })
-    }
-
     /// `Playthrough::Arc#run!`: the beats this line reached, by summary,
     /// and the ending if the main arc is finished.
     fn run_arc(&mut self) -> Result<Vec<String>, Error> {

@@ -46,6 +46,16 @@ pub fn framing(context: &str, command: &str, fact: Option<&str>, doing: Option<&
     format!("{context}\n{fact}\n{doing}\nThe player types: {command}\n\nNarrate what happens.\n")
 }
 
+/// The ask on a turn whose act the game told in its own line, `act`: tell
+/// only `recorded`, what else the game recorded, after the moment
+/// `context`. Nothing asks to narrate the line the player typed.
+pub fn reaction_framing(context: &str, act: &str, recorded: &[String]) -> String {
+    let ask = crate::data::narrator_reaction()
+        .replace("%{act}", act)
+        .replace("%{recorded}", &recorded.join(" "));
+    format!("{context}\n\n{ask}\n")
+}
+
 /// `Playthrough::Turn#written_words_fact`.
 pub fn written_words(words: &str) -> String {
     format!(

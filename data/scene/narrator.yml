@@ -32,6 +32,14 @@
 # from `other`. `use`: the physical-action corpus caught a consumed item read
 # as absent for no reason, so the line says this turn consumed it; the
 # receipt still owns state, and this sentence owns no guarantee.
+#
+# `reaction` IS THE WHOLE ASK on a turn the player put something on, took it
+# off, picked it up or put it down. That act is told in the game's own line,
+# never by the narrator; the narrator is asked only when somebody or
+# something else did a thing the game recorded on the turn, and is asked to
+# tell only that. Its paragraph follows the game's line in the scene.
+# `%{act}` is the game's line and `%{recorded}` what else the game recorded,
+# in the moment's own sentences.
 ---
 instructions: |
   You are the narrator of a text adventure. Write in the second person,
@@ -47,3 +55,6 @@ instructions: |
 doing:
   examine: The player is looking more closely at something that is here. Describe it. Nothing changes hands, nobody arrives and nobody leaves.
   use: The physical result above belongs to this exact typed command. Narrate the attempt and its immediate result now. The post-action inventory is why a consumed or burned item is absent; do not portray this command as a redundant repeat.
+reaction: |-
+  The game has already told the player's act, in its own words: %{act}
+  Do not tell it again. Tell only what else happened, as the game recorded it, and add nothing: %{recorded}

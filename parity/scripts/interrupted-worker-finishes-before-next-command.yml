@@ -18,9 +18,6 @@ steps:
   browser:
     token: crossing
     interrupt_after: arrival_cost
-    replies:
-    - purpose: narration
-      content: You pick up the red coin.
   expect:
     carrying:
     - red coin

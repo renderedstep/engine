@@ -206,7 +206,7 @@ fn narrated(
     includes: &[&str],
     excludes: &[&str],
 ) -> (renderedstep_engine::engine::Submitted, String) {
-    use renderedstep_engine::model::{Replay, Reply};
+    use renderedstep_engine::model::Reply;
     let reply = Reply::from_value(&serde_json::json!({
         "purpose": "narration",
         "content": "It is thrown.",
@@ -214,7 +214,28 @@ fn narrated(
         "prompt_excludes": excludes,
     }))
     .unwrap();
-    let mut replay = Replay::new(vec![reply]);
+    submitted_with(engine, playthrough, line, vec![reply])
+}
+
+/// A line submitted with no model reply at all: a put down with nothing
+/// else on its turn is told in the engine's words. And the journal its
+/// command kept.
+fn quiet(
+    engine: &mut Engine,
+    playthrough: i64,
+    line: &str,
+) -> (renderedstep_engine::engine::Submitted, String) {
+    submitted_with(engine, playthrough, line, Vec::new())
+}
+
+fn submitted_with(
+    engine: &mut Engine,
+    playthrough: i64,
+    line: &str,
+    replies: Vec<renderedstep_engine::model::Reply>,
+) -> (renderedstep_engine::engine::Submitted, String) {
+    use renderedstep_engine::model::Replay;
+    let mut replay = Replay::new(replies);
     let submitted = engine
         .submit(playthrough, line, line, &mut replay, &mut |_| {})
         .unwrap();
@@ -337,10 +358,10 @@ fn a_throw_where_nothing_is_laid_out_is_told_its_range_and_holds_nothing_back() 
 #[test]
 fn a_break_die_is_kept_in_the_journal_of_the_line_that_threw_it() {
     let (mut engine, _scratch, game) = at_the_ropewalk("kept", "");
-    let (_, journal) = narrated(&mut engine, game, "/drop tar pot", &["tar pot"], &[]);
+    let (_, journal) = quiet(&mut engine, game, "/drop tar pot");
     assert!(journal.contains("Physics::Break"), "{journal}");
     assert!(journal.contains("\"sides\""), "{journal}");
-    let (_, journal) = narrated(&mut engine, game, "/drop hank of twine", &["twine"], &[]);
+    let (_, journal) = quiet(&mut engine, game, "/drop hank of twine");
     assert!(
         !journal.contains("Physics::Break"),
         "a sturdy thing throws none"
@@ -1028,15 +1049,9 @@ fn count(engine: &Engine, sql: &str) -> i64 {
 
 #[test]
 fn a_submitted_line_is_told_and_a_second_delivery_plays_nothing() {
-    use renderedstep_engine::model::{Replay, Reply};
+    use renderedstep_engine::model::Replay;
     let (mut engine, playthrough) = gate();
-    let reply = Reply::from_value(&serde_json::json!({
-        "purpose": "narration",
-        "content": "You pocket the red coin.",
-        "prompt_includes": ["The player types: take red coin", "picked the red coin up"],
-    }))
-    .unwrap();
-    let mut replay = Replay::new(vec![reply]);
+    let mut replay = Replay::new(Vec::new());
     let submitted = engine
         .submit(
             playthrough,
@@ -1063,7 +1078,7 @@ fn a_submitted_line_is_told_and_a_second_delivery_plays_nothing() {
                 |row| row.get::<_, String>(0)
             )
             .unwrap(),
-        "You pocket the red coin.|take|grammar"
+        "You pick up the red coin.|take|grammar"
     );
     let scenes = count(&engine, "SELECT COUNT(*) FROM scenes");
 
@@ -1104,20 +1119,50 @@ fn with_no_model_access_an_effect_is_told_in_the_engines_own_words() {
             &mut |chunk| chunks.push_str(chunk),
         )
         .unwrap();
-    assert!(submitted.turned.setup);
+    // Nothing else has happened yet, so no narrator is needed: the take is
+    // the engine's line, and nothing fell back.
+    assert!(!submitted.turned.setup);
     assert!(chunks.is_empty());
     assert_eq!(
         engine
             .store()
             .connection()
             .query_row(
-                "SELECT description FROM scenes WHERE id = ?1 AND engine_fallback = 1",
+                "SELECT description FROM scenes WHERE id = ?1 AND engine_fallback = 0",
                 [submitted.turned.scene.unwrap()],
                 |row| row.get::<_, String>(0)
             )
             .unwrap(),
         "You pick up the red coin."
     );
+    // The foe here struck back after it, and that waits to be told; there
+    // is no narrator to tell it, so the put down's line stands alone.
+    assert!(count(&engine, "SELECT COUNT(*) FROM playthrough_blows") > 0);
+    let submitted = engine
+        .submit(
+            playthrough,
+            "/drop red coin",
+            "d",
+            &mut live,
+            &mut |chunk| chunks.push_str(chunk),
+        )
+        .unwrap();
+    assert!(submitted.turned.setup);
+    assert!(chunks.is_empty());
+    let (description, fallback): (String, bool) = engine
+        .store()
+        .connection()
+        .query_row(
+            "SELECT description, engine_fallback FROM scenes WHERE id = ?1",
+            [submitted.turned.scene.unwrap()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert!(
+        description.starts_with("You put down the red coin in ") && !description.contains("\n"),
+        "{description}"
+    );
+    assert!(fallback);
     assert_eq!(
         count(
             &engine,
@@ -1509,7 +1554,7 @@ fn a_conversation_is_picked_up_again_on_the_next_talk_on_the_live_path() {
 
 #[test]
 fn a_turn_stopped_after_its_take_is_finished_by_the_next_delivery_and_takes_once() {
-    use renderedstep_engine::model::{Replay, Reply};
+    use renderedstep_engine::model::Replay;
     let (mut engine, playthrough) = gate();
     let mut nothing = Replay::new(Vec::new());
     let stopped = engine.submit_stopping(
@@ -1536,12 +1581,7 @@ fn a_turn_stopped_after_its_take_is_finished_by_the_next_delivery_and_takes_once
         "the take committed with its receipt"
     );
 
-    let reply = Reply::from_value(&serde_json::json!({
-        "purpose": "narration",
-        "content": "You pocket the red coin.",
-    }))
-    .unwrap();
-    let mut replay = Replay::new(vec![reply]);
+    let mut replay = Replay::new(Vec::new());
     let finished = engine
         .submit(
             playthrough,
@@ -1953,7 +1993,7 @@ fn newest_journal(engine: &Engine) -> String {
 /// probability for its own choice is unsure too.
 #[test]
 fn an_unsure_reading_is_asked_about_and_its_guess_plays() {
-    use renderedstep_engine::model::{Replay, Reply};
+    use renderedstep_engine::model::Replay;
     use renderedstep_engine::refusal::UNSURE_FACT;
     let (mut engine, playthrough) = gate();
     let held = |state: &renderedstep_engine::outcome::State| {
@@ -1994,12 +2034,7 @@ fn an_unsure_reading_is_asked_about_and_its_guess_plays() {
         "a resumed turn asks again: {kept}"
     );
 
-    let narration = Reply::from_value(&serde_json::json!({
-        "purpose": "narration",
-        "content": "You pocket the red coin.",
-    }))
-    .unwrap();
-    let mut replay = Replay::new(vec![narration]).with_local_classifier();
+    let mut replay = Replay::new(Vec::new()).with_local_classifier();
     let submitted = engine
         .submit(
             playthrough,
@@ -2010,7 +2045,10 @@ fn an_unsure_reading_is_asked_about_and_its_guess_plays() {
         )
         .unwrap();
     replay.finish().unwrap();
-    assert_eq!(replay.calls(), ["narration"], "the guess asks no reader");
+    assert!(
+        replay.calls().is_empty(),
+        "the guess asks no reader, and the take no narrator"
+    );
     assert!(submitted.turned.refusal.is_none());
     assert!(held(&submitted.state), "the guess played");
 
@@ -2184,19 +2222,11 @@ fn a_refused_free_typed_line_is_kept_where_the_host_asks() {
     assert_eq!(status, "new");
 
     // A line the reader is sure of and plays is not kept.
-    let narration = renderedstep_engine::model::Reply::from_value(&serde_json::json!({
-        "purpose": "narration",
-        "content": "You pocket the red coin.",
-    }))
-    .unwrap();
-    let mut replay = Replay::new(vec![
-        local_reply(serde_json::json!({
-            "intent": "take",
-            "target_take": "available_item_1",
-            "target_present": 0.95,
-        })),
-        narration,
-    ])
+    let mut replay = Replay::new(vec![local_reply(serde_json::json!({
+        "intent": "take",
+        "target_take": "available_item_1",
+        "target_present": 0.95,
+    }))])
     .with_kept_refusals();
     let submitted = engine
         .submit(playthrough, "take the coin", "d", &mut replay, &mut |_| {})
