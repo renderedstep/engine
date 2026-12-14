@@ -461,7 +461,7 @@ pub fn character_request_offering(
 
 /// Who besides `character` spoke up unasked and has not been told yet, by
 /// full name as their facts name them, in id order. The moment hands the
-/// exchange's narrator what they said ("What else happened here"); this is
+/// exchange's narrator what they said ("Also on this turn"); this is
 /// whom the narrator is asked to tell it of.
 fn bystanders_who_spoke<'a>(game: &Game<'a>, character: &Row) -> Vec<&'a str> {
     let mut speakers: Vec<i64> = game
@@ -523,7 +523,7 @@ pub fn narrator_request(
         String::new()
     } else {
         format!(
-            "{bystanders} also spoke up unasked, as \"What else happened here\" above records. \
+            "{bystanders} also spoke up unasked, as \"Also on this turn\" above records. \
              Narrate that too, as part of this exchange, in a sentence or two of its own. \
              Nothing {bystanders} said changes what is recorded above.\n\n"
         )

@@ -155,12 +155,14 @@ fn with_somebody_reacting_the_narrator_tells_only_the_reaction_after_the_games_l
                 "prompt_includes": [
                     format!("{ACT}{words}\n"),
                     format!("Tell only what else happened, as the game recorded it, and add nothing: {ASKED}\n"),
-                    format!("What else happened here, recorded by the game: {ASKED}"),
+                    format!("Also on this turn, recorded by the game, and to be told: {ASKED}"),
+                    // Each of the four marks the thing it moved as moved now.
+                    "just now, on this turn)".to_string(),
                 ],
                 "prompt_excludes": [
                     "The player types",
                     "Narrate what happens",
-                    "ALREADY happened",
+                    "What happens on this turn",
                 ],
             })],
         );

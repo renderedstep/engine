@@ -284,7 +284,7 @@ fn every_throw_fact_names_an_article_bearing_thing_once() {
 fn an_other_reading_adds_no_doing_sentence_and_no_fact_block() {
     let framed = facts::framing("The market is loud.", "wait", None, Some("other"));
     assert!(!framed.contains("looking more closely"), "{framed}");
-    assert!(!framed.contains("ALREADY happened"), "{framed}");
+    assert!(!framed.contains("What happens on this turn"), "{framed}");
     assert_eq!(
         framed,
         facts::framing("The market is loud.", "wait", None, None)

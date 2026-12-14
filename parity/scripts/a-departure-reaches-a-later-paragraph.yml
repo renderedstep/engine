@@ -38,7 +38,8 @@ steps:
     - purpose: interaction-narration
       content: Bell answers you from the doorway, already half turned to the stairs.
       prompt_includes:
-      - 'What else happened here, recorded by the game: Bell picked up quarter receipt'
+      - 'Also on this turn, recorded by the game, and to be told: Bell picked up quarter
+        receipt'
   expect:
     changed: true
     present: []
@@ -74,7 +75,7 @@ steps:
     - purpose: interaction-narration
       content: Bell is bent over the survey, and answers without looking up.
       prompt_includes:
-      - 'What else happened here, recorded by the game: Bell walked out of The Records
-        Office to The Landing'
+      - 'Also on this turn, recorded by the game, and to be told: Bell walked out
+        of The Records Office to The Landing'
   expect:
     location: The Landing (realized)

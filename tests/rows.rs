@@ -312,7 +312,7 @@ fn a_played_line_keeps_what_was_typed_the_fact_it_was_told_from_and_the_scene_be
             json!({
                 "purpose": "narration",
                 "content": "You hum, and the gate creaks along.",
-                "prompt_excludes": ["ALREADY happened", "looking more closely"],
+                "prompt_excludes": ["What happens on this turn", "looking more closely"],
             }),
         ]
         .iter()
@@ -1047,16 +1047,20 @@ fn an_ending_is_told_the_fact_of_the_turn_that_reached_it_unless_that_turn_was_a
         narration::ending_call(Game::new(&records, game), outcome).user
     };
 
+    // A paragraph is told as what it is: a narrator's words, not a record.
+    // A pick up no model's answer is attributed to is the game's own line
+    // (the replayed model here attributes none), so it carries no label.
+    let narrated = format!("Earlier narration, not a record: {paragraph}");
     for (action, stored, expected) in [
         ("take", Some(fact), fact),
         ("examine", Some(fact), fact),
-        ("move", Some(fact), paragraph),
+        ("move", Some(fact), narrated.as_str()),
         ("take", None, paragraph),
-        ("other", Some("  "), paragraph),
+        ("other", Some("  "), narrated.as_str()),
     ] {
         let prompt = told(&engine, action, stored);
         assert!(
-            prompt.contains(&format!("What just happened: {expected}\n")),
+            prompt.contains(&format!("The turn before this one: {expected}\n")),
             "{action}, {stored:?}: {prompt}"
         );
     }

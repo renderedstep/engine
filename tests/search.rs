@@ -55,7 +55,7 @@ fn a_search_tells_the_narrator_what_it_found() {
         "content": "You ease the drawers open.",
         "prompt_includes": [
             "Lying here, and takeable: ward stamp, potted fern, lump of coal, sheaf of papers, letter.",
-            format!("What has ALREADY happened, recorded by the game: {}\nNarrate it as done.", found("searched")),
+            format!("What happens on this turn, recorded by the game: {}\nTell it as happening now, as stated.", found("searched")),
             "The physical result above belongs to this exact typed command.",
         ],
         "prompt_excludes": ["You searched the desk"],

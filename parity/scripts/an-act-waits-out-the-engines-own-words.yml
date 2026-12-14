@@ -68,4 +68,5 @@ steps:
     - purpose: interaction-narration
       content: Bell is bent over the survey, the receipt at her elbow.
       prompt_includes:
-      - 'What else happened here, recorded by the game: Bell picked up quarter receipt'
+      - 'Also on this turn, recorded by the game, and to be told: Bell picked up quarter
+        receipt'
