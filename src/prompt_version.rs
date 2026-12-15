@@ -221,6 +221,7 @@ pub fn scaffold() -> String {
         .into_iter()
         .map(|direction| direction.note().to_string()),
     );
+    texts.push(crate::moment::LOOKS.to_string());
     texts.join(JOINER)
 }
 
@@ -335,6 +336,7 @@ mod tests {
             "could not throw the <item> at all: it is heavy",
             "picked up just now, on this turn",
             "put down just now, on this turn",
+            crate::moment::LOOKS,
         ] {
             assert!(text.contains(said), "{said:?} is not rendered");
         }

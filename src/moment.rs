@@ -113,6 +113,10 @@ pub struct Moment<'a> {
     pub ending: Option<&'a Row>,
 }
 
+/// What heads the people's looks on a look turn, one person a line under
+/// it, each in the world's own words (`characters.appearance`).
+pub const LOOKS: &str = "How each of them looks:";
+
 /// `Moment#one_toll`: one toll, and the facts about it a paragraph must not
 /// contradict.
 pub fn one_toll(game: &Game, toll: &Row) -> String {
@@ -232,6 +236,16 @@ impl<'a> Moment<'a> {
 
     /// `#narration_context(plan:, arc:)`.
     pub fn narration_context(&self, plan: bool, arc: bool) -> String {
+        self.context(plan, arc, false)
+    }
+
+    /// The same moment on a look turn, which also says how each person
+    /// here looks ([`LOOKS`]).
+    pub fn look_context(&self, plan: bool, arc: bool) -> String {
+        self.context(plan, arc, true)
+    }
+
+    fn context(&self, plan: bool, arc: bool, looking: bool) -> String {
         let story = self.game.story();
         let mut parts = vec![
             format!(
@@ -304,6 +318,9 @@ impl<'a> Moment<'a> {
                 name_list(&others)
             ),
         });
+        if looking {
+            parts.extend(looks(&others));
+        }
         parts.extend(dead);
         parts.extend(self.conditions_of_others());
         parts.extend(self.struck_fact());
@@ -842,6 +859,20 @@ fn name_list(people: &[&Row]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// [`LOOKS`] and a line for each of `people` the world says the look of,
+/// in its words. None when it says nobody's, so a look among people the
+/// world gave no looks is asked for in the words it always was.
+fn looks(people: &[&Row]) -> Option<String> {
+    let lines: Vec<String> = people
+        .iter()
+        .filter_map(|person| {
+            let appearance = presence(text(person, "appearance")).map(ruby_strip)?;
+            Some(format!("{}: {appearance}", string(person, "fullname")))
+        })
+        .collect();
+    (!lines.is_empty()).then(|| format!("{LOOKS}\n{}", lines.join("\n")))
 }
 
 /// `Item#definite_name`: "the" and the name without its own article.

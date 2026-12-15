@@ -590,6 +590,9 @@ impl<'s, 'm> Turn<'s, 'm> {
             }
         } else if intent.action == "examine" && self.m.game().player_narrates() {
             self.look(&typed)?
+        } else if intent.action == "examine" {
+            // Nothing to examine was read: a look around, or at somebody.
+            self.narrate(&typed, None, Some(narration::LOOK), None, None)?
         } else {
             self.narrate(&typed, None, Some(intent.action.as_str()), None, None)?
         };
@@ -1753,7 +1756,7 @@ impl<'s, 'm> Turn<'s, 'm> {
             .map(|room| string(&room, "name").to_string())
             .unwrap_or_default();
         let words = noticed::look_words(&room, &noticed::names(&self.m.records, &seen));
-        self.narrate(command, None, Some("examine"), None, Some(words))
+        self.narrate(command, None, Some(narration::LOOK), None, Some(words))
     }
 
     /// The scene of a line in a game the player narrates: the engine's own
