@@ -13,6 +13,11 @@ use crate::moment::{Handled, Moment};
 use crate::playthrough::Game;
 use crate::records::Row;
 
+/// The kind of turn that looks around the room, or at somebody in it: a
+/// look the classifier read with no thing to examine. Its request tells how
+/// each person here looks ([`crate::moment::LOOKS`]).
+pub const LOOK: &str = "look";
+
 /// The narrator's prompt for `command` in the moment `game` stands in.
 pub fn prompt(
     game: Game,
@@ -26,7 +31,12 @@ pub fn prompt(
         handled,
         ending: None,
     };
-    facts::framing(&moment.narration_context(true, true), command, fact, doing)
+    let context = if doing == Some(LOOK) {
+        moment.look_context(true, true)
+    } else {
+        moment.narration_context(true, true)
+    };
+    facts::framing(&context, command, fact, doing)
 }
 
 /// The whole call: the narrator's instructions and [`prompt`]. It carries no
