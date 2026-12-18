@@ -9,6 +9,10 @@ steps:
     - purpose: system_one
       content:
         person_1:speech: speech_2
+    - purpose: system_one
+      content:
+        person_1:act: act_1
+        person_1:pressure: 0.9
     - purpose: narration
       content: You lift the brass tally off the counter, and Tamsin says good morning.
       prompt_includes:
@@ -17,10 +21,6 @@ steps:
       prompt_excludes:
       - Tamsin Gale spoke up unasked and asked
       - Rowe Harker spoke up unasked
-    - purpose: system_one
-      content:
-        person_1:act: act_1
-        person_1:pressure: 0.9
   expect:
     changed: true
     carrying:
@@ -38,14 +38,14 @@ steps:
     replies:
     - purpose: system_one
       unavailable: true
+    - purpose: system_one
+      unavailable: true
     - purpose: narration
       content: The ticket is creased where you have been holding it.
       prompt_includes:
       - Rowe Harker spoke up unasked
       prompt_excludes:
       - Tamsin Gale spoke up unasked
-    - purpose: system_one
-      unavailable: true
   expect:
     carrying:
     - brass tally

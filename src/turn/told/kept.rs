@@ -131,6 +131,23 @@ impl Kept for bool {
     }
 }
 
+/// What the people in the room a turn began in did on it, by id, as the
+/// journal keeps a list. A turn begun before the step kept its acts kept
+/// none, and reads back as none.
+pub(super) struct Settled(pub Vec<i64>);
+
+impl Kept for Settled {
+    fn encode(&self) -> Value {
+        self.0.encode()
+    }
+    fn decode(turn: &Turn, value: &Value) -> Result<Settled, Error> {
+        if value.is_null() {
+            return Ok(Settled(Vec::new()));
+        }
+        Vec::decode(turn, value).map(Settled)
+    }
+}
+
 /// Ids, as the journal keeps a list.
 impl Kept for Vec<i64> {
     fn encode(&self) -> Value {

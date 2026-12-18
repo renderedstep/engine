@@ -33,6 +33,19 @@ pub fn bare_name(item: &Row) -> String {
 /// `Scene::Narrator#prompt_for`: the moment, what the game did on this turn,
 /// the line about what kind of turn this is, and what the player typed.
 pub fn framing(context: &str, command: &str, fact: Option<&str>, doing: Option<&str>) -> String {
+    framing_seen(context, command, fact, doing, &[])
+}
+
+/// [`framing`], and then what the others did on the turn that the player
+/// could see (`seen`, each the game's own fact), to be told after the
+/// player's act. With nothing seen it is [`framing`] word for word.
+pub fn framing_seen(
+    context: &str,
+    command: &str,
+    fact: Option<&str>,
+    doing: Option<&str>,
+    seen: &[&str],
+) -> String {
     let fact = match fact.filter(|fact| !is_blank(fact)) {
         Some(fact) => format!(
             "\nWhat happens on this turn, recorded by the game: {fact}\nTell it as happening now, as stated. Do not contradict it, undo it, or tell it as having happened before.\n"
@@ -43,7 +56,17 @@ pub fn framing(context: &str, command: &str, fact: Option<&str>, doing: Option<&
         Some(sentence) => format!("\n{sentence}\n"),
         None => String::new(),
     };
-    format!("{context}\n{fact}\n{doing}\nThe player types: {command}\n\nNarrate what happens.\n")
+    let then = if seen.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nThen, recorded by the game, and to be told after the player's act: {}\n",
+            seen.join(" ")
+        )
+    };
+    format!(
+        "{context}\n{fact}\n{doing}\nThe player types: {command}\n{then}\nNarrate what happens.\n"
+    )
 }
 
 /// The ask on a turn whose act the game told in its own line, `act`: tell

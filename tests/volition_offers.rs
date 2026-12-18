@@ -123,11 +123,12 @@ fn label(engine: &Engine, playthrough: i64, character: i64, token: &str) -> Stri
     format!("act_{}", at + 1)
 }
 
-/// Plays `/examine quarter receipt` with System One answering `acts`.
+/// Plays `/examine quarter receipt` with System One answering `acts`, which
+/// it is asked before the narrator, so the narrator is told what was done.
 fn look(engine: &mut Engine, playthrough: i64, acts: serde_json::Value) {
     let mut replay = Replay::new(vec![
-        Reply::from_value(&json!({ "purpose": "narration", "content": "You look." })).unwrap(),
         Reply::from_value(&json!({ "purpose": "system_one", "content": acts })).unwrap(),
+        Reply::from_value(&json!({ "purpose": "narration", "content": "You look." })).unwrap(),
     ]);
     engine
         .submit(

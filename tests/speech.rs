@@ -298,7 +298,11 @@ fn what_is_said_is_told_by_the_paragraph_of_its_own_line() {
         vec![reply(json!({
             "purpose": "narration",
             "content": "Bell speaks.",
-            "prompt_includes": [format!("Also on this turn, recorded by the game, and to be told: {told}")],
+            "prompt_includes": [format!(
+                "The player types: examine quarter receipt\n\n\
+                 Then, recorded by the game, and to be told after the player's act: {told}"
+            )],
+            "prompt_excludes": ["Also on this turn"],
         }))],
     );
     let said = speech(&engine);

@@ -9,8 +9,9 @@ steps:
     - purpose: narration
       content: Tamsin leans over the counter to ask for your ticket.
       prompt_includes:
-      - 'Also on this turn, recorded by the game, and to be told: Tamsin Gale spoke
-        up unasked and asked Ansel Mott for pawn ticket. Nothing changed hands.'
+      - 'Then, recorded by the game, and to be told after the player''s act: Tamsin
+        Gale spoke up unasked and asked Ansel Mott for pawn ticket. Nothing changed
+        hands.'
       prompt_excludes:
       - Rowe Harker spoke up unasked
   expect:
