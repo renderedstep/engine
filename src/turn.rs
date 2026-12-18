@@ -4653,7 +4653,7 @@ pub fn person_of(row: &Row) -> Person {
 /// The other names a person is called by (`characters.called`, a JSON array
 /// of strings): none where the column is missing, null or not such an
 /// array, and no blank one.
-fn called_of(row: &Row) -> Vec<String> {
+pub fn called_of(row: &Row) -> Vec<String> {
     text(row, "called")
         .and_then(|json| serde_json::from_str::<Vec<Value>>(json).ok())
         .unwrap_or_default()

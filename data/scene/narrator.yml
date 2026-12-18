@@ -53,6 +53,16 @@
 # tell only that. Its paragraph follows the game's line in the scene.
 # `%{act}` is the game's line and `%{recorded}` what else the game recorded,
 # in the moment's own sentences.
+#
+# `called` IS WHAT THE PLAYER CALLS A PERSON (`characters.called`), and it
+# is said only where such a person is named: the owner asked why his
+# mother was told as "Annis" (2026-12-18), when the world says Ida calls
+# her mother. It is not in `instructions`, which every turn of every game
+# is sent. The moment adds `person` for each person it names whom the
+# player calls something, right after the people here (`%{name}` their
+# fullname, `%{called}` the first thing the player calls them, `%{Called}`
+# that with a capital, `%{them}` their object pronoun), and `others` once
+# after them. The talk narrator names that person "your %{called}" too.
 ---
 instructions: |
   You are the narrator of a text adventure. Write in the second person,
@@ -79,3 +89,6 @@ doing:
 reaction: |-
   The game has already told the player's act, in its own words: %{act}
   Do not tell it again. Tell only what else happened, as the game recorded it, and add nothing: %{recorded}
+called:
+  person: 'The player calls %{name} "%{called}": name %{them} "your %{called}" in the telling, "%{Called}" when the player speaks to %{them}.'
+  others: Anyone else keeps their own name.

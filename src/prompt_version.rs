@@ -38,6 +38,8 @@ const ITEM: &str = "<item>";
 const DESCRIPTION: &str = "<its description>";
 const WHO: &str = "<who>";
 const WHERE: &str = "<where>";
+const CALLED: &str = "<what the player calls them>";
+const THEM: &str = "<them>";
 
 /// What separates two rendered texts: a NUL no prompt can contain, so two
 /// sentences cannot run together into a third (`PromptVersion::JOINER`).
@@ -222,6 +224,9 @@ pub fn scaffold() -> String {
         .map(|direction| direction.note().to_string()),
     );
     texts.push(crate::moment::LOOKS.to_string());
+    texts.push(crate::moment::called_lines(&[crate::moment::called_line(
+        WHO, CALLED, THEM,
+    )]));
     texts.join(JOINER)
 }
 
@@ -349,6 +354,13 @@ mod tests {
             .replace("%{recorded}", RECORDED);
         assert!(text.contains(&reaction), "the reaction ask is not rendered");
         assert!(!text.contains("%{"), "a reaction placeholder is left in");
+        assert!(
+            text.contains(&format!(
+                "The player calls <who> \"{CALLED}\": name {THEM} \"your {CALLED}\""
+            )),
+            "the called line is not rendered"
+        );
+        assert!(text.contains(crate::data::narrator_called("others")));
     }
 
     #[test]

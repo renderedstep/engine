@@ -321,6 +321,8 @@ impl<'a> Moment<'a> {
         if looking {
             parts.extend(looks(&others));
         }
+        // Said after the whole moment is built, here, for whoever it names.
+        let called_at = parts.len();
         parts.extend(dead);
         parts.extend(self.conditions_of_others());
         parts.extend(self.struck_fact());
@@ -378,7 +380,44 @@ impl<'a> Moment<'a> {
         if let Some(recap) = self.recap() {
             parts.push(format!("Earlier, in order:\n{recap}"));
         }
+        if let Some(called) = self.called(&parts) {
+            parts.insert(called_at, called);
+        }
         parts.join("\n\n")
+    }
+
+    /// What the player calls each person `parts` names, a line a person in
+    /// the narrator's words (`called.person`), and that anyone else keeps
+    /// their own name (`called.others`). None when it names nobody the
+    /// player calls anything, so such a moment is told in the words it
+    /// always was.
+    fn called(&self, parts: &[String]) -> Option<String> {
+        let told = parts.join("\n\n");
+        let player = self.protagonist().map(id);
+        let story = self.game.story_id();
+        let mut people = self.records().select("characters", |who| {
+            int(who, "story_id") == Some(story) && Some(id(who)) != player
+        });
+        people.sort_by_key(|who| id(who));
+        let lines: Vec<String> = people
+            .into_iter()
+            .filter_map(|who| {
+                let called = player_calls(who)?;
+                let named = [
+                    Some(string(who, "fullname")),
+                    presence(text(who, "nickname")),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|name| names(&told, name));
+                if !named {
+                    return None;
+                }
+                let them = crate::dialogue::pronouns_of(who).map_or("them", |forms| forms.object);
+                Some(called_line(string(who, "fullname"), &called, them))
+            })
+            .collect();
+        (!lines.is_empty()).then(|| called_lines(&lines))
     }
 
     /// `#character_context(character, replayed:, query:)`.
@@ -859,6 +898,46 @@ fn name_list(people: &[&Row]) -> String {
         })
         .collect::<Vec<_>>()
         .join(", ")
+}
+
+/// What the player calls `person`: the first of their `characters.called`,
+/// or none.
+pub fn player_calls(person: &Row) -> Option<String> {
+    crate::turn::called_of(person)
+        .first()
+        .map(|called| ruby_strip(called).to_string())
+}
+
+/// The narrator's line (`called.person`) for `name`, whom the player calls
+/// `called`, with `them` their object pronoun.
+pub fn called_line(name: &str, called: &str, them: &str) -> String {
+    crate::data::narrator_called("person")
+        .replace("%{name}", name)
+        .replace("%{Called}", &crate::text::upcase_first(called))
+        .replace("%{called}", called)
+        .replace("%{them}", them)
+}
+
+/// The people's [`called_line`]s, a line each, and that anyone else keeps
+/// their own name (`called.others`).
+pub fn called_lines(lines: &[String]) -> String {
+    format!(
+        "{}\n{}",
+        lines.join("\n"),
+        crate::data::narrator_called("others")
+    )
+}
+
+/// Whether `told` says `name` as a name of its own, not inside a longer
+/// word: "Annis" is in "Annis turns" and "Annis Marsh", not in "Annison".
+fn names(told: &str, name: &str) -> bool {
+    let name = ruby_strip(name);
+    !name.is_empty()
+        && told.match_indices(name).any(|(at, _)| {
+            let before = told[..at].chars().next_back();
+            let after = told[at + name.len()..].chars().next();
+            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
+        })
 }
 
 /// [`LOOKS`] and a line for each of `people` the world says the look of,

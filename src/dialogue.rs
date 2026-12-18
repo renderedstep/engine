@@ -29,6 +29,12 @@ pub struct Pronouns {
 
 /// `Character#pronouns` and `#pronoun_forms`, from the stored sex.
 pub fn pronouns(character: &Row) -> Pronouns {
+    pronouns_of(character)
+        .unwrap_or_else(|| panic!("no pronouns for {:?}", string(character, "sex")))
+}
+
+/// [`pronouns`], or none for a stored sex it has no pronouns for.
+pub fn pronouns_of(character: &Row) -> Option<Pronouns> {
     let he = Pronouns {
         rule: "he/him/his",
         subject: "he",
@@ -51,10 +57,10 @@ pub fn pronouns(character: &Row) -> Pronouns {
         plural: true,
     };
     match string(character, "sex") {
-        "male" | "trans man" => he,
-        "female" | "trans woman" => she,
-        "non-binary" => they,
-        other => panic!("no pronouns for {other:?}"),
+        "male" | "trans man" => Some(he),
+        "female" | "trans woman" => Some(she),
+        "non-binary" => Some(they),
+        _ => None,
     }
 }
 
@@ -507,7 +513,16 @@ pub fn narrator_request(
     let records = game.records;
     let field = |name: &str| sanitize(reaction.get(name).and_then(Value::as_str).unwrap_or(""));
     let fullname = string(character, "fullname");
-    let name = presence(text(character, "nickname")).unwrap_or(fullname);
+    // The player's name for them where the player has one ("your mother"),
+    // as the moment's `called` line asks for it, and `opening` to start a
+    // sentence with.
+    let (name, opening) = match crate::moment::player_calls(character) {
+        Some(called) => (format!("your {called}"), format!("Your {called}")),
+        None => {
+            let name = presence(text(character, "nickname")).unwrap_or(fullname);
+            (name.to_string(), name.to_string())
+        }
+    };
     let forms = pronouns(character);
     let context = Moment::new(*game).narration_context(false, false);
     let moment = if is_blank(&context) {
@@ -548,11 +563,11 @@ pub fn narrator_request(
          {fullname}'s reaction, in {determiner} own words:\n\
          pre_thought: Is that a question for me? I think so. I should probably answer.\n\
          pre_feeling: surprised, nervous\n\
-         action: {name} says, \"Huh?\"\n\
+         action: {opening} says, \"Huh?\"\n\
          post_thought: Why did I just make that noise?\n\
          post_feeling: anxious, embarrassed\n\n\
          ## Example output\n\
-         {name} turns to you, {determiner} eyes wide. It seems you startled {}.\n\
+         {opening} turns to you, {determiner} eyes wide. It seems you startled {}.\n\
          \"Huh?\" {subject} {says}.\n\
          Immediately {name} shuts {determiner} eyes, apparently embarrassed by the noise {subject} just made.\n\n\
          \n## What the engine actually applied\n{fact}\n\
