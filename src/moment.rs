@@ -318,11 +318,14 @@ impl<'a> Moment<'a> {
                 name_list(&others)
             ),
         });
+        // Said after the whole moment is built, here, for whoever it names:
+        // right after the people here and before how they look, which a
+        // narrator measured dropping when it came first (his look around
+        // the kitchen told "your mother" and none of her looks, 6 of 6).
+        let called_at = parts.len();
         if looking {
             parts.extend(looks(&others));
         }
-        // Said after the whole moment is built, here, for whoever it names.
-        let called_at = parts.len();
         parts.extend(dead);
         parts.extend(self.conditions_of_others());
         parts.extend(self.struck_fact());

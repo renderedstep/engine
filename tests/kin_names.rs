@@ -9,6 +9,7 @@
 use renderedstep_engine::data;
 use renderedstep_engine::engine::Engine;
 use renderedstep_engine::model::{Replay, Reply};
+use renderedstep_engine::moment::LOOKS;
 use renderedstep_engine::parity::{open_world, TITLE_SUFFIX};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -124,6 +125,30 @@ fn the_narrator_is_told_what_the_player_calls_somebody_here_right_after_the_peop
     assert!(
         asked.contains(&format!(
             "Also here: Maren (Maren). Nobody else is present.\n\n{MAREN_IS_MOTHER}\n\n"
+        )),
+        "{asked}"
+    );
+}
+
+#[test]
+fn on_a_look_the_line_comes_before_how_each_of_them_looks() {
+    let asked = sent(
+        &calls_maren(r#"["mother"]"#),
+        "Look around the room",
+        vec![
+            json!({
+                "purpose": "classifier",
+                "content": { "intent": "examine", "target": "nothing", "also_named": "nothing" },
+            }),
+            json!({ "purpose": "narration", "content": "You look." }),
+        ],
+        "narration",
+    )
+    .remove(0);
+    assert!(
+        asked.contains(&format!(
+            "Also here: Maren (Maren). Nobody else is present.\n\n{MAREN_IS_MOTHER}\n\n{LOOKS}\n\
+             Maren: A blue coat and a wooden staff.\n\n"
         )),
         "{asked}"
     );
