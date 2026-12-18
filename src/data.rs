@@ -199,6 +199,17 @@ pub fn narrator_reaction() -> &'static str {
     text_of(&FILE, "scene/narrator.yml", NARRATOR, "reaction")
 }
 
+/// `config/engine/scene/narrator.yml`'s `called`: `person`, the line for one
+/// person the player calls something, with `%{name}`, `%{called}`,
+/// `%{Called}` and `%{them}` still in it, and `others`, the line after
+/// them all.
+pub fn narrator_called(key: &str) -> &'static str {
+    static FILE: OnceLock<Yaml> = OnceLock::new();
+    file_of(&FILE, "scene/narrator.yml", NARRATOR)["called"][key]
+        .as_str()
+        .unwrap_or_else(|| panic!("scene/narrator.yml: called.{key} is not a string"))
+}
+
 /// `Scene::Narrator::DOING`: what the narrator is told a kind of turn is, for
 /// the kinds that have a sentence.
 pub fn narrator_doing(intent: &str) -> Option<&'static str> {
