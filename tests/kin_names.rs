@@ -2,8 +2,9 @@
 //! wherever its request names somebody the player calls something, it is
 //! told so right after the people here, in the narrator's words
 //! (`scene/narrator.yml`'s `called`), and the talk narrator is asked for
-//! "your mother" where it was asked for "Maren". A request that names
-//! nobody the player calls anything is what it always was.
+//! "your mother" where it was asked for "Maren". The arrival writer is told
+//! the same lines right after who is here. A request that names nobody the
+//! player calls anything is what it always was.
 
 use renderedstep_engine::data;
 use renderedstep_engine::engine::Engine;
@@ -241,4 +242,40 @@ fn the_talk_narrator_names_somebody_the_player_calls_nothing_as_before() {
     assert!(asked.contains("action: Maren says, \"Huh?\""), "{asked}");
     assert!(!asked.contains("your mother"), "{asked}");
     assert!(!asked.contains("The player calls"), "{asked}");
+}
+
+/// What the arrival writer was asked when the player walked into the
+/// courtyard, with Maren standing there.
+fn arrived(sql: &str) -> String {
+    let asked = sent(
+        &format!("UPDATE characters SET location_id = 1000000002 WHERE id = {MAREN};{sql}"),
+        "/go Courtyard",
+        vec![json!({
+            "purpose": "arrival",
+            "content": { "description": "You come in.", "summary": "You come in." },
+        })],
+        "arrival",
+    );
+    assert_eq!(asked.len(), 1, "one arrival for the move");
+    asked[0].clone()
+}
+
+#[test]
+fn the_arrival_writer_is_told_what_the_player_calls_somebody_here_right_after_who_is_here() {
+    let asked = arrived(&calls_maren(r#"["mother"]"#));
+    let who = asked.find("## Who Is Here\n").expect("who is here");
+    let line = asked.find(MAREN_IS_MOTHER).expect("the line");
+    assert!(who < line, "{asked}");
+    assert!(
+        asked.contains(&format!("\n\n{MAREN_IS_MOTHER}\n\n## Just Before This\n")),
+        "{asked}"
+    );
+}
+
+#[test]
+fn an_arrival_among_nobody_the_player_calls_anything_is_as_it_was() {
+    let before = arrived("");
+    assert!(before.contains("## Who Is Here\n"), "{before}");
+    assert!(!before.contains("The player calls"), "{before}");
+    assert_eq!(arrived(&calls_maren("[]")), before);
 }

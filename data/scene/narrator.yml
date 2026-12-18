@@ -62,7 +62,9 @@
 # player calls something, right after the people here (`%{name}` their
 # fullname, `%{called}` the first thing the player calls them, `%{Called}`
 # that with a capital, `%{them}` their object pronoun), and `others` once
-# after them. The talk narrator names that person "your %{called}" too.
+# after them. The talk narrator names that person "your %{called}" too,
+# and the arrival writer is told the same lines right after who is here
+# (the owner: "cover arrivals too"), so they have one home, here.
 ---
 instructions: |
   You are the narrator of a text adventure. Write in the second person,

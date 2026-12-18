@@ -496,6 +496,7 @@ impl<'a> Arrival<'a> {
             .find("universes", int(story, "universe_id").unwrap())
             .expect("the story's universe");
         let at = self.story_timestamp();
+        let cast = self.cast_list(&self.characters_present());
         let mut prompt = format!(
             "## Universe Details\n{}\n## Story Details\ntitle: {}\ngenre: {}\nsummary: {}\n\n\
              ## The Place\nname: {}\ndescription: {}\nlore: {}\nways out: {}\n\n\
@@ -516,7 +517,7 @@ impl<'a> Arrival<'a> {
             string(self.location, "description"),
             string(self.location, "lore"),
             self.exit_names(),
-            self.cast_list(&self.characters_present()),
+            cast,
             self.lead_in(),
             self.arrival_instructions(at),
         );
@@ -542,6 +543,18 @@ impl<'a> Arrival<'a> {
                  recorded above.\n{}\n",
                 reacted.join("\n")
             ));
+        }
+        // What the player calls each person the request names, right after
+        // the people here, as the narrator's moment says it.
+        let player = self
+            .game
+            .and_then(|game| game.protagonist())
+            .or_else(|| self.story_protagonist())
+            .map(id);
+        let story = int(self.location, "story_id").expect("the room's story");
+        if let Some(called) = crate::moment::called_for(self.records, story, player, &prompt) {
+            let who = format!("## Who Is Here\n{cast}\n\n");
+            prompt = prompt.replacen(&who, &format!("## Who Is Here\n{cast}\n\n{called}\n\n"), 1);
         }
         prompt
     }
