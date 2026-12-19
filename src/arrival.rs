@@ -529,6 +529,16 @@ impl<'a> Arrival<'a> {
             .expect("the story's universe");
         let at = self.story_timestamp();
         let cast = self.cast_list(&self.characters_present());
+        let after = self.after(settled);
+        // Who is here stands as listed, unless the block after the records
+        // tells somebody walking in after the party or calling from the next
+        // room: that block is the one exception, said only where it is sent.
+        let exception = if after.is_empty() {
+            ""
+        } else {
+            ". The one exception\n  \
+             is \"After You Come In\" below: tell each line of it as it says"
+        };
         let mut prompt = format!(
             "## Universe Details\n{}\n## Story Details\ntitle: {}\ngenre: {}\nsummary: {}\n\n\
              ## The Place\nname: {}\ndescription: {}\nlore: {}\nways out: {}\n\n\
@@ -538,7 +548,7 @@ impl<'a> Arrival<'a> {
              description above is already what is here, and your job is the moment\n  \
              of coming into it\n\
              - Anyone listed above is here; write them as already present, not as\n  \
-             arriving. Do not add a person who is not on that list\n\
+             arriving. Do not add a person who is not on that list{exception}\n\
              - Do not name a way out that is not on the list above\n\
              - Respect the stated length of each field\n",
             prompt_details(self.records, universe, &["physics", "technology"]),
@@ -576,7 +586,6 @@ impl<'a> Arrival<'a> {
                 reacted.join("\n")
             ));
         }
-        let after = self.after(settled);
         if !after.is_empty() {
             prompt.push_str(&format!(
                 "\n## After You Come In\n\

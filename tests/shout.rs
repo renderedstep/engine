@@ -192,6 +192,8 @@ fn a_shout_from_the_room_left_behind_is_heard_after_the_arrival() {
                 },
                 "prompt_includes": [
                     "Nobody else is alive here.",
+                    "Do not add a person who is not on that list. The one exception\n  \
+                     is \"After You Come In\" below: tell each line of it as it says\n",
                     format!(
                         "## After You Come In\n\
                          Recorded by the game. Narrate each after your arrival, in the order \

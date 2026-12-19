@@ -31,6 +31,13 @@ const AFTER_YOU: &str = "## After You Come In\n\
      whoever walked in comes in after you.\n\
      Bell walked out of The Records Office to The Landing and is no longer in The Records Office.\n";
 
+/// The rule on who is here, with its one exception: said only where the
+/// arrival writer is sent "After You Come In".
+const ONE_EXCEPTION: &str =
+    "- Anyone listed above is here; write them as already present, not as\n  \
+     arriving. Do not add a person who is not on that list. The one exception\n  \
+     is \"After You Come In\" below: tell each line of it as it says\n";
+
 /// The clerk's office, a game started in it, at the first clock where the
 /// speech die lets Bell say nothing.
 fn quiet_office() -> (Engine, i64) {
@@ -182,6 +189,7 @@ fn somebody_walking_in_behind_the_player_is_told_after_the_arrival() {
                 "prompt_includes": [
                     "## Who Is Here\nWick (Wick), Townsfolk -- the player, the one arriving\nBell (Bell), Townsfolk\n",
                     "Also here: Bell. Nobody else is alive here.",
+                    ONE_EXCEPTION,
                     AFTER_YOU,
                 ],
             })),
@@ -227,7 +235,10 @@ fn what_is_done_out_of_sight_of_a_move_is_never_told() {
                     "description": "You come up onto the landing.",
                     "summary": "Wick climbs to the landing.",
                 },
-                "prompt_includes": ["Nobody else is alive here."],
+                "prompt_includes": [
+                    "Nobody else is alive here.",
+                    "arriving. Do not add a person who is not on that list\n",
+                ],
                 "prompt_excludes": ["After You Come In", "Bell picked up", "Bell (Bell)"],
             })),
         ],
