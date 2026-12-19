@@ -28,6 +28,13 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # The game builds the engine this way: without its bundled SQLite, on
+      # the system's library (`bundled` in Cargo.toml).
+      - name: the tests again on the system's SQLite
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install --no-install-recommends -y libsqlite3-dev
+          cargo test --workspace --locked --no-default-features
       - name: the engine sweep against its goldens
         run: cargo run --release --locked --bin parity -- --check parity
       - name: the standard fights against their goldens

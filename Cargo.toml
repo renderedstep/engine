@@ -14,8 +14,19 @@ publish = false
 
 [dependencies]
 regex = "1"
-rusqlite = { version = "0.40.2", features = ["bundled", "serialize"] }
+rusqlite = { version = "0.40.2", features = ["serialize"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.10"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 yaml-rust2 = "0.13"
+
+[features]
+default = ["bundled"]
+# SQLite compiled into this crate. A host that opens the same database file in
+# the same process through a SQLite of its own turns this off
+# (`default-features = false`) and links the system's library instead, so the
+# process holds one SQLite and not two: POSIX file locks belong to the whole
+# process, so when one copy closes a file the other copy's locks on it go too,
+# and another process then takes the write-ahead log for unused and deletes it
+# (`Store::from_connection` says what that costs).
+bundled = ["rusqlite/bundled"]

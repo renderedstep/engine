@@ -11,7 +11,11 @@ network, and nothing needs an async runtime. Its dependencies are
 reads, `yaml-rust2`, for the engine data it compiles in (`data/`, see its
 README), `sha2`, for request digests, `rusqlite` with SQLite bundled, for the
 database, `regex`, for the refusal detector, and `ureq` with rustls, for
-HTTPS.
+HTTPS. The bundled SQLite is the default feature `bundled`; a host that opens
+the same database in the same process through a SQLite of its own builds
+with `default-features = false` and links the system's library, so the
+process holds one copy (`Cargo.toml` says why two copies lose the
+write-ahead log).
 
 It was written to reproduce the game's Ruby engine exactly, roll for roll,
 and now owns the game's behaviour: it is checked against the golden vectors

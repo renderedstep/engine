@@ -488,6 +488,13 @@ impl Store {
     /// index from under the host's still-open connection, whose next write
     /// then lands in a file nobody else can see. The host's own connections
     /// checkpoint as they always do.
+    ///
+    /// That keeps THIS connection from deleting the log, and no more: its
+    /// close still drops the process's POSIX locks on the files, the other
+    /// copy's included, and the next process to open and close the database
+    /// then deletes the log instead. A host that opens the file in the same
+    /// process builds without the `bundled` feature, so there is one copy
+    /// (Cargo.toml).
     pub fn from_connection(conn: Connection) -> Result<Store, Error> {
         conn.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
