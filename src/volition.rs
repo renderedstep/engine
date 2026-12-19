@@ -240,6 +240,27 @@ pub fn shout_fact(who: &str, here: &str, player: &str, there: &str) -> String {
     format!("{who} shouted from {here} to {player} in {there} to come back. Nobody moved.")
 }
 
+/// The shout `character` in `location` has on offer with the player in
+/// `party`, as its token and the fact its row records, or none where none
+/// is on offer: what a caller staging the row writes, in the engine's own
+/// words.
+pub fn shout_choice(
+    game: &Game,
+    character: &Row,
+    location: &Row,
+    party: i64,
+) -> Option<(String, String)> {
+    let (token, _) = shout(game, character, location, Some(party))?;
+    let player = game.protagonist()?;
+    let fact = shout_fact(
+        string(character, "fullname"),
+        string(location, "name"),
+        string(player, "fullname"),
+        string(game.location(party), "name"),
+    );
+    Some((token, fact))
+}
+
 /// Whether a chosen token is a shout.
 pub fn is_shout(token: &str) -> bool {
     token

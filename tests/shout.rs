@@ -158,16 +158,25 @@ fn shouted_from(engine: &Engine, playthrough: i64, from: i64) {
     .unwrap();
 }
 
-/// The owner's climb to the loft with his mother calling after him: Bell,
-/// left in the office, shouts up to the landing on the same line. She is
-/// offered it only once the player is counted gone, she stays where she
-/// is, and the arrival writer is told the shout after the arrival, with her
-/// not among the people there. The next line does not tell it again.
+/// A climb to a loft with a mother calling up after it: Bell, left in the
+/// office, shouts up to the landing on the same line. She is offered it
+/// only once the player is counted gone, she stays where she is, and the
+/// arrival writer is told the shout after the arrival, with her not among
+/// the people there. The next line does not tell it again. The row is the
+/// one [`volition::shout_choice`] names for a caller staging it.
 #[test]
 fn a_shout_from_the_room_left_behind_is_heard_after_the_arrival() {
     let (mut engine, playthrough) = quiet_office();
     let shout = format!("shout:{LANDING}");
     let act = label(&engine, playthrough, &shout);
+    {
+        let records = engine.store().load().unwrap();
+        let game = Game::new(&records, playthrough);
+        assert_eq!(
+            volition::shout_choice(&game, game.character(BELL), game.location(OFFICE), LANDING),
+            Some((shout.clone(), SHOUTED.to_string()))
+        );
+    }
     let (sent, scene) = submit(
         &mut engine,
         playthrough,
