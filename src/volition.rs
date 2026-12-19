@@ -10,8 +10,10 @@
 //!
 //! One act is talk that carries past the room: somebody whose player has
 //! gone out of it may shout to the player to come back ([`SHOUT`]). It is
-//! an act, so the act die and System One's act question offer it from the
-//! person's desires, and it is talk, so it keeps the speech cooldown. Whether
+//! an act, offered in System One's act question beside the others for the
+//! person's desires to choose; the act die never throws it, so a turn System
+//! One does not decide rolls as it always did. It is talk, so it keeps the
+//! speech cooldown. Whether
 //! the player hears it is the engine's to say, from the way between the two
 //! rooms ([`heard`]): a shout from the next room through an open way is
 //! heard and told; one from farther, or through a shut way, is told nowhere.
