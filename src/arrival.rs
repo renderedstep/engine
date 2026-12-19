@@ -589,7 +589,8 @@ impl<'a> Arrival<'a> {
         if !after.is_empty() {
             prompt.push_str(&format!(
                 "\n## After You Come In\n\
-                 Recorded by the game. Narrate each after your arrival, in the order given: \
+                 Recorded by the game. Narrate each after your arrival, in the order given, \
+                 and name each in the summary too: \
                  whoever walked in comes in after you.\n{}\n",
                 after.join("\n")
             ));

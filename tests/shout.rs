@@ -197,7 +197,8 @@ fn a_shout_from_the_room_left_behind_is_heard_after_the_arrival() {
                     format!(
                         "## After You Come In\n\
                          Recorded by the game. Narrate each after your arrival, in the order \
-                         given: whoever walked in comes in after you.\n{SHOUTED}\n"
+                         given, and name each in the summary too: whoever walked in comes in \
+                         after you.\n{SHOUTED}\n"
                     ),
                 ],
                 "prompt_excludes": ["Bell (Bell)"],

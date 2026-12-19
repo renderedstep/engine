@@ -27,8 +27,8 @@ const TRIES: i64 = 400;
 /// What the arrival writer is told when Bell climbs to the landing behind
 /// the player.
 const AFTER_YOU: &str = "## After You Come In\n\
-     Recorded by the game. Narrate each after your arrival, in the order given: \
-     whoever walked in comes in after you.\n\
+     Recorded by the game. Narrate each after your arrival, in the order given, \
+     and name each in the summary too: whoever walked in comes in after you.\n\
      Bell walked out of The Records Office to The Landing and is no longer in The Records Office.\n";
 
 /// The rule on who is here, with its one exception: said only where the
