@@ -7,6 +7,14 @@
 //! a record the engine holds (the player, a hazard, a foe, a thing the player
 //! carries) and moves nothing, and its fact says so. The narrator is told the
 //! fact and never why, so no speech act carries a desire.
+//!
+//! One act is talk that carries past the room: somebody whose player has
+//! gone out of it may shout to the player to come back ([`SHOUT`]). It is
+//! an act, so the act die and System One's act question offer it from the
+//! person's desires, and it is talk, so it keeps the speech cooldown. Whether
+//! the player hears it is the engine's to say, from the way between the two
+//! rooms ([`heard`]): a shout from the next room through an open way is
+//! heard and told; one from farther, or through a shut way, is told nowhere.
 
 use crate::carry;
 use crate::data;
@@ -20,6 +28,10 @@ use crate::wear;
 use serde_json::{json, Map, Value};
 
 pub const WAIT: &str = "wait";
+
+/// The shape of a shout to the player in another room (`shout:13` is a
+/// shout to whoever stands in room 13).
+pub const SHOUT: &str = "shout";
 
 /// What an act can be said to serve.
 pub const SERVES: [&str; 5] = [
@@ -152,6 +164,7 @@ fn acts(game: &Game, character: &Row, location: &Row, party: Option<i64>) -> Vec
             format!("Pick up {} from {here}.", string(item, "name")),
         ));
     }
+    available.extend(shout(game, character, location, party));
     let player_present = player.is_some() && party == Some(id(location));
     let Some(player) = player.filter(|_| player_present) else {
         return available;
@@ -195,6 +208,69 @@ fn acts(game: &Game, character: &Row, location: &Row, party: Option<i64>) -> Vec
     available
 }
 
+/// The shout on offer to somebody whose player has gone out of their room:
+/// one, to the room the party stands in (or is walking into), to come back.
+/// None while the player is here or there is none, for somebody whose
+/// pursuit never speaks, and while they are quiet after what they last
+/// said or shouted ([`cooling`]).
+fn shout(
+    game: &Game,
+    character: &Row,
+    location: &Row,
+    party: Option<i64>,
+) -> Option<(String, String)> {
+    let player = game.protagonist()?;
+    let there = party.filter(|room| *room != id(location))?;
+    if speech_weights(text(character, "desire_pursuit")).is_none() || cooling(game, character) {
+        return None;
+    }
+    Some((
+        format!("{SHOUT}:{there}"),
+        format!(
+            "Shout to {} in {} to come back.",
+            string(player, "fullname"),
+            string(game.location(there), "name")
+        ),
+    ))
+}
+
+/// What a shout records: who shouted from where, to the player in the room
+/// they are in, and what. Nothing moves.
+pub fn shout_fact(who: &str, here: &str, player: &str, there: &str) -> String {
+    format!("{who} shouted from {here} to {player} in {there} to come back. Nobody moved.")
+}
+
+/// Whether a chosen token is a shout.
+pub fn is_shout(token: &str) -> bool {
+    token
+        .strip_prefix(SHOUT)
+        .is_some_and(|rest| rest.starts_with(':'))
+}
+
+/// Whether the player, standing in `room`, hears a volition row's shout:
+/// it was shouted from the room next to `room`, through a way that is open.
+/// From farther, or through a shut way, it is not heard. The engine decides
+/// it from the connection; no model is asked.
+pub fn heard(game: &Game, row: &Row, room: i64) -> bool {
+    let Some(from) = int(row, "location_id") else {
+        return false;
+    };
+    is_shout(string(row, "chosen"))
+        && game
+            .records
+            .first("location_connections", |edge| {
+                int(edge, "location_id") == Some(from)
+                    && int(edge, "connected_location_id") == Some(room)
+            })
+            .is_some_and(|edge| crate::turn::open_for(game.records, game.id(), edge))
+}
+
+/// Whether the player, standing in `room`, is told a volition row: every
+/// act but a shout, and a shout only where it is [`heard`].
+pub fn told_in(game: &Game, row: &Row, room: Option<i64>) -> bool {
+    !is_shout(string(row, "chosen")) || room.is_some_and(|room| heard(game, row, room))
+}
+
 /// What every speech token starts with.
 pub const SPEAK: &str = "speak:";
 
@@ -216,15 +292,16 @@ pub fn speech_weights(pursuit: Option<&str>) -> Option<&'static [(String, i64)]>
         .map(|(_, row)| row.as_slice())
 }
 
-/// What somebody has said unasked in this game that went through, oldest
-/// first.
+/// What somebody has said unasked in this game that went through, or
+/// shouted, oldest first.
 fn spoken<'a>(game: &Game<'a>, character: &Row) -> Vec<&'a Row> {
     game.own("playthrough_volitions")
         .into_iter()
         .filter(|row| {
+            let chosen = string(row, "chosen");
             int(row, "character_id") == Some(id(character))
                 && text(row, "status") == Some("applied")
-                && string(row, "chosen").starts_with(SPEAK)
+                && (chosen.starts_with(SPEAK) || is_shout(chosen))
         })
         .collect()
 }
@@ -1120,6 +1197,113 @@ mod tests {
             table,
             expected.map(|token| token.map(str::to_string)),
             "the fixed seed table"
+        );
+    }
+
+    /// The office with its ways open, as a world's rows have them.
+    fn open_office() -> Records {
+        let mut records = office(&[]);
+        for edge in [1, 2] {
+            records.set("location_connections", edge, "barrier", json!("open"));
+        }
+        records
+    }
+
+    fn shouts(records: &Records, party: Option<i64>) -> Vec<(String, String)> {
+        let game = Game::new(records, GAME);
+        let (bell, office) = (game.character(BELL), game.location(OFFICE));
+        let offered = match party {
+            Some(party) => leaving_choices(&game, bell, office, party),
+            None => choices(&game, bell, office),
+        };
+        offered
+            .into_iter()
+            .filter(|(token, _)| is_shout(token))
+            .collect()
+    }
+
+    /// A shout is on offer only once the player has gone out of the room,
+    /// to the room they are in, and not to somebody still quiet after what
+    /// they last said, or whose pursuit never speaks. What was shouted keeps
+    /// them quiet as speech does.
+    #[test]
+    fn a_shout_is_offered_once_the_player_is_gone() {
+        let records = open_office();
+        assert!(shouts(&records, None).is_empty(), "the player is here");
+        assert_eq!(
+            shouts(&records, Some(LANDING)),
+            [(
+                "shout:21".to_string(),
+                "Shout to Wick in The Landing to come back.".to_string()
+            )]
+        );
+
+        let mut cooling = open_office();
+        said(&mut cooling, 1, "speak:dismiss", None);
+        assert!(shouts(&cooling, Some(LANDING)).is_empty(), "still quiet");
+
+        let mut silent = open_office();
+        silent.set("characters", BELL, "desire_pursuit", json!("unheard of"));
+        assert!(shouts(&silent, Some(LANDING)).is_empty(), "never speaks");
+
+        let mut shouted = open_office();
+        said(&mut shouted, 1, "shout:21", None);
+        assert!(
+            offered(&shouted).is_empty(),
+            "a shout not told yet keeps them quiet"
+        );
+        assert!(shouts(&shouted, Some(LANDING)).is_empty());
+    }
+
+    /// Who hears a shout is the engine's, from the way between the rooms:
+    /// the next room through an open way hears it; a shut way, a room not
+    /// next to it, and the room it was shouted from do not. Every other act
+    /// is told as it was.
+    #[test]
+    fn a_shout_is_heard_from_the_next_room_through_an_open_way() {
+        const ROOF: i64 = 22;
+        let mut records = open_office();
+        records.push(
+            "locations",
+            json!({ "id": ROOF, "story_id": 1, "name": "The Roof" })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        let shout = json!({ "chosen": "shout:21", "location_id": OFFICE, "status": "applied" })
+            .as_object()
+            .unwrap()
+            .clone();
+        let walk = json!({ "chosen": "move:21", "location_id": OFFICE, "status": "applied" })
+            .as_object()
+            .unwrap()
+            .clone();
+        let game = Game::new(&records, GAME);
+        assert!(heard(&game, &shout, LANDING), "the next room");
+        assert!(told_in(&game, &shout, Some(LANDING)));
+        assert!(!heard(&game, &shout, ROOF), "farther");
+        assert!(!told_in(&game, &shout, Some(ROOF)));
+        assert!(!told_in(&game, &shout, None));
+        assert!(!heard(&game, &shout, OFFICE), "no way to itself");
+        assert!(!heard(&game, &walk, LANDING), "a walk is not a shout");
+        assert!(told_in(&game, &walk, Some(ROOF)), "nor kept from anybody");
+
+        let mut shut = records.clone();
+        shut.set("location_connections", 1, "barrier", json!("keyed"));
+        assert!(
+            !heard(&Game::new(&shut, GAME), &shout, LANDING),
+            "a shut way"
+        );
+        shut.push(
+            "playthrough_passages",
+            json!({ "id": 1, "playthrough_id": GAME, "location_connection_id": 1 })
+                .as_object()
+                .unwrap()
+                .clone(),
+        );
+        assert!(
+            heard(&Game::new(&shut, GAME), &shout, LANDING),
+            "a way opened in this game"
         );
     }
 }

@@ -9,6 +9,7 @@ use crate::playthrough::{got_clear, Game};
 use crate::records::{flag, id, int, string, text, Records, Row};
 use crate::room::{REMOVE, WEAR};
 use crate::text::{is_blank, is_ruby_space, presence, ruby_strip, truncate};
+use crate::volition;
 
 /// How many characters of what a character already concluded a prompt may
 /// carry.
@@ -633,11 +634,15 @@ impl<'a> Moment<'a> {
     /// player: the people of the room a line began in act before it is told
     /// (or, on a line told no other way, after it, the player still there),
     /// and a move's arrival answers for whatever they did out of its sight.
+    /// A shout is told only where the player hears it
+    /// ([`volition::told_in`]); one they cannot hear is told nowhere.
     pub fn acts_seen(&self) -> Vec<&'a str> {
+        let room = int(self.game.row, "current_location_id");
         self.game
             .own("playthrough_volitions")
             .into_iter()
             .filter(|row| int(row, "scene_id").is_none() && text(row, "status") == Some("applied"))
+            .filter(|row| volition::told_in(&self.game, row, room))
             .map(|row| string(row, "fact"))
             .collect()
     }

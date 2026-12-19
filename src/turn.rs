@@ -2510,7 +2510,20 @@ impl<'s> Mechanics<'s> {
                 .filter_map(|row| view.rest_to_s(row))
                 .collect()
         };
-        let acts: Vec<&Volition> = volitions.iter().filter(|v| v.status == "applied").collect();
+        // A shout the player is not where to hear is not told.
+        let acts: Vec<&Volition> = {
+            let view = self.game();
+            let room = int(view.row, "current_location_id");
+            volitions
+                .iter()
+                .filter(|v| v.status == "applied")
+                .filter(|v| {
+                    self.records
+                        .find("playthrough_volitions", v.id)
+                        .is_none_or(|row| volition::told_in(&view, row, room))
+                })
+                .collect()
+        };
         if blows.is_empty()
             && closing.is_none()
             && taken.is_empty()
@@ -3222,6 +3235,12 @@ impl<'s> Mechanics<'s> {
                     ],
                 )?;
                 format!("{who} stopped accompanying the player and remains in {here}.")
+            }
+            // Talk: nothing moves, and who hears it is told where it is
+            // told ([`volition::heard`]).
+            (volition::SHOUT, Some(there)) => {
+                let there = string(&self.row("locations", there)?, "name").to_string();
+                volition::shout_fact(&who, &here, &player, &there)
             }
             _ => return Err(Error::Database(format!("volition offered {chosen}"))),
         };
@@ -4666,7 +4685,7 @@ fn exits_of(records: &Records, room: &Row) -> Vec<(Row, Row)> {
 }
 
 /// `LocationConnection#open_for?`.
-fn open_for(records: &Records, playthrough: i64, edge: &Row) -> bool {
+pub(crate) fn open_for(records: &Records, playthrough: i64, edge: &Row) -> bool {
     let story = Some(Game::new(records, playthrough).story_id());
     let in_story = |column: &str| {
         int(edge, column)

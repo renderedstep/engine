@@ -110,18 +110,11 @@
             "name": "surveyor's coat"
           }
         ],
-        "present": [
-          {
-            "id": 1000000002,
-            "name": "Grenn Ollivar"
-          }
-        ],
+        "present": [],
         "foes": [],
         "inscription": [],
         "hp": 18,
-        "hp_of": {
-          "Grenn Ollivar": 6
-        },
+        "hp_of": {},
         "abilities": {
           "strength": 11,
           "dexterity": 14,
@@ -134,7 +127,7 @@
         "offers": null,
         "understood": "move -> Mournwell Lane",
         "resolved_by": "grammar",
-        "note": "someone here: Grenn Ollivar walked out of Grenn's Boarding House, Room 3 to Mournwell Lane and is no longer in Grenn's Boarding House, Room 3.",
+        "note": "someone here: Grenn Ollivar walked out of Grenn's Boarding House, Room 3 to Grenn's Boarding House hallway and is no longer in Grenn's Boarding House, Room 3.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -195,7 +188,7 @@
         "offers": null,
         "understood": "move -> Sovereign's Circle",
         "resolved_by": "grammar",
-        "note": "someone here: Grenn Ollivar walked out of Mournwell Lane to Grenn's Boarding House, Room 3 and is no longer in Mournwell Lane.",
+        "note": null,
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -204,8 +197,8 @@
           "2": "bound",
           "3": "bound"
         },
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 2,
@@ -498,18 +491,11 @@
             "name": "surveyor's coat"
           }
         ],
-        "present": [
-          {
-            "id": 1000000002,
-            "name": "Grenn Ollivar"
-          }
-        ],
+        "present": [],
         "foes": [],
         "inscription": [],
         "hp": 18,
-        "hp_of": {
-          "Grenn Ollivar": 6
-        },
+        "hp_of": {},
         "abilities": {
           "strength": 11,
           "dexterity": 14,
@@ -522,7 +508,7 @@
         "offers": null,
         "understood": "move -> Grenn's Boarding House, Room 3",
         "resolved_by": "grammar",
-        "note": "someone here: Grenn Ollivar spoke up unasked and asked Isbet Marrow for surveyor's coat. Nothing changed hands.",
+        "note": null,
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -531,8 +517,8 @@
           "2": "bound",
           "3": "bound"
         },
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 2,
@@ -588,7 +574,7 @@
         "offers": null,
         "understood": "move -> Larkspur Quarter rooftops",
         "resolved_by": "grammar",
-        "note": "someone here: Grenn Ollivar walked out of Grenn's Boarding House, Room 3 to Mournwell Lane and is no longer in Grenn's Boarding House, Room 3.",
+        "note": null,
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -597,8 +583,8 @@
           "2": "bound",
           "3": "bound"
         },
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 2,

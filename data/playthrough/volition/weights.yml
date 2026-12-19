@@ -2,6 +2,10 @@
 # declares this file's shape. Why each value says what it says is in the
 # header of Playthrough::Volition::Weights, beside the constant that names it. Every byte here is
 # sent or rolled: an edit is a prompt change and needs a baseline (AGENTS.md).
+#
+# `shout` is the engine's own: a shout to the player in another room to come
+# back (`volition::SHOUT`), on offer only once the player has gone out of the
+# person's room. It weighs most for who wants to be with the player.
 ---
 shapes:
 - wait
@@ -10,6 +14,7 @@ shapes:
 - give
 - follow
 - stop_following
+- shout
 base: 1
 table:
   keep:
@@ -19,6 +24,7 @@ table:
     give: 0
     follow: 1
     stop_following: 3
+    shout: 1
   obtain:
     wait: 2
     move: 3
@@ -26,6 +32,7 @@ table:
     give: 0
     follow: 2
     stop_following: 1
+    shout: 1
   reach:
     wait: 1
     move: 8
@@ -33,6 +40,7 @@ table:
     give: 0
     follow: 1
     stop_following: 2
+    shout: 0
   attend:
     wait: 5
     move: 1
@@ -40,6 +48,7 @@ table:
     give: 1
     follow: 8
     stop_following: 0
+    shout: 4
   avoid:
     wait: 1
     move: 8
@@ -47,6 +56,7 @@ table:
     give: 1
     follow: 0
     stop_following: 3
+    shout: 0
   withhold:
     wait: 6
     move: 2
@@ -54,6 +64,7 @@ table:
     give: 0
     follow: 1
     stop_following: 2
+    shout: 0
   offer:
     wait: 2
     move: 2
@@ -61,3 +72,4 @@ table:
     give: 9
     follow: 3
     stop_following: 0
+    shout: 2

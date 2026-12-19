@@ -32,11 +32,18 @@
             "name": "surveyor's coat"
           }
         ],
-        "present": [],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Grenn Ollivar"
+          }
+        ],
         "foes": [],
         "inscription": [],
         "hp": 18,
-        "hp_of": {},
+        "hp_of": {
+          "Grenn Ollivar": 6
+        },
         "abilities": {
           "strength": 11,
           "dexterity": 14,
@@ -49,7 +56,7 @@
         "offers": null,
         "understood": "move -> Grenn's Boarding House hallway",
         "resolved_by": "grammar",
-        "note": "someone here: Grenn Ollivar walked out of Grenn's Boarding House, Room 3 to Mournwell Lane and is no longer in Grenn's Boarding House, Room 3.",
+        "note": "someone here: Grenn Ollivar walked out of Grenn's Boarding House, Room 3 to Grenn's Boarding House hallway and is no longer in Grenn's Boarding House, Room 3.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -133,7 +140,7 @@
         "offers": null,
         "understood": "move -> The Bell of Saint Aravel",
         "resolved_by": "grammar",
-        "note": "someone here: Marek Sollen spoke up unasked and told Isbet Marrow to leave The Bell of Saint Aravel. Nobody moved.\nthe story: Climb to the bell of Saint Aravel, the one bearing in the city that means the same thing tomorrow.",
+        "note": "someone here: Marek Sollen spoke up unasked and told Isbet Marrow to leave The Bell of Saint Aravel. Nobody moved.\nsomeone here: Grenn Ollivar walked out of Grenn's Boarding House hallway to Grenn's Boarding House, Room 3 and is no longer in Grenn's Boarding House hallway.\nthe story: Climb to the bell of Saint Aravel, the one bearing in the city that means the same thing tomorrow.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -142,8 +149,8 @@
           "2": "bound",
           "3": "bound"
         },
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 2,
+        "acts": 2,
         "ending": "none",
         "ending_words": null,
         "scheduled": 2,
