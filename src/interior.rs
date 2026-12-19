@@ -61,6 +61,7 @@ pub struct Place<'a> {
 pub struct Room {
     pub name: String,
     pub bounds: Box,
+    pub floor_shape: Option<crate::region::FloorShape>,
     pub danger: &'static str,
     pub hazard: Option<Hazard>,
     /// The sort of room it was dealt (`Location::Kind.deal`).
@@ -280,6 +281,7 @@ impl Builder {
         self.rooms.push(Room {
             name: placeholder_name(place.name, number),
             bounds,
+            floor_shape: None,
             danger: room_danger,
             hazard,
             kind: None,

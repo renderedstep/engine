@@ -56,6 +56,8 @@ pub const WAY_OUT_SIDE: i128 = 21;
 /// it stands on, by the building's own row; worked out on every read and
 /// never kept.
 pub const FRONTAGE_SIDE: i128 = 22;
+/// New-place rectilinear tiling, independent of every legacy layout draw.
+pub const FLOOR_SHAPE: i128 = 23;
 
 /// The five parts of a seed. Unset parts are 0.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

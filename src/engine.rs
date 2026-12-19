@@ -427,6 +427,18 @@ impl Engine {
         })
     }
 
+    /// Occupied-floor diagnostics, including malformed records which normal
+    /// gameplay refuses to load. Every remedy is manual; writes nothing.
+    pub fn floor_shape_findings(&self, story: i64) -> Result<Vec<crate::noticed::Finding>, Error> {
+        guarded(|| {
+            let records = self.store.load_for_geometry_doctor()?;
+            if records.find("stories", story).is_none() {
+                return Err(Error::NoSuchStory(format!("#{story}")));
+            }
+            Ok(crate::region::findings(&records, story))
+        })
+    }
+
     /// What the game's doctor reports about the places of a story the party
     /// could stand in with no layout ([`crate::reach::findings`]), as
     /// warnings that change nothing. Writes nothing.

@@ -70,6 +70,8 @@ pub mod reach;
 pub mod realization;
 pub mod records;
 pub mod refusal;
+pub mod region;
+pub mod shape_layout;
 pub mod revisit;
 pub mod roll;
 pub mod room;

@@ -35,6 +35,20 @@ pub fn place(
     game: Option<Game>,
 ) -> Option<Spot> {
     let room = room?;
+    Some(inside(room, &mut generator(story_id, record, game)))
+}
+
+/// Placement on occupied floor; the null-shape branch uses exactly the old
+/// two draws. Invalid shaped records are rejected, never read as rectangles.
+pub fn on_floor(story_id: i64, room: &crate::records::Row, record: Record, game: Option<Game>) -> Option<Spot> {
+    if room.get("floor_shape").is_none_or(serde_json::Value::is_null) {
+        return place(story_id, crate::plan::box_of(room).as_ref(), record, game);
+    }
+    let region = crate::region::Region::of(room).expect("validated floor shape")?;
+    Some(region.sample(&mut generator(story_id, record, game)))
+}
+
+fn generator(story_id: i64, record: Record, game: Option<Game>) -> Random {
     let (kind, id) = match record {
         Record::Item(id) => (roll::ITEM_POSITION, id),
         Record::Character(id) => (roll::CHARACTER_POSITION, id),
@@ -43,15 +57,14 @@ pub fn place(
         playthrough_id: 0,
         story_now: 0,
     });
-    let mut rng = Seed {
+    Seed {
         story: story_id.into(),
         playthrough: game.playthrough_id.into(),
         at: game.story_now.into(),
         sequence: id.into(),
         kind,
     }
-    .generator();
-    Some(inside(room, &mut rng))
+    .generator()
 }
 
 /// `Placement.along`: where a thing thrown from `from` at `to` comes down
