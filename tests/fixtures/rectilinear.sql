@@ -20,4 +20,7 @@ UPDATE location_connections SET location_id=1000000001, travel_method='taking st
 UPDATE location_connections SET connected_location_id=1000000001, travel_method='taking stairs' WHERE id=1000000004;
 UPDATE characters SET x=1,y=1,location_id=1000000001,hostile=0;
 UPDATE characters SET is_companion=1 WHERE fullname='Maren';
+-- This fixture's throw die is 15: make the lift pass so geometry is tested.
+UPDATE characters SET strength=21 WHERE fullname='Cal';
+UPDATE universes SET gravity='ordinary';
 UPDATE items SET x=2,y=2 WHERE character_id IS NULL;
