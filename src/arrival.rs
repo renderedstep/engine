@@ -8,6 +8,7 @@ use crate::playthrough::Game;
 use crate::records::{flag, id, int, string, text, Records, Row};
 use crate::revisit::Since;
 use crate::schemas;
+use crate::volition;
 use serde_json::{json, Value};
 
 /// How many minutes a doorway takes, by its distance
@@ -488,17 +489,23 @@ impl<'a> Arrival<'a> {
             .collect()
     }
 
-    /// Who walked in after the party, in id order: of `settled`, what the
-    /// people it left behind did on the same line (by id), the fact of each
-    /// walk into this room. Anything else they did happened out of the
-    /// player's sight, and is not told.
+    /// Who walked in after the party, or was heard, in id order: of
+    /// `settled`, what the people it left behind did on the same line (by
+    /// id), the fact of each walk into this room and of each shout heard in
+    /// it ([`volition::heard`]). Anything else they did happened out of the
+    /// player's sight and hearing, and is not told.
     pub fn after(&self, settled: &[i64]) -> Vec<String> {
         let walked_in = format!("move:{}", id(self.location));
+        let heard = |row: &Row| {
+            self.game
+                .as_ref()
+                .is_some_and(|game| volition::heard(game, row, id(self.location)))
+        };
         let mut rows: Vec<&Row> = settled
             .iter()
             .filter_map(|act| self.records.find("playthrough_volitions", *act))
             .filter(|row| text(row, "status") == Some("applied"))
-            .filter(|row| text(row, "chosen") == Some(walked_in.as_str()))
+            .filter(|row| text(row, "chosen") == Some(walked_in.as_str()) || heard(row))
             .collect();
         rows.sort_by_key(|row| id(row));
         rows.iter()
