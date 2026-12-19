@@ -3106,7 +3106,12 @@ impl<'s> Mechanics<'s> {
         let Some(row) = weights_for(text(character, "desire_pursuit")) else {
             return Ok(None);
         };
-        let choices = self.acts_offered(character, location);
+        // A shout is System One's to choose: the die throws over the rest.
+        let choices: Vec<(String, String)> = self
+            .acts_offered(character, location)
+            .into_iter()
+            .filter(|(token, _)| !volition::is_shout(token))
+            .collect();
         if choices.is_empty() {
             return Ok(None);
         }
