@@ -71,7 +71,7 @@ impl Turn<'_, '_> {
             .volition_cast(Some(from))
             .into_iter()
             .map(|who| {
-                let acts = volition::choices(&self.m.game(), &who, from);
+                let acts = self.m.acts_offered(&who, from);
                 Asked {
                     character: who,
                     acts: Some(acts),

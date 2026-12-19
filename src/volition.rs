@@ -92,6 +92,18 @@ pub fn arrival_choices(game: &Game, character: &Row, location: &Row) -> Vec<(Str
     acts(game, character, location, Some(id(location)))
 }
 
+/// [`choices`] for somebody in the room the party is walking out of, before
+/// the move stands it in `party`: the party is counted as already gone, so
+/// what needs the player present (a give, a follow) is not offered.
+pub fn leaving_choices(
+    game: &Game,
+    character: &Row,
+    location: &Row,
+    party: i64,
+) -> Vec<(String, String)> {
+    acts(game, character, location, Some(party))
+}
+
 /// The acts on offer with the party standing in `party`.
 fn acts(game: &Game, character: &Row, location: &Row, party: Option<i64>) -> Vec<(String, String)> {
     let mut available = vec![(

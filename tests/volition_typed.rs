@@ -211,12 +211,12 @@ fn the_die_decides_who_speaks_and_system_one_what() {
         playthrough,
         vec![
             typed(json!({ "person_1:speech": label })),
+            typed(json!({})),
             reply(json!({
                 "purpose": "narration",
                 "content": "Bell waves you off.",
                 "prompt_includes": [told],
             })),
-            typed(json!({})),
         ],
     );
 
@@ -242,7 +242,7 @@ fn the_die_decides_who_speaks_and_system_one_what() {
     assert!(on_offer.contains(&json!("Tell Wick to leave The Records Office.")));
     let spoken = volitions(&engine);
 
-    let acts = &sent[2];
+    let acts = &sent[1];
     assert_eq!(
         questions(acts),
         ["person_1:act", "person_1:serves", "person_1:pressure"],
@@ -283,12 +283,12 @@ fn saying_nothing_leaves_the_act_and_a_pressured_act_replaces_the_die() {
         playthrough,
         vec![
             typed(json!({ "person_1:speech": "speech_1" })),
-            narration("Bell says nothing."),
             typed(json!({ "person_1:act": "act_1", "person_1:pressure": 0.9 })),
+            narration("Bell says nothing."),
         ],
     );
     assert_eq!(
-        sent[2]["questions"]["person_1:act"]["criteria"]["act_1"],
+        sent[1]["questions"]["person_1:act"]["criteria"]["act_1"],
         "Stay where you are and change nothing."
     );
     assert_eq!(
@@ -330,7 +330,7 @@ fn a_failed_call_is_the_dies_pick_and_says_why() {
     look(
         &mut engine,
         playthrough,
-        vec![narration("You look."), unavailable()],
+        vec![unavailable(), narration("You look.")],
     );
     let rows = volitions(&engine);
     assert_eq!(rows.len(), 1);

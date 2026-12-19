@@ -236,16 +236,18 @@ impl<'a> Moment<'a> {
 
     /// `#narration_context(plan:, arc:)`.
     pub fn narration_context(&self, plan: bool, arc: bool) -> String {
-        self.context(plan, arc, false)
+        self.context(plan, arc, false, true)
     }
 
-    /// The same moment on a look turn, which also says how each person
-    /// here looks ([`LOOKS`]).
-    pub fn look_context(&self, plan: bool, arc: bool) -> String {
-        self.context(plan, arc, true)
+    /// The moment a narrated line is told in: the narration context, less
+    /// what the others here did on the turn, which the narrator is told
+    /// after the player's own act instead ([`Moment::acts_seen`]). On a look
+    /// turn (`looking`) it also says how each person here looks ([`LOOKS`]).
+    pub fn line_context(&self, looking: bool) -> String {
+        self.context(true, true, looking, false)
     }
 
-    fn context(&self, plan: bool, arc: bool, looking: bool) -> String {
+    fn context(&self, plan: bool, arc: bool, looking: bool, acts: bool) -> String {
         let story = self.game.story();
         let mut parts = vec![
             format!(
@@ -330,7 +332,9 @@ impl<'a> Moment<'a> {
         parts.extend(self.conditions_of_others());
         parts.extend(self.struck_fact());
         parts.extend(self.toll_fact());
-        parts.extend(self.volition_fact());
+        if acts {
+            parts.extend(self.volition_fact());
+        }
         // A fixed piece is not a thing lying here: it is told on a line of its
         // own, only when the room has one, so a room with none is asked for in
         // exactly the words it was before any room was furnished.
@@ -583,7 +587,7 @@ impl<'a> Moment<'a> {
     pub fn recorded_besides(&self) -> Vec<String> {
         let mut told = self.blows_told();
         told.extend(self.tolls_told());
-        told.extend(self.acts_told().into_iter().map(str::to_string));
+        told.extend(self.acts_seen().into_iter().map(str::to_string));
         told
     }
 
@@ -625,7 +629,11 @@ impl<'a> Moment<'a> {
         ))
     }
 
-    fn acts_told(&self) -> Vec<&'a str> {
+    /// What the others did that no scene has told yet, all of it seen by the
+    /// player: the people of the room a line began in act before it is told
+    /// (or, on a line told no other way, after it, the player still there),
+    /// and a move's arrival answers for whatever they did out of its sight.
+    pub fn acts_seen(&self) -> Vec<&'a str> {
         self.game
             .own("playthrough_volitions")
             .into_iter()
@@ -635,7 +643,7 @@ impl<'a> Moment<'a> {
     }
 
     fn volition_fact(&self) -> Option<String> {
-        let acts = self.acts_told();
+        let acts = self.acts_seen();
         if acts.is_empty() {
             return None;
         }

@@ -7,7 +7,7 @@
         {
           "purpose": "narration",
           "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
-          "user": "Story: A Clerk With Somewhere To Be (engine sweep) (town adventure)\n\nPremise: Wick came for a receipt; Bell is due upstairs and the day is going.\n\nThe player is in The Records Office: A counter, a wall of ledgers, and a door to the landing that nobody has shut all morning.\n\nWays out of here: The Landing. There are no others.\n\nThe player is Wick.\n\nWick is unhurt.\n\nAlso here: Bell (Bell). Nobody else is present.\n\nLying here, and takeable: quarter receipt.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: You are standing at the counter of the records office. Bell is behind it, already half turned toward the landing.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
+          "user": "Story: A Clerk With Somewhere To Be (engine sweep) (town adventure)\n\nPremise: Wick came for a receipt; Bell is due upstairs and the day is going.\n\nThe player is in The Records Office: A counter, a wall of ledgers, and a door to the landing that nobody has shut all morning.\n\nWays out of here: The Landing. There are no others.\n\nThe player is Wick.\n\nWick is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: quarter receipt.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: You are standing at the counter of the records office. Bell is behind it, already half turned toward the landing.\n\n\nThe player types: wait\n\nThen, recorded by the game, and to be told after the player's act: Bell walked out of The Records Office to The Landing and is no longer in The Records Office.\n\nNarrate what happens.\n",
           "schema": null
         }
       ],
@@ -118,10 +118,6 @@
             {
               "character_id": 1000000001,
               "scene_id": 1000000002
-            },
-            {
-              "character_id": 1000000002,
-              "scene_id": 1000000002
             }
           ],
           "removed": []
@@ -165,7 +161,7 @@
         {
           "purpose": "narration",
           "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
-          "user": "Story: A Clerk With Somewhere To Be (engine sweep) (town adventure)\n\nPremise: Wick came for a receipt; Bell is due upstairs and the day is going.\n\nThe player is in The Records Office: A counter, a wall of ledgers, and a door to the landing that nobody has shut all morning.\n\nWays out of here: The Landing. There are no others.\n\nThe player is Wick.\n\nWick is unhurt.\n\nNobody else is here.\n\nAlso on this turn, recorded by the game, and to be told: Bell walked out of The Records Office to The Landing and is no longer in The Records Office.\n\nLying here, and takeable: quarter receipt.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: You stand by the counter and let the minutes go.\n\nEarlier, in order:\nEarlier narration, not a record: Wick comes to the records office counter and finds Bell on her way out.\n\n\nThe player types: rest a moment longer\n\nNarrate what happens.\n",
+          "user": "Story: A Clerk With Somewhere To Be (engine sweep) (town adventure)\n\nPremise: Wick came for a receipt; Bell is due upstairs and the day is going.\n\nThe player is in The Records Office: A counter, a wall of ledgers, and a door to the landing that nobody has shut all morning.\n\nWays out of here: The Landing. There are no others.\n\nThe player is Wick.\n\nWick is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: quarter receipt.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: You stand by the counter and let the minutes go.\n\nEarlier, in order:\nEarlier narration, not a record: Wick comes to the records office counter and finds Bell on her way out.\n\n\nThe player types: rest a moment longer\n\nNarrate what happens.\n",
           "schema": null
         }
       ],
@@ -292,10 +288,6 @@
           "rows": [
             {
               "character_id": 1000000001,
-              "scene_id": 1000000002
-            },
-            {
-              "character_id": 1000000002,
               "scene_id": 1000000002
             },
             {
@@ -467,10 +459,6 @@
               "scene_id": 1000000002
             },
             {
-              "character_id": 1000000002,
-              "scene_id": 1000000002
-            },
-            {
               "character_id": 1000000001,
               "scene_id": 1000000003
             }
@@ -636,10 +624,6 @@
           "rows": [
             {
               "character_id": 1000000001,
-              "scene_id": 1000000002
-            },
-            {
-              "character_id": 1000000002,
               "scene_id": 1000000002
             },
             {

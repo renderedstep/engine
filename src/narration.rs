@@ -2,8 +2,10 @@
 //! the moment it happens in and what the engine already did; and
 //! `Scene::Ending#prompt_for`, the request for a game's last paragraph.
 //!
-//! The turn asks for it once it has written the line's effect, so the moment
-//! is read off the rows as they stand after that write. A caller holding a
+//! The turn asks for it once it has written the line's effect and settled
+//! what everybody else in the room does on it, so the moment is read off the
+//! rows as they stand after those writes, and what the others did that the
+//! player could see is told after the player's own act. A caller holding a
 //! staged position's rows builds the same request with nothing played.
 
 use crate::data;
@@ -31,12 +33,8 @@ pub fn prompt(
         handled,
         ending: None,
     };
-    let context = if doing == Some(LOOK) {
-        moment.look_context(true, true)
-    } else {
-        moment.narration_context(true, true)
-    };
-    facts::framing(&context, command, fact, doing)
+    let context = moment.line_context(doing == Some(LOOK));
+    facts::framing_seen(&context, command, fact, doing, &moment.acts_seen())
 }
 
 /// The whole call: the narrator's instructions and [`prompt`]. It carries no

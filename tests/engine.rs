@@ -1654,7 +1654,7 @@ fn an_act_waits_out_a_paragraph_in_the_engines_own_words() {
         .unwrap();
     let playthrough = engine.start(story).unwrap();
     // Five minutes on, the speech die leaves Bell quiet on the take, so what
-    // she does is an act, after the paragraph.
+    // she does is an act, settled before the take is told.
     engine
         .store()
         .connection()
@@ -1677,12 +1677,26 @@ fn an_act_waits_out_a_paragraph_in_the_engines_own_words() {
         replay.finish().unwrap();
     };
 
-    // Nothing else happened before the take, so it is told in the engine's
-    // own sentence and no narrator is asked.
-    play(&mut engine, "/take quarter receipt", "take", Vec::new());
+    // The clerk acts on the take before it is told, in the room the player
+    // stands in, so the narrator is asked to tell her act after the take,
+    // and the take's scene tells it.
+    let then = "Then, recorded by the game, and to be told after the player's act: Bell ";
+    play(
+        &mut engine,
+        "/take quarter receipt",
+        "take",
+        vec![serde_json::json!({
+            "purpose": "narration",
+            "content": "Bell watches you take it.",
+            "prompt_includes": ["Bell "],
+        })],
+    );
     assert_eq!(count(&engine, spoken), 0, "the clerk says nothing");
-    assert_eq!(count(&engine, untold), 1, "the clerk acts after the take");
+    assert_eq!(count(&engine, untold), 0, "the take's scene tells her act");
 
+    // A paragraph that fails is the engine's own words, which tell nobody's
+    // act: what she does on the drop waits for the next paragraph, which
+    // tells it after the player's act.
     play(
         &mut engine,
         "/drop quarter receipt",
@@ -1690,14 +1704,21 @@ fn an_act_waits_out_a_paragraph_in_the_engines_own_words() {
         vec![serde_json::json!({"purpose": "narration", "unavailable": true})],
     );
     assert_eq!(
-        count(
-            &engine,
-            "SELECT COUNT(*) FROM playthrough_volitions WHERE id = (SELECT MIN(id) FROM \
-             playthrough_volitions) AND scene_id IS NULL"
-        ),
+        count(&engine, untold),
         1,
-        "the engine's own words for the drop tell nobody's act"
+        "the engine's own words tell nobody's act"
     );
+    play(
+        &mut engine,
+        "/wait",
+        "wait",
+        vec![serde_json::json!({
+            "purpose": "narration",
+            "content": "The office is quiet.",
+            "prompt_includes": [then],
+        })],
+    );
+    assert_eq!(count(&engine, untold), 0, "the next paragraph tells it");
 }
 
 /// The engine is a guest on the host's database: closing it leaves the

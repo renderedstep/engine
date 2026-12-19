@@ -488,8 +488,33 @@ impl<'a> Arrival<'a> {
             .collect()
     }
 
+    /// Who walked in after the party, in id order: of `settled`, what the
+    /// people it left behind did on the same line (by id), the fact of each
+    /// walk into this room. Anything else they did happened out of the
+    /// player's sight, and is not told.
+    pub fn after(&self, settled: &[i64]) -> Vec<String> {
+        let walked_in = format!("move:{}", id(self.location));
+        let mut rows: Vec<&Row> = settled
+            .iter()
+            .filter_map(|act| self.records.find("playthrough_volitions", *act))
+            .filter(|row| text(row, "status") == Some("applied"))
+            .filter(|row| text(row, "chosen") == Some(walked_in.as_str()))
+            .collect();
+        rows.sort_by_key(|row| id(row));
+        rows.iter()
+            .map(|row| string(row, "fact").to_string())
+            .collect()
+    }
+
     /// `#arrival_prompt`.
     pub fn prompt(&self) -> String {
+        self.prompt_after(&[])
+    }
+
+    /// [`Arrival::prompt`], telling after the arrival whoever of `settled`
+    /// walked in after the party ([`Arrival::after`]). With nobody, it is
+    /// [`Arrival::prompt`] word for word.
+    pub fn prompt_after(&self, settled: &[i64]) -> String {
         let story = self.story();
         let universe = self
             .records
@@ -544,6 +569,15 @@ impl<'a> Arrival<'a> {
                 reacted.join("\n")
             ));
         }
+        let after = self.after(settled);
+        if !after.is_empty() {
+            prompt.push_str(&format!(
+                "\n## After You Come In\n\
+                 Recorded by the game. Narrate each after your arrival, in the order given: \
+                 whoever walked in comes in after you.\n{}\n",
+                after.join("\n")
+            ));
+        }
         // What the player calls each person the request names, right after
         // the people here, as the narrator's moment says it.
         let player = self
@@ -561,9 +595,14 @@ impl<'a> Arrival<'a> {
 
     /// The request as a kept set stores it: `{system, user, schema, history}`.
     pub fn request(&self) -> Value {
+        self.request_after(&[])
+    }
+
+    /// [`Arrival::request`] with [`Arrival::prompt_after`] as its prompt.
+    pub fn request_after(&self, settled: &[i64]) -> Value {
         json!({
             "system": data::scene_generator("system_prompt"),
-            "user": self.prompt(),
+            "user": self.prompt_after(settled),
             "schema": schemas::scene(),
             "history": [],
         })

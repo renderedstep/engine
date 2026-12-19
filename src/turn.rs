@@ -297,6 +297,13 @@ pub struct Mechanics<'s> {
     /// the party is counted as standing there before the move stands it
     /// there.
     arriving: Option<i64>,
+    /// The room the party is walking into, while the people in the room it
+    /// is leaving settle their acts before the move stands it there: the
+    /// party, and whoever follows it, is counted as gone already.
+    leaving_for: Option<i64>,
+    /// The story time the acts being settled happen at, where it is not yet
+    /// the current scene's: the time of the scene the turn is writing.
+    acting_at: Option<i64>,
     /// Who decides the volition rows being written: the die, unless a typed
     /// judgment is being applied or failed.
     decider: Decider,
@@ -374,6 +381,8 @@ impl<'s> Mechanics<'s> {
             spoke: Vec::new(),
             reactions: Vec::new(),
             arriving: None,
+            leaving_for: None,
+            acting_at: None,
             decider: Decider::Die,
             checks: std::cell::RefCell::new(Vec::new()),
         })
@@ -2968,13 +2977,42 @@ impl<'s> Mechanics<'s> {
     }
 
     /// The acts on offer to somebody, with the party where it stands, or,
-    /// while the people in the room it walks into react, already there.
-    fn acts_offered(&self, character: &Row, location: &Row) -> Vec<(String, String)> {
+    /// while the people in the room it walks into react, already there, or,
+    /// while the people in the room it walks out of settle theirs, gone.
+    pub(crate) fn acts_offered(&self, character: &Row, location: &Row) -> Vec<(String, String)> {
         if self.arriving.is_some() {
             volition::arrival_choices(&self.game(), character, location)
+        } else if let Some(party) = self.leaving_for {
+            volition::leaving_choices(&self.game(), character, location, party)
         } else {
             volition::choices(&self.game(), character, location)
         }
+    }
+
+    /// [`Mechanics::volitions`] settled before the turn's scene is told, so
+    /// its narrator is told what they did: at `at`, the story time of the
+    /// scene being written, and on a move with the party counted as already
+    /// in `leaving_for`. Answers the rows it wrote, by id.
+    pub(crate) fn settle(
+        &mut self,
+        location: Option<&Row>,
+        judgment: Option<&Judgment>,
+        leaving_for: Option<i64>,
+        at: Option<i64>,
+    ) -> Result<Vec<i64>, Error> {
+        self.leaving_for = leaving_for;
+        self.acting_at = at;
+        let settled = self.volitions(location, judgment);
+        self.leaving_for = None;
+        self.acting_at = None;
+        Ok(settled?.iter().map(|act| act.id).collect())
+    }
+
+    /// Sets where the party is counted while the people it is walking away
+    /// from are asked what they do, for a typed request built outside
+    /// [`Mechanics::settle`].
+    pub(crate) fn leaving_for(&mut self, party: Option<i64>) {
+        self.leaving_for = party;
     }
 
     /// `Playthrough::Volition.run!`: everybody else in the room the turn
@@ -3027,6 +3065,11 @@ impl<'s> Mechanics<'s> {
             .map(|who| id(who))
             .collect();
         let player = self.player_id();
+        // Whoever walks with a party leaving the room leaves with it.
+        let following: Vec<i64> = match self.leaving_for {
+            Some(_) => game.followers().iter().map(|who| id(who)).collect(),
+            None => Vec::new(),
+        };
         let mut cast: Vec<&Row> = game
             .cast_in(Some(location))
             .into_iter()
@@ -3034,6 +3077,7 @@ impl<'s> Mechanics<'s> {
                 Some(id(who)) != player
                     && !flag(who, "is_protagonist")
                     && !fighting.contains(&id(who))
+                    && !following.contains(&id(who))
                     && !self.spoke.contains(&id(who))
                     && !reacted.contains(&id(who))
                     && weights_for(text(who, "desire_pursuit")).is_some()
@@ -3063,7 +3107,8 @@ impl<'s> Mechanics<'s> {
         } else {
             roll::VOLITION
         };
-        let mut rng = self.generator(self.story_now(), id(character), kind);
+        let at = self.acting_at.unwrap_or_else(|| self.story_now());
+        let mut rng = self.generator(at, id(character), kind);
         let chosen = choices[roll::weighted_one_of(choices.len(), &weights, &mut rng)]
             .0
             .clone();
@@ -3154,6 +3199,7 @@ impl<'s> Mechanics<'s> {
                 let state = self.volition_state(character, location)?;
                 let party = self
                     .arriving
+                    .or(self.leaving_for)
                     .or_else(|| int(self.game().row, "current_location_id"));
                 self.update(
                     "playthrough_npc_states",

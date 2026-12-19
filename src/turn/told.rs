@@ -35,7 +35,7 @@ use crate::room::{Choice, Record, REMOVE, WAIT, WEAR};
 use crate::store::{self, Store};
 use crate::text::{is_blank, presence, ruby_strip};
 use crate::turn::chooser;
-use kept::Kept;
+use kept::{Kept, Settled};
 use serde_json::{json, Value};
 
 mod classify;
@@ -104,7 +104,7 @@ pub struct Turned {
 
 /// What an arrival is written from: the request, the story time it
 /// happens at, the cast, the facts on the way in, the untold tolls and what
-/// the people there did as the party came in.
+/// the people there did as the party came in, then whoever came in after it.
 type ArrivalInputs = (Value, i64, Vec<i64>, Vec<String>, Vec<i64>, Vec<String>);
 
 /// A scene a turn wrote, and what the turn knows about it beside the row.
@@ -161,6 +161,11 @@ pub struct Turn<'s, 'm> {
     /// The story seconds the act's scene spends: an action's beat, or a
     /// rest's hour.
     spends: i64,
+    /// The room the turn began in, once the turn has read it.
+    origin: Option<Row>,
+    /// What the people in the room the turn began in did on it, by id,
+    /// once settled: before the turn's scene is told, wherever it is told.
+    settled: Vec<i64>,
 }
 
 /// What a scene records the turn did (`scenes.resolved_action`): the
@@ -233,6 +238,8 @@ impl<'s, 'm> Turn<'s, 'm> {
             line: None,
             unwritten: false,
             spends: ACTION_SECONDS,
+            origin: None,
+            settled: Vec::new(),
         })
     }
 
@@ -486,6 +493,8 @@ impl<'s, 'm> Turn<'s, 'm> {
     fn play_serially(&mut self, command: &str) -> Result<Played, Error> {
         self.m.spoke.clear();
         self.m.reactions.clear();
+        self.origin = None;
+        self.settled.clear();
         let ended = self.commit("already_over", |turn| {
             Ok(turn.m.over().then(|| turn.m.over_refusal(command)))
         })?;
@@ -566,6 +575,7 @@ impl<'s, 'm> Turn<'s, 'm> {
         }
 
         let from = self.commit("origin", |turn| Ok(turn.m.here()))?;
+        self.origin = from.clone();
         let round = self.commit("round", |turn| Ok(turn.m.next_round()))?;
         self.m.round = round;
 
@@ -620,16 +630,9 @@ impl<'s, 'm> Turn<'s, 'm> {
         if let Some(reactions) = self.saved::<Vec<i64>>("reactions")? {
             self.m.reactions = reactions;
         }
-        let judgment = if self.done("volition") {
-            None
-        } else {
-            self.judged_acts(from.as_ref())
-        };
-        self.commit("volition", |turn| {
-            turn.m
-                .volitions(from.as_ref(), judgment.as_ref())
-                .map(|_| ())
-        })?;
+        // A turn told by the narrator or the arrival writer settled this
+        // before asking; any other (a blow, a conversation) settles it here.
+        self.settle(None, None)?;
         self.commit("room_hazard", |turn| match &from {
             Some(room) => turn.m.standing(room, "every_turn"),
             None => Ok(()),
@@ -1146,6 +1149,7 @@ impl<'s, 'm> Turn<'s, 'm> {
             return self.narrate(command, Some(told), None, handled, Some(words));
         }
         self.speak_up(None)?;
+        self.settle(None, Some(self.scene_at()))?;
         let Some(call) = narration::reaction_call(self.m.game(), &words, handled) else {
             return self.tell_in_engine_words(&words, kept.as_deref()).map(Some);
         };
@@ -1429,6 +1433,10 @@ impl<'s, 'm> Turn<'s, 'm> {
                 turn.m.notice_on_arrival(&room)
             })?;
         }
+        // The people left behind act before the arrival is written, so it
+        // tells whoever came in after the party, at the arrival's own time.
+        let (_, at, ..) = self.arrival(destination, None)?;
+        self.settle(Some(destination), Some(at))?;
 
         let told = if self.m.game().player_narrates() {
             self.commit(narrates::WOULD_ASK, |turn| {
@@ -1497,13 +1505,29 @@ impl<'s, 'm> Turn<'s, 'm> {
             .map(id)
             .collect();
         Ok((
-            arrival.request(),
+            arrival.request_after(&self.settled),
             arrival.story_timestamp().round() as i64,
             cast,
             facts,
             tolls,
-            arrival.reacted(),
+            arrival
+                .reacted()
+                .into_iter()
+                .chain(arrival.after(&self.settled))
+                .collect(),
         ))
+    }
+
+    /// The acts an arrival's scene answers for: the reactions it tells, and
+    /// everything the people left behind did on the line, told where the
+    /// player saw it (whoever came in after the party) and otherwise never.
+    fn arrival_acts(&self) -> Vec<i64> {
+        self.m
+            .reactions
+            .iter()
+            .chain(&self.settled)
+            .copied()
+            .collect()
     }
 
     /// `Scene::Generator#generate!`.
@@ -1539,7 +1563,7 @@ impl<'s, 'm> Turn<'s, 'm> {
             )?;
             Ok(Told {
                 tolls: Some(tolls),
-                volitions: Some(turn.m.reactions.clone()),
+                volitions: Some(turn.arrival_acts()),
                 ..Told::plain(scene)
             })
         })?;
@@ -1583,7 +1607,7 @@ impl<'s, 'm> Turn<'s, 'm> {
             Ok(Told {
                 id: scene,
                 tolls: (!told_by_the_player).then_some(tolls),
-                volitions: (!told_by_the_player).then(|| turn.m.reactions.clone()),
+                volitions: (!told_by_the_player).then(|| turn.arrival_acts()),
                 safety,
                 setup,
             })
@@ -1641,6 +1665,37 @@ impl<'s, 'm> Turn<'s, 'm> {
         Ok(())
     }
 
+    /// What everybody else in the room the turn began in does on it
+    /// (`Playthrough::Volition.run!`), once a turn: settled before the
+    /// turn's scene is told, so whatever tells it is told what of it the
+    /// player could see. `leaving_for` is the room a move walks into, where
+    /// the party already counts as standing; `at` is the story time of the
+    /// scene being told, which the die is thrown at. Kept by the journal,
+    /// so a resumed turn settles nothing twice and tells the same acts.
+    fn settle(&mut self, leaving_for: Option<i64>, at: Option<i64>) -> Result<(), Error> {
+        let origin = self.origin.clone();
+        let judgment = if self.done("volition") {
+            None
+        } else {
+            self.m.leaving_for(leaving_for);
+            let judged = self.judged_acts(origin.as_ref());
+            self.m.leaving_for(None);
+            judged
+        };
+        let Settled(settled) = self.commit("volition", |turn| {
+            turn.m
+                .settle(origin.as_ref(), judgment.as_ref(), leaving_for, at)
+                .map(Settled)
+        })?;
+        self.settled = settled;
+        Ok(())
+    }
+
+    /// The story time of the scene the turn is writing for its line.
+    fn scene_at(&self) -> i64 {
+        self.m.story_now() + self.spends
+    }
+
     /// `Scene::Narrator#narrate`: prose for the line, streamed as it comes,
     /// or the engine's own sentence when there is one and the call failed.
     fn narrate(
@@ -1655,6 +1710,7 @@ impl<'s, 'm> Turn<'s, 'm> {
             return self.saved("narrated").map(Option::flatten);
         }
         self.speak_up(None)?;
+        self.settle(None, Some(self.scene_at()))?;
         if self.m.game().player_narrates() {
             // What the narrator would have been sent here, built and never
             // sent: the player's paragraph is written against it.

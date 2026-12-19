@@ -33,6 +33,8 @@ pub const WORDS: &str = "<what is written on it>";
 pub const ACT: &str = "<the game's line for the act>";
 /// Where what else the game recorded would go.
 pub const RECORDED: &str = "<what else the game recorded>";
+/// Where what the others did that the player saw would go.
+pub const SEEN: &str = "<what the others did that the player saw>";
 
 const ITEM: &str = "<item>";
 const DESCRIPTION: &str = "<its description>";
@@ -76,6 +78,13 @@ pub fn scaffold() -> String {
             .into_iter()
             .map(|intent| facts::framing(FACTS, COMMAND, Some(FACT), Some(intent))),
     );
+    texts.push(facts::framing_seen(
+        FACTS,
+        COMMAND,
+        Some(FACT),
+        None,
+        &[SEEN],
+    ));
     texts.push(facts::reaction_framing(FACTS, ACT, &[RECORDED.to_string()]));
     texts.extend([
         facts::taken(&plain, Some(&somebody), None),
@@ -299,6 +308,7 @@ mod tests {
             WORDS,
             ACT,
             RECORDED,
+            SEEN,
             ITEM,
             DESCRIPTION,
             WHO,
@@ -316,6 +326,8 @@ mod tests {
         for said in [
             "Tell it as happening now, as stated. Do not contradict it, undo it, or tell it as having happened before.",
             "The player types: <what the player typed>",
+            "Then, recorded by the game, and to be told after the player's act: \
+             <what the others did that the player saw>",
             "picked the <item> up",
             "it was lying in this room",
             "it was lying in <where>",
