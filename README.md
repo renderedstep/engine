@@ -195,8 +195,9 @@ narrated. In a game the player narrates:
   change: the record cannot say it was not there, unnoticed.
   `Engine::since_last_visit` reads what a move found. A narrated game keeps
   the same record, and its arrival writer is told the same list under
-  "Since You Were Last Here", with the instruction that nothing else has
-  changed; a return the game kept no record of leaving
+  "Since You Were Last Here", less anything about somebody who walks in
+  after the party (told only under "After You Come In"), with the
+  instruction that nothing else has changed; a return the game kept no record of leaving
   (`arrival_returning_unrecorded`) is told to claim no change at all.
 
 `Engine::submit_fixed` plays a submitted line with a fixed reading

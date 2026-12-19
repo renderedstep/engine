@@ -360,18 +360,30 @@ impl<'a> Arrival<'a> {
     /// "Since You Were Last Here": what the move found changed, one engine
     /// fact a line, or that nothing the player saw has; none on a first
     /// visit, or where the game kept no record of leaving.
-    fn since_last_here(&self) -> Option<String> {
+    ///
+    /// The move compared the room as it stood when the party came in, before
+    /// anybody left behind acted, so somebody who walks in after the party
+    /// was not here yet. Whatever it found of each of `walked_in` is left
+    /// out: their coming in is told under "After You Come In", and only
+    /// there.
+    fn since_last_here(&self, walked_in: &[i64]) -> Option<String> {
         let since = self.since.filter(|_| self.last_visit().is_some())?;
+        let changes: Vec<&crate::revisit::Change> = since
+            .changes
+            .iter()
+            .filter(|change| {
+                !(change.subject.0 == "characters" && walked_in.contains(&change.subject.1))
+            })
+            .collect();
         let compared = "The game kept what the player saw here when they last left, and compared\n\
                         it with what is here now.";
-        Some(if since.changes.is_empty() {
+        Some(if changes.is_empty() {
             format!("{compared} Nothing the player saw has changed.")
         } else {
             format!(
                 "{compared} These are the only changes. Narrate them as\n\
                  what the player notices on coming back, in the order given.\n{}",
-                since
-                    .changes
+                changes
                     .iter()
                     .map(|change| format!("- {}", change.fact))
                     .collect::<Vec<_>>()
@@ -382,6 +394,13 @@ impl<'a> Arrival<'a> {
 
     /// `Scene::ArrivalContext#facts`: what the records say on the way in.
     pub fn facts(&self) -> Option<Vec<String>> {
+        self.facts_before(&[])
+    }
+
+    /// [`Arrival::facts`] as the party finds the room on coming in, before
+    /// any of `walked_in` comes in after it: none of them is among the
+    /// people here.
+    fn facts_before(&self, walked_in: &[i64]) -> Option<Vec<String>> {
         let game = self.game?;
         let mut parts = Vec::new();
         let player = game.protagonist();
@@ -399,6 +418,7 @@ impl<'a> Arrival<'a> {
             .cast_on_arrival(self.location)
             .into_iter()
             .filter(|who| Some(id(who)) != player.map(id))
+            .filter(|who| !walked_in.contains(&id(who)))
             .collect();
         parts.push(if others.is_empty() {
             "Nobody else is alive here.".into()
@@ -495,21 +515,44 @@ impl<'a> Arrival<'a> {
     /// it ([`volition::heard`]). Anything else they did happened out of the
     /// player's sight and hearing, and is not told.
     pub fn after(&self, settled: &[i64]) -> Vec<String> {
-        let walked_in = format!("move:{}", id(self.location));
         let heard = |row: &Row| {
             self.game
                 .as_ref()
                 .is_some_and(|game| volition::heard(game, row, id(self.location)))
         };
-        let mut rows: Vec<&Row> = settled
-            .iter()
-            .filter_map(|act| self.records.find("playthrough_volitions", *act))
-            .filter(|row| text(row, "status") == Some("applied"))
-            .filter(|row| text(row, "chosen") == Some(walked_in.as_str()) || heard(row))
+        let mut rows: Vec<&Row> = self
+            .applied(settled)
+            .into_iter()
+            .filter(|row| self.walks_in(row) || heard(row))
             .collect();
         rows.sort_by_key(|row| id(row));
         rows.iter()
             .map(|row| string(row, "fact").to_string())
+            .collect()
+    }
+
+    /// The acts of `settled` that went through.
+    fn applied(&self, settled: &[i64]) -> Vec<&'a Row> {
+        settled
+            .iter()
+            .filter_map(|act| self.records.find("playthrough_volitions", *act))
+            .filter(|row| text(row, "status") == Some("applied"))
+            .collect()
+    }
+
+    /// Whether an act is a walk into this room.
+    fn walks_in(&self, act: &Row) -> bool {
+        text(act, "chosen") == Some(format!("move:{}", id(self.location)).as_str())
+    }
+
+    /// Who of `settled` walked into this room after the party, by character
+    /// id: told coming in under "After You Come In", so not among the people
+    /// already here, nor among what changed since the player was last here.
+    fn walked_in(&self, settled: &[i64]) -> Vec<i64> {
+        self.applied(settled)
+            .into_iter()
+            .filter(|row| self.walks_in(row))
+            .filter_map(|row| int(row, "character_id"))
             .collect()
     }
 
@@ -521,6 +564,11 @@ impl<'a> Arrival<'a> {
     /// [`Arrival::prompt`], telling after the arrival whoever of `settled`
     /// walked in after the party ([`Arrival::after`]). With nobody, it is
     /// [`Arrival::prompt`] word for word.
+    ///
+    /// Each walk-in is told once, coming in after the party: the people
+    /// here, the records on the way in and what changed since the player
+    /// was last here all stand as the party found the room, before anybody
+    /// came in behind it.
     pub fn prompt_after(&self, settled: &[i64]) -> String {
         let story = self.story();
         let universe = self
@@ -528,7 +576,13 @@ impl<'a> Arrival<'a> {
             .find("universes", int(story, "universe_id").unwrap())
             .expect("the story's universe");
         let at = self.story_timestamp();
-        let cast = self.cast_list(&self.characters_present());
+        let walked_in = self.walked_in(settled);
+        let present: Vec<&Row> = self
+            .characters_present()
+            .into_iter()
+            .filter(|who| !walked_in.contains(&id(who)))
+            .collect();
+        let cast = self.cast_list(&present);
         let after = self.after(settled);
         // Who is here stands as listed, unless the block after the records
         // tells somebody walking in after the party or calling from the next
@@ -563,7 +617,7 @@ impl<'a> Arrival<'a> {
             self.lead_in(),
             self.arrival_instructions(at),
         );
-        if let Some(facts) = self.facts() {
+        if let Some(facts) = self.facts_before(&walked_in) {
             prompt.push_str(&format!(
                 "\n## Current State On Arrival\n\
                  The place description is the world's original account. These current records\n\
@@ -572,7 +626,7 @@ impl<'a> Arrival<'a> {
                 facts.join("\n")
             ));
         }
-        if let Some(since) = self.since_last_here() {
+        if let Some(since) = self.since_last_here(&walked_in) {
             prompt.push_str(&format!("\n## Since You Were Last Here\n{since}\n"));
         }
         let reacted = self.reacted();
