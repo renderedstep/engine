@@ -201,6 +201,35 @@ impl<'a> Game<'a> {
         int(self.row, "story_id").expect("a playthrough's story")
     }
 
+    /// The profile is frozen on the game, never inferred from today's world.
+    pub fn perception(&self) -> Option<crate::perception::state::State> {
+        crate::perception::state::State::read(self.row).expect("valid recorded perception state")
+    }
+
+    pub fn view_in(&self, room: &Row) -> Option<crate::perception::view::View> {
+        self.perception()
+            .map(|state| crate::perception::view::View::compute(self, &state, room))
+    }
+
+    pub fn witnessed(&self, table: &str, row: i64) -> bool {
+        self.perception()
+            .is_none_or(|state| state.witnessed(table, row))
+    }
+
+    pub fn perceived_fact(&self, table: &str, row: i64) -> Option<&'a str> {
+        self.row
+            .get("perception_state")?
+            .get("events")?
+            .as_array()?
+            .iter()
+            .find(|event| {
+                event.get("table").and_then(serde_json::Value::as_str) == Some(table)
+                    && event.get("id").and_then(serde_json::Value::as_i64) == Some(row)
+            })?
+            .get("fact")?
+            .as_str()
+    }
+
     pub fn story(&self) -> &'a Row {
         self.records
             .find("stories", self.story_id())
@@ -673,6 +702,12 @@ impl<'a> Game<'a> {
     /// other, everything [`Game::items_lying_in`] holds.
     pub fn items_noticed_in(&self, location: Option<&Row>) -> Vec<&'a Row> {
         let lying = self.items_lying_in(location);
+        if let Some(view) = location.and_then(|room| self.view_in(room)) {
+            return lying
+                .into_iter()
+                .filter(|item| view.sees(crate::perception::state::Kind::Item, id(item)))
+                .collect();
+        }
         if !self.player_narrates() {
             return lying;
         }

@@ -108,8 +108,13 @@ pub fn unnoticed_in<'a>(game: &Game<'a>, location: Option<&Row>) -> Vec<&'a Row>
     if !game.player_narrates() {
         return Vec::new();
     }
+    let view = location.and_then(|room| game.view_in(room));
     game.items_lying_in(location)
         .into_iter()
+        .filter(|item| {
+            view.as_ref()
+                .is_none_or(|v| v.sees(crate::perception::state::Kind::Item, id(item)))
+        })
         .filter(|item| !stamped(item) && !concealed(item))
         .collect()
 }

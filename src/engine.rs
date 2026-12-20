@@ -829,6 +829,17 @@ impl Engine {
         })
     }
 
+    /// Read-only stance/placement diagnostics; never initializes an old game.
+    pub fn perception_findings(&self, story: i64) -> Result<Vec<crate::noticed::Finding>, Error> {
+        guarded(|| {
+            let records = self.store.load_for_geometry_doctor()?;
+            if records.find("stories", story).is_none() {
+                return Err(Error::NoSuchStory(format!("#{story}")));
+            }
+            Ok(crate::perception::findings(&records, story))
+        })
+    }
+
     /// Starts a new playthrough of a story, as the browser does: the story's
     /// protagonist, standing in its lowest-id written room at its opening
     /// scene, with this game's copies of what they carry and of that room.
@@ -879,6 +890,22 @@ impl Engine {
             ];
             if mode != Mode::Narrated {
                 values.push(("mode", Value::from(mode.as_str())));
+            }
+            if let Some(state) = crate::perception::state::State::for_new_game(
+                &records,
+                records.find("stories", story).expect("story"),
+                opening,
+            )
+            .map_err(Error::Database)?
+            {
+                values.push((
+                    "perception_profile",
+                    Value::from(crate::perception::PROFILE),
+                ));
+                values.push((
+                    "perception_state",
+                    serde_json::to_value(state).expect("perception JSON"),
+                ));
             }
             let row = store.insert("playthroughs", &values)?;
             let playthrough = id(&row);
