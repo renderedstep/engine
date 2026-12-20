@@ -34,6 +34,7 @@ pub mod chooser;
 mod divide;
 mod doorway;
 mod notice;
+mod perception;
 mod search;
 mod snap;
 mod told;
@@ -422,14 +423,47 @@ impl<'s> Mechanics<'s> {
 
     fn insert(&mut self, table: &str, values: Vec<(&str, Value)>) -> Result<Row, Error> {
         let row = self.store.insert(table, &values)?;
+        let moved = if table == "playthrough_npc_states" {
+            int(&row, "character_id").map(|who| {
+                (
+                    who,
+                    self.location_of(self.game().character(who)),
+                    int(&row, "location_id"),
+                )
+            })
+        } else {
+            None
+        };
         self.records.push(table, row.clone());
+        if let Some((who, from, to)) = moved {
+            self.person_perception_move(who, from, to)?;
+        }
+        self.perceive_insert(table, &row)?;
         Ok(row)
     }
 
     fn update(&mut self, table: &str, id: i64, values: Vec<(&str, Value)>) -> Result<(), Error> {
+        let moved = if table == "playthrough_npc_states" {
+            values
+                .iter()
+                .find(|(key, _)| *key == "location_id")
+                .and_then(|(_, to)| {
+                    let old = self.records.find(table, id)?;
+                    Some((
+                        int(old, "character_id")?,
+                        int(old, "location_id"),
+                        to.as_i64(),
+                    ))
+                })
+        } else {
+            None
+        };
         let written = self.store.update(table, id, &values)?;
         for (column, value) in written {
             self.records.set(table, id, &column, value);
+        }
+        if let Some((who, from, to)) = moved {
+            self.person_perception_move(who, from, to)?;
         }
         Ok(())
     }
@@ -520,7 +554,15 @@ impl<'s> Mechanics<'s> {
         self.snapshot_room(here.as_ref())?;
 
         let room = self.room();
-        let reading = Grammar::new(&room).parse(command);
+        let reading = if self.game().perception().is_some() && perception::action(command) {
+            Reading {
+                intent: Some(Intent::new("viewpoint")),
+                resolved_by: Some("grammar".into()),
+                ..Reading::default()
+            }
+        } else {
+            Grammar::new(&room).parse(command)
+        };
 
         let from = self.here();
         self.round = self.next_round();
@@ -554,6 +596,16 @@ impl<'s> Mechanics<'s> {
         let report = if let Some(refusal) = unnoticed {
             self.engine_refused = true;
             Report::refuse(refusal.text(), None)
+        } else if let Some(intent) = reading.intent.as_ref().filter(|i| i.action == "viewpoint") {
+            self.act(intent, command, &room, reading.understood.clone())?
+        } else if self.game().perception().is_some() && crate::noticed::is_look_line(command) {
+            self.notice_on_look()?;
+            let words = self
+                .here()
+                .and_then(|r| self.game().view_in(&r))
+                .map(|v| v.narrator_words())
+                .unwrap_or_default();
+            Report::change(words, None)
         } else if narrates && crate::noticed::is_look_line(command) {
             let seen = self.notice_on_look()?;
             let words = crate::noticed::look_words(
@@ -664,6 +716,31 @@ impl<'s> Mechanics<'s> {
             return Ok(Report::refuse(reason, understood));
         }
 
+        if intent.action == "viewpoint" && self.game().perception().is_some() {
+            let (_, words) = self.play_view_action(command)?;
+            let scene = self.write_scene(
+                vec![
+                    (
+                        "location_id",
+                        int(self.game().row, "current_location_id")
+                            .map_or(Value::Null, Value::from),
+                    ),
+                    ("description", Value::from(words.clone())),
+                    ("engine_fact", Value::from(words.clone())),
+                    (
+                        "story_timestamp",
+                        Value::from(self.story_now() + ACTION_MINUTES * 60),
+                    ),
+                ],
+                &[],
+            )?;
+            self.update(
+                "playthroughs",
+                self.playthrough,
+                vec![("current_scene_id", Value::from(scene))],
+            )?;
+            return Ok(Report::change(words, understood));
+        }
         if let Some(choice) = &intent.physical {
             return self.physical(choice, understood);
         }
@@ -702,6 +779,22 @@ impl<'s> Mechanics<'s> {
         command: &str,
         room: &Room,
     ) -> Option<Refusal> {
+        if intent.action == "viewpoint" && self.game().perception().is_some() {
+            return self
+                .planned_view_action(command)
+                .err()
+                .and_then(|why| Refusal::new("unplayable", command, &why, None).ok());
+        }
+        if self.game().perception().is_some() {
+            if let Some(Record::Thing(thing)) = &intent.item {
+                if !thing.carried
+                    && !self.perception_sees(crate::perception::state::Kind::Item, thing.id)
+                {
+                    return Refusal::new("unplayable", command, "The item is not in view.", None)
+                        .ok();
+                }
+            }
+        }
         if intent.refused() {
             let grammar = crate::grammar::Grammar::new(room);
             if let Some(kept) = grammar.guarded(command) {
@@ -802,6 +895,7 @@ impl<'s> Mechanics<'s> {
         let destination = self.way_in(destination);
         let room = self.row("locations", destination)?;
         self.snapshot_room(Some(&room))?;
+        self.enter_perception(destination)?;
         self.on_arrival(&room, from.as_ref())?;
         let reacted = self.reactions(&room, None)?;
         self.notice_on_arrival(&room)?;
@@ -1001,6 +1095,12 @@ impl<'s> Mechanics<'s> {
 
     /// `Location::Placement.in_a_game` for a thing.
     fn spot_in_a_game(&self, room: &Row, item: i64) -> Option<crate::boxes::Spot> {
+        if let Some(state) = self.game().perception() {
+            return state
+                .player
+                .filter(|s| s.room == id(room))
+                .map(|s| s.cell());
+        }
         spot::on_floor(
             int(room, "story_id").unwrap_or_default(),
             room,
@@ -1332,6 +1432,16 @@ impl<'s> Mechanics<'s> {
     /// `Location::Placement.in_a_game` would roll them for this game at this
     /// moment, which is worked out and never written (the player's never is).
     fn stands_at(&self, who: &Row, here: &Row, room: &crate::boxes::Box) -> Spot {
+        if let Some(state) = self.game().perception() {
+            let position = if Some(id(who)) == self.player_id() {
+                state.player.map(crate::perception::state::Position::from)
+            } else {
+                state.people.get(&id(who)).copied().flatten()
+            };
+            if let Some(position) = position.filter(|p| p.room == id(here)) {
+                return position.cell();
+            }
+        }
         let kept = match (int(who, "x"), int(who, "y")) {
             (Some(x), Some(y)) if int(who, "location_id") == Some(id(here)) => Some(Spot { x, y }),
             _ => None,
@@ -3172,6 +3282,39 @@ impl<'s> Mechanics<'s> {
         location: &Row,
         chosen: &str,
     ) -> Result<Volition, Error> {
+        if self.game().perception().is_none() {
+            return self.apply_volition_effect(character, location, chosen);
+        }
+        let actor_seen =
+            self.perception_sees(crate::perception::state::Kind::Person, id(character));
+        let item_seen = chosen
+            .strip_prefix("take:")
+            .and_then(|n| n.parse().ok())
+            .is_none_or(|item| self.perception_sees(crate::perception::state::Kind::Item, item));
+        let result = self.apply_volition_effect(character, location, chosen)?;
+        let row = self.row("playthrough_volitions", result.id)?;
+        let room = self.perception_room();
+        let heard = room.is_some_and(|room| volition::heard(&self.game(), &row, room));
+        let fact = if result.status != "applied" {
+            None
+        } else if chosen.starts_with("move:") {
+            actor_seen.then(|| format!("{} moved out of view. Do not infer where they went or their current condition.",string(character,"fullname")))
+        } else if (actor_seen && item_seen) || heard || chosen.starts_with("give:") {
+            Some(result.fact.clone())
+        } else {
+            None
+        };
+        let visual = fact.is_some() && actor_seen && item_seen;
+        self.keep_perceived_event("playthrough_volitions", result.id, fact, visual)?;
+        Ok(result)
+    }
+
+    fn apply_volition_effect(
+        &mut self,
+        character: &Row,
+        location: &Row,
+        chosen: &str,
+    ) -> Result<Volition, Error> {
         let who = string(character, "fullname").to_string();
         let here = string(location, "name").to_string();
         if chosen == volition::WAIT {
@@ -3329,6 +3472,12 @@ impl<'s> Mechanics<'s> {
             values.push(("system_one_error", Value::from(truncated_reason(reason))));
         }
         let row = self.insert("playthrough_volitions", values)?;
+        if chosen.starts_with("speak:") && self.game().perception().is_some() {
+            let room = self.perception_room();
+            let perceived = (status == "applied" && volition::told_in(&self.game(), &row, room))
+                .then(|| fact.clone());
+            self.keep_perceived_event("playthrough_volitions", id(&row), perceived, false)?;
+        }
         Ok(Volition {
             id: id(&row),
             status: status.to_string(),
@@ -4311,7 +4460,7 @@ impl<'s> Mechanics<'s> {
         for who in bodies {
             self.vitals_row(&who)?;
         }
-        Ok(())
+        self.observe_perception(location)
     }
 
     fn templates_held_by(&self, character: i64) -> Vec<i64> {

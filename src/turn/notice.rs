@@ -13,6 +13,28 @@ use serde_json::Value;
 use std::cmp::Reverse;
 
 impl Mechanics<'_> {
+    fn notice_view(&mut self, room: &Row) -> Result<Vec<i64>, Error> {
+        self.observe_perception(room)?;
+        let game = self.game();
+        let view = game.view_in(room).expect("enabled perception");
+        let mut seen: Vec<i64> = game
+            .items_lying_in(Some(room))
+            .into_iter()
+            .filter(|item| {
+                view.sees(crate::perception::state::Kind::Item, id(item)) && !stamped(item)
+            })
+            .map(id)
+            .collect();
+        seen.extend(
+            game.carried()
+                .into_iter()
+                .filter(|item| !stamped(item))
+                .map(id),
+        );
+        self.stamp("items", &seen, self.story_now())?;
+        Ok(seen)
+    }
+
     fn narrated(&self) -> bool {
         !self.game().player_narrates()
     }
@@ -27,6 +49,12 @@ impl Mechanics<'_> {
     /// What is always noticed: what the player carries, and this game's
     /// state for each person in the room it stands in.
     pub(crate) fn notice_at_hand(&mut self, room: Option<&Row>) -> Result<(), Error> {
+        if self.game().perception().is_some() {
+            if let Some(room) = room {
+                self.notice_view(room)?;
+            }
+            return Ok(());
+        }
         if self.narrated() {
             return Ok(());
         }
@@ -54,6 +82,9 @@ impl Mechanics<'_> {
     /// few loose things, larger bulk first, while the room has room to show
     /// them; and what is always noticed.
     pub(crate) fn notice_on_arrival(&mut self, room: &Row) -> Result<Vec<i64>, Error> {
+        if self.game().perception().is_some() {
+            return self.notice_view(room);
+        }
         if self.narrated() {
             return Ok(Vec::new());
         }
@@ -84,6 +115,12 @@ impl Mechanics<'_> {
     /// sight not yet noticed, in id order, while the room has room to show
     /// it.
     pub(crate) fn notice_on_look(&mut self) -> Result<Vec<i64>, Error> {
+        if self.game().perception().is_some() {
+            return match self.here() {
+                Some(room) => self.notice_view(&room),
+                None => Ok(vec![]),
+            };
+        }
         if self.narrated() {
             return Ok(Vec::new());
         }
@@ -105,6 +142,12 @@ impl Mechanics<'_> {
     /// sight, by `Roll::NOTICE` for the submission `sequence`; and what is
     /// always noticed.
     pub(crate) fn notice_in_time(&mut self, sequence: i64) -> Result<Vec<i64>, Error> {
+        if self.game().perception().is_some() {
+            return match self.here() {
+                Some(room) => self.notice_view(&room),
+                None => Ok(vec![]),
+            };
+        }
         if self.narrated() {
             return Ok(Vec::new());
         }

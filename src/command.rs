@@ -22,7 +22,9 @@ use serde_json::{json, Map, Value};
 
 /// The steps whose effect a later line must wait for
 /// (`Playthrough::Command#blocks_later?`).
-pub const EFFECTS: [&str; 10] = [
+pub const EFFECTS: [&str; 12] = [
+    "perception_move",
+    "perception_entry",
     "take",
     "drop",
     "throw",

@@ -138,7 +138,10 @@ pub fn candidates(mechanics: &Mechanics, unwritten: bool) -> Vec<Candidate> {
         let offered = room.offered_for(&verb.name);
         for target in &verb.targets {
             if target.kind.as_deref() == Some(noticed::LOOK) {
-                let line = noticed::LOOK_LINE.to_string();
+                let line = target
+                    .line
+                    .clone()
+                    .unwrap_or_else(|| noticed::LOOK_LINE.to_string());
                 let pursued = pursuit.map_or(1, |row| base + weight_of(row, shape(&verb.name)));
                 let repeated = played.contains(&grammar::unslashed(&line));
                 found.push(Candidate {

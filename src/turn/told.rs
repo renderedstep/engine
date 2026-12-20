@@ -579,7 +579,15 @@ impl<'s, 'm> Turn<'s, 'm> {
         let round = self.commit("round", |turn| Ok(turn.m.next_round()))?;
         self.m.round = round;
 
-        let scene = if let Some(choice) = &intent.physical {
+        let scene = if intent.action == "viewpoint" && self.m.game().perception().is_some() {
+            let (_, words) =
+                self.commit("perception_move", |turn| turn.m.play_view_action(&typed))?;
+            if typed == "look around" {
+                self.narrate(&typed, Some(words), Some(narration::LOOK), None, None)?
+            } else {
+                Some(self.tell_in_engine_words(&words, Some(&words))?)
+            }
+        } else if let Some(choice) = &intent.physical {
             self.use_physical(choice, &typed)?
         } else if let Some(Record::Place(place)) = &intent.destination {
             Some(self.move_to(place.id)?)
@@ -700,6 +708,9 @@ impl<'s, 'm> Turn<'s, 'm> {
     /// `#read_line`: the grammar reads a slashed line first; everything it
     /// cannot place goes to the classifier.
     fn read_line(&mut self, command: &str) -> Result<(Intent, String), Error> {
+        if self.m.game().perception().is_some() && super::perception::action(command) {
+            return Ok((Intent::new("viewpoint"), "grammar".into()));
+        }
         if self.m.game().player_narrates() && noticed::is_look_line(command) {
             return Ok((Intent::new("examine"), "grammar".into()));
         }
@@ -1404,6 +1415,11 @@ impl<'s, 'm> Turn<'s, 'm> {
         self.commit("destination_snapshot", |turn| {
             turn.m.snapshot_room(Some(&room))
         })?;
+        if self.m.game().perception().is_some() {
+            self.commit("perception_entry", |turn| {
+                turn.m.enter_perception(destination)
+            })?;
+        }
         // What has changed in the room since the game last left it, as it
         // stands before anybody there reacts to the party coming in: what
         // the arrival writer is told changed.
@@ -1711,6 +1727,25 @@ impl<'s, 'm> Turn<'s, 'm> {
         }
         self.speak_up(None)?;
         self.settle(None, Some(self.scene_at()))?;
+        if self.m.game().perception().is_some() {
+            self.commit("perception_observed", |turn| {
+                if let Some(room) = turn.m.here() {
+                    turn.m.observe_perception(&room)?;
+                }
+                Ok(())
+            })?;
+        }
+        let fallback = if doing == Some(narration::LOOK) && self.m.game().perception().is_some() {
+            self.m
+                .here()
+                .and_then(|room| self.m.game().view_in(&room))
+                .map(|view| match &fact {
+                    Some(fact) => format!("{fact}\n\n{}", view.narrator_words()),
+                    None => view.narrator_words(),
+                })
+        } else {
+            fallback
+        };
         if self.m.game().player_narrates() {
             // What the narrator would have been sent here, built and never
             // sent: the player's paragraph is written against it.
@@ -1811,7 +1846,12 @@ impl<'s, 'm> Turn<'s, 'm> {
             .here()
             .map(|room| string(&room, "name").to_string())
             .unwrap_or_default();
-        let words = noticed::look_words(&room, &noticed::names(&self.m.records, &seen));
+        let words = self
+            .m
+            .here()
+            .and_then(|room| self.m.game().view_in(&room))
+            .map(|view| view.narrator_words())
+            .unwrap_or_else(|| noticed::look_words(&room, &noticed::names(&self.m.records, &seen)));
         self.narrate(command, None, Some(narration::LOOK), None, Some(words))
     }
 

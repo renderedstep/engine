@@ -81,6 +81,34 @@ impl Kept for crate::narrates::WouldAsk {
     }
 }
 
+impl Kept for Option<crate::perception::state::Movement> {
+    fn encode(&self) -> Value {
+        Value::String(serde_json::to_string(self).expect("movement JSON"))
+    }
+    fn decode(_: &Turn, value: &Value) -> Result<Self, Error> {
+        serde_json::from_str(
+            value
+                .as_str()
+                .ok_or_else(|| unreadable("perception movement", value))?,
+        )
+        .map_err(|_| unreadable("perception movement", value))
+    }
+}
+
+impl Kept for (crate::perception::state::Movement, String) {
+    fn encode(&self) -> Value {
+        Value::String(serde_json::to_string(self).expect("movement JSON"))
+    }
+    fn decode(_: &Turn, value: &Value) -> Result<Self, Error> {
+        serde_json::from_str(
+            value
+                .as_str()
+                .ok_or_else(|| unreadable("perception action", value))?,
+        )
+        .map_err(|_| unreadable("perception action", value))
+    }
+}
+
 /// What the game saw of the room it walked out of, as JSON text.
 impl Kept for Option<crate::revisit::Seen> {
     fn encode(&self) -> Value {

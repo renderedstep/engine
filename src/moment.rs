@@ -163,7 +163,24 @@ pub fn killed_by(game: &Game, body: &Row, now: Option<i64>) -> Option<String> {
         .into_iter()
         .filter(|blow| int(blow, "target_id") == Some(id(body)) && int(blow, "hp_after") == Some(0))
         .max_by_key(|blow| (int(blow, "sequence"), id(blow)))?;
-    let killer = string(game.character(int(blow, "attacker_id")?), "fullname");
+    if !game.witnessed("playthrough_blows", id(blow)) {
+        return None;
+    }
+    let attacker = int(blow, "attacker_id")?;
+    let killer = if let Some(state) = game.perception() {
+        if Some(attacker) == int(game.row, "character_id") {
+            string(game.character(attacker), "fullname").to_string()
+        } else {
+            state
+                .observations
+                .iter()
+                .find(|o| o.kind == crate::perception::state::Kind::Person && o.id == attacker)?
+                .name
+                .clone()
+        }
+    } else {
+        string(game.character(attacker), "fullname").to_string()
+    };
     Some(match (now, int(blow, "story_timestamp")) {
         (Some(now), Some(at)) => format!(
             "killed by {killer} {} ago",
@@ -249,6 +266,9 @@ impl<'a> Moment<'a> {
     }
 
     fn context(&self, plan: bool, arc: bool, looking: bool, acts: bool) -> String {
+        if self.game.perception().is_some() {
+            return self.perception_context(arc, looking, acts);
+        }
         let story = self.game.story();
         let mut parts = vec![
             format!(
@@ -394,6 +414,76 @@ impl<'a> Moment<'a> {
         parts.join("\n\n")
     }
 
+    /// The opt-in path never supplies whole-room prose, omniscient lists or
+    /// legacy scene summaries. It projects only the shared view and kept
+    /// observation-time event facts; old games use `context` unchanged.
+    fn perception_context(&self, arc: bool, looking: bool, acts: bool) -> String {
+        let story = self.game.story();
+        let mut parts = vec![
+            format!(
+                "Story: {} ({})",
+                string(story, "title"),
+                string(story, "genre")
+            ),
+            format!("Premise: {}", string(story, "summary")),
+            crate::perception::view::INSTRUCTION.into(),
+        ];
+        if let Some(view) = self.location().and_then(|r| self.game.view_in(r)) {
+            parts.push(view.narrator_words());
+        }
+        if let Some(player) = self.protagonist() {
+            parts.push(format!("The player is {}.", string(player, "fullname")));
+            if let Some(c) = self.game.vitals_for(player) {
+                parts.push(format!(
+                    "{} is {}.",
+                    string(player, "fullname"),
+                    c.in_words()
+                ));
+            }
+        }
+        if arc {
+            if let Some(beat) = self.next_beat() {
+                parts.push(format!("The story is asking for: {beat}"));
+            }
+            if let Some(ending) = self.ending {
+                parts.push(format!(
+                    "The story has ended: {}",
+                    string(ending, "summary")
+                ));
+            }
+        }
+        if looking {
+            parts.extend(looks(&self.others()));
+        }
+        parts.extend(self.dead_fact());
+        parts.extend(self.conditions_of_others());
+        parts.extend(self.struck_fact());
+        parts.extend(self.toll_fact());
+        if acts {
+            parts.extend(self.volition_fact());
+        }
+        let held: Vec<_> = self
+            .game
+            .carried()
+            .into_iter()
+            .filter(|i| !crate::wear::worn(i))
+            .collect();
+        let carried = self.item_list(&held);
+        parts.push(format!(
+            "The player is carrying: {}.",
+            if carried.is_empty() {
+                "nothing"
+            } else {
+                &carried
+            }
+        ));
+        let worn = self.game.worn();
+        if !worn.is_empty() {
+            parts.push(format!("The player is wearing: {}.", self.item_list(&worn)));
+        }
+        parts.join("\n\n")
+    }
+
     /// [`called_for`] the people `parts` names.
     fn called(&self, parts: &[String]) -> Option<String> {
         called_for(
@@ -497,6 +587,11 @@ impl<'a> Moment<'a> {
             .cast_in(self.location())
             .into_iter()
             .filter(|who| Some(id(who)) != player)
+            .filter(|who| {
+                self.location()
+                    .and_then(|r| self.game.view_in(r))
+                    .is_none_or(|v| v.sees(crate::perception::state::Kind::Person, id(who)))
+            })
             .collect()
     }
 
@@ -553,6 +648,11 @@ impl<'a> Moment<'a> {
             .into_iter()
             .filter(|who| Some(id(who)) != player)
             .filter(|who| self.game.vitals_for(who).is_some_and(|c| c.dead()))
+            .filter(|who| {
+                self.game
+                    .view_in(location)
+                    .is_none_or(|v| v.sees(crate::perception::state::Kind::Person, id(who)))
+            })
             .collect()
     }
 
@@ -593,6 +693,19 @@ impl<'a> Moment<'a> {
     }
 
     fn blows_told(&self) -> Vec<String> {
+        if self.game.perception().is_some() {
+            return self
+                .game
+                .own("playthrough_blows")
+                .into_iter()
+                .filter(|r| int(r, "scene_id").is_none())
+                .filter_map(|r| {
+                    self.game
+                        .perceived_fact("playthrough_blows", id(r))
+                        .map(str::to_string)
+                })
+                .collect();
+        }
         self.game
             .own("playthrough_blows")
             .into_iter()
@@ -637,6 +750,15 @@ impl<'a> Moment<'a> {
     /// A shout is told only where the player hears it
     /// ([`volition::told_in`]); one they cannot hear is told nowhere.
     pub fn acts_seen(&self) -> Vec<&'a str> {
+        if self.game.perception().is_some() {
+            return self
+                .game
+                .own("playthrough_volitions")
+                .into_iter()
+                .filter(|r| int(r, "scene_id").is_none() && text(r, "status") == Some("applied"))
+                .filter_map(|r| self.game.perceived_fact("playthrough_volitions", id(r)))
+                .collect();
+        }
         let room = int(self.game.row, "current_location_id");
         self.game
             .own("playthrough_volitions")
@@ -659,6 +781,19 @@ impl<'a> Moment<'a> {
     }
 
     fn tolls_told(&self) -> Vec<String> {
+        if self.game.perception().is_some() {
+            return self
+                .game
+                .own("playthrough_tolls")
+                .into_iter()
+                .filter(|r| int(r, "scene_id").is_none())
+                .filter_map(|r| {
+                    self.game
+                        .perceived_fact("playthrough_tolls", id(r))
+                        .map(str::to_string)
+                })
+                .collect();
+        }
         self.game
             .own("playthrough_tolls")
             .into_iter()

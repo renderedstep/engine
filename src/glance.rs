@@ -276,6 +276,7 @@ impl Glance {
         let game = Game::new(records, mechanics.playthrough());
         let room = mechanics.room();
         let location = game.current_location();
+        let view = location.and_then(|room| game.view_in(room));
         let foes: Vec<i64> = game.foes_in(location).into_iter().map(id).collect();
         let over = mechanics.over();
 
@@ -298,6 +299,10 @@ impl Glance {
             .characters_here()
             .iter()
             .filter_map(|record| records.find("characters", record.id()?))
+            .filter(|who| {
+                view.as_ref()
+                    .is_none_or(|v| v.sees(crate::perception::state::Kind::Person, id(who)))
+            })
             .map(|who| Person {
                 id: id(who),
                 name: string(who, "fullname").to_string(),
@@ -458,7 +463,7 @@ fn over_refusal(game: &Game) -> Refusal {
 
 fn verbs(mechanics: &Mechanics, room: &Room, game: &Game) -> Vec<Verb> {
     let grammar = Grammar::new(room);
-    VERBS
+    let mut verbs: Vec<Verb> = VERBS
         .iter()
         .map(|&name| {
             let word = grammar::word_for(name);
@@ -541,19 +546,69 @@ fn verbs(mechanics: &Mechanics, room: &Room, game: &Game) -> Vec<Verb> {
                 word,
             }
         })
-        .collect()
+        .collect();
+    if let Some(state) = game.perception().filter(|_| !mechanics.over()) {
+        let approaches: Vec<String> = state
+            .observations
+            .iter()
+            .filter(|o| {
+                Some(o.room) == int(game.row, "current_location_id") && o.position.is_some()
+            })
+            .map(|o| o.name.clone())
+            .collect();
+        for (name, names) in [
+            ("turn", vec!["left".into(), "right".into(), "around".into()]),
+            (
+                "step",
+                vec!["ahead".into(), "left".into(), "right".into(), "back".into()],
+            ),
+            ("approach", approaches),
+        ] {
+            let targets: Vec<_> = names
+                .into_iter()
+                .filter_map(|target| {
+                    let line = format!("/{name} {target}");
+                    mechanics.planned_view_action(&line).ok()?;
+                    Some(Target {
+                        id: None,
+                        name: target,
+                        token: None,
+                        kind: Some(name.into()),
+                        line: Some(line),
+                    })
+                })
+                .collect();
+            if !targets.is_empty() {
+                verbs.push(Verb {
+                    name: name.into(),
+                    targets,
+                    aims: None,
+                    reason: None,
+                    word: Some(name.into()),
+                });
+            }
+        }
+    }
+    verbs
 }
 
 /// In a game the player narrates, a look around the room it stands in, for
 /// as long as a look would show something there.
 fn look(game: &Game) -> Option<Target> {
     let here = game.current_location();
-    noticed::worth_a_look(game, here).then(|| Target {
+    (game.perception().is_some() || noticed::worth_a_look(game, here)).then(|| Target {
         id: None,
         name: here.map_or("", |room| string(room, "name")).to_string(),
         token: None,
         kind: Some(noticed::LOOK.to_string()),
-        line: Some(noticed::LOOK_LINE.to_string()),
+        line: Some(
+            if game.perception().is_some() {
+                "/look"
+            } else {
+                noticed::LOOK_LINE
+            }
+            .to_string(),
+        ),
     })
 }
 

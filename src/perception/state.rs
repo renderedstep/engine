@@ -42,6 +42,47 @@ pub enum Kind {
     Door,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PortalMemory {
+    pub destination: i64,
+    pub vertical: bool,
+    pub line: i64,
+    pub from: i64,
+    pub to: i64,
+}
+
+impl PortalMemory {
+    pub fn of(opening: Opening, destination: i64) -> Self {
+        let s = opening.wall.segment;
+        Self {
+            destination,
+            vertical: s.axis == crate::boxes::Axis::X,
+            line: s.line,
+            from: s.from,
+            to: s.to,
+        }
+    }
+    pub fn opening(self) -> Opening {
+        Opening {
+            wall: crate::region::Boundary {
+                segment: crate::boxes::SharedWall {
+                    axis: if self.vertical {
+                        crate::boxes::Axis::X
+                    } else {
+                        crate::boxes::Axis::Y
+                    },
+                    line: self.line,
+                    from: self.from,
+                    to: self.to,
+                },
+                // Bearings use the segment only, never this synthetic normal.
+                outward: crate::boxes::NORTH,
+            },
+        }
+    }
+}
+
 /// A remembered observation is a snapshot, not a pointer from which a
 /// narrator may read current hidden state. Keys are (kind, id), with the
 /// most recent witnessed room and position, not the current world location.
@@ -53,6 +94,8 @@ pub struct Observation {
     pub name: String,
     pub room: i64,
     pub position: Option<Position>,
+    #[serde(default)]
+    pub portal: Option<PortalMemory>,
 }
 
 /// Visual event receipts are stamped when the event occurs. Later movement
@@ -63,6 +106,9 @@ pub struct Event {
     pub table: String,
     pub id: i64,
     pub observed: bool,
+    /// Sanitized event-time projection, not a reread of live hidden rows.
+    #[serde(default)]
+    pub fact: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,7 +164,9 @@ impl State {
             }
             state.player = Some(stance);
         }
-        for person in records.select("characters", |p| int(p, "story_id") == Some(id(story))) {
+        for person in records.select("characters", |p| {
+            int(p, "story_id") == Some(id(story)) && !crate::records::flag(p, "is_protagonist")
+        }) {
             let position = (|| {
                 Some(Position {
                     room: int(person, "location_id")?,
@@ -233,6 +281,7 @@ impl State {
                 table: table.into(),
                 id,
                 observed,
+                fact: None,
             });
         }
     }
@@ -245,7 +294,10 @@ impl State {
 }
 
 pub fn indoor_floor(records: &Records, room: &Row) -> Option<Region> {
-    if int(room, "parent_location_id").is_some_and(|parent| crate::town::is_town(records, parent)) {
+    if crate::town::is_town(records, id(room))
+        || int(room, "parent_location_id")
+            .is_some_and(|parent| crate::town::is_town(records, parent))
+    {
         return None;
     }
     Region::of(room).ok().flatten()

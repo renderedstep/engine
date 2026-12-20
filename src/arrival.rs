@@ -368,6 +368,15 @@ impl<'a> Arrival<'a> {
     /// there.
     fn since_last_here(&self, walked_in: &[i64]) -> Option<String> {
         let since = self.since.filter(|_| self.last_visit().is_some())?;
+        if self.game.is_some_and(|g| g.perception().is_some()) {
+            let lines: Vec<_> = since
+                .changes
+                .iter()
+                .filter(|c| !(c.subject.0 == "characters" && walked_in.contains(&c.subject.1)))
+                .map(|c| c.fact.as_str())
+                .collect();
+            return (!lines.is_empty()).then(|| lines.join("\n"));
+        }
         let changes: Vec<&crate::revisit::Change> = since
             .changes
             .iter()
@@ -402,6 +411,44 @@ impl<'a> Arrival<'a> {
     /// people here.
     fn facts_before(&self, walked_in: &[i64]) -> Option<Vec<String>> {
         let game = self.game?;
+        if let Some(view) = game.view_in(self.location) {
+            let mut parts = vec![view.narrator_words()];
+            if let Some(condition) = game.protagonist().and_then(|p| game.vitals_for(p)) {
+                parts.push(format!("You are {}.", condition.in_words()));
+            }
+            for who in game
+                .characters_located_in(self.location)
+                .into_iter()
+                .filter(|p| view.sees(crate::perception::state::Kind::Person, id(p)))
+            {
+                if let Some(c) = game.vitals_for(who).filter(|c| !c.unhurt()) {
+                    parts.push(format!("{} is {}.", string(who, "fullname"), c.in_words()));
+                }
+            }
+            let names: Vec<_> = game
+                .carried()
+                .into_iter()
+                .map(|i| string(i, "name"))
+                .collect();
+            parts.push(format!(
+                "You are carrying: {}.",
+                if names.is_empty() {
+                    "nothing".into()
+                } else {
+                    names.join(", ")
+                }
+            ));
+            parts.extend(
+                game.own("playthrough_tolls")
+                    .into_iter()
+                    .filter(|r| int(r, "scene_id").is_none())
+                    .filter_map(|r| {
+                        game.perceived_fact("playthrough_tolls", id(r))
+                            .map(str::to_string)
+                    }),
+            );
+            return Some(parts);
+        }
         let mut parts = Vec::new();
         let player = game.protagonist();
         if let Some(condition) = player.and_then(|who| game.vitals_for(who)) {
@@ -497,6 +544,16 @@ impl<'a> Arrival<'a> {
     /// of each reaction that went through. Silence wrote no row, and a
     /// reaction that stayed put or could not be taken tells nothing.
     pub fn reacted(&self) -> Vec<String> {
+        if let Some(game) = self.game.filter(|g| g.perception().is_some()) {
+            return self
+                .reactions
+                .iter()
+                .filter_map(|id| {
+                    game.perceived_fact("playthrough_volitions", *id)
+                        .map(str::to_string)
+                })
+                .collect();
+        }
         let mut rows: Vec<&Row> = self
             .reactions
             .iter()
@@ -515,6 +572,15 @@ impl<'a> Arrival<'a> {
     /// it ([`volition::heard`]). Anything else they did happened out of the
     /// player's sight and hearing, and is not told.
     pub fn after(&self, settled: &[i64]) -> Vec<String> {
+        if let Some(game) = self.game.filter(|g| g.perception().is_some()) {
+            return settled
+                .iter()
+                .filter_map(|id| {
+                    game.perceived_fact("playthrough_volitions", *id)
+                        .map(str::to_string)
+                })
+                .collect();
+        }
         let heard = |row: &Row| {
             self.game
                 .as_ref()
@@ -570,6 +636,9 @@ impl<'a> Arrival<'a> {
     /// was last here all stand as the party found the room, before anybody
     /// came in behind it.
     pub fn prompt_after(&self, settled: &[i64]) -> String {
+        if self.game.is_some_and(|g| g.perception().is_some()) {
+            return self.perceived_prompt(settled);
+        }
         let story = self.story();
         let universe = self
             .records
@@ -660,6 +729,29 @@ impl<'a> Arrival<'a> {
         if let Some(called) = crate::moment::called_for(self.records, story, player, &prompt) {
             let who = format!("## Who Is Here\n{cast}\n\n");
             prompt = prompt.replacen(&who, &format!("## Who Is Here\n{cast}\n\n{called}\n\n"), 1);
+        }
+        prompt
+    }
+
+    fn perceived_prompt(&self, settled: &[i64]) -> String {
+        let story = self.story();
+        let universe = self
+            .records
+            .find("universes", int(story, "universe_id").expect("universe"))
+            .expect("universe row");
+        let mut prompt = format!("## Universe Details\n{}\n## Story Details\ntitle: {}\ngenre: {}\nsummary: {}\n\n## Current View\n{}\n\n## Instructions\n{}\n- Address the player as \"you\", in the present tense\n- One paragraph. Tell the moment of arriving from the recorded current view.\n- Respect the stated length of each field\n",
+            prompt_details(self.records,universe,&["physics","technology"]),string(story,"title"),string(story,"genre"),string(story,"summary"),
+            self.facts().unwrap_or_default().join("\n"),crate::perception::view::INSTRUCTION);
+        if let Some(changes) = self.since_last_here(&self.walked_in(settled)) {
+            prompt.push_str(&format!("\n## Since You Were Last Here\n{changes}\n"));
+        }
+        let events: Vec<_> = self
+            .reacted()
+            .into_iter()
+            .chain(self.after(settled))
+            .collect();
+        if !events.is_empty() {
+            prompt.push_str(&format!("\n## As You Come In\n{}\n", events.join("\n")));
         }
         prompt
     }

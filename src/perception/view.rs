@@ -38,6 +38,8 @@ pub struct Seen {
     pub observation: Observation,
     pub bearing: Bearing,
     pub fixed: bool,
+    pub broken: bool,
+    pub holder: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,20 +102,33 @@ impl View {
                     name: string(person, "fullname").into(),
                     room: id(room),
                     position,
+                    portal: None,
                 },
                 bearing: bearing(
                     stance.expect("visible stance"),
                     position.expect("visible cell").cell(),
                 ),
                 fixed: false,
+                broken: false,
+                holder: None,
             });
         }
-        for item in game
-            .items_lying_in(Some(room))
+        let present: BTreeSet<_> = game
+            .characters_located_in(room)
             .into_iter()
-            .chain(game.parts_in(Some(room)))
-        {
-            let position = item_position(game, item, id(room), &mut BTreeSet::new());
+            .map(id)
+            .collect();
+        for item in game.own("items").into_iter().filter(|item| {
+            (int(item, "location_id") == Some(id(room))
+                || int(item, "character_id").is_some_and(|who| present.contains(&who))
+                || int(item, "within_id").is_some())
+                && matches!(
+                    text(item, "disposition"),
+                    Some("intact" | crate::physics::BROKEN)
+                )
+        }) {
+            let position =
+                item_position(game, state, item, id(room), &present, &mut BTreeSet::new());
             let visibility = classify(position);
             view.push(state, Kind::Item, id(item), visibility, || Seen {
                 observation: Observation {
@@ -122,12 +137,16 @@ impl View {
                     name: string(item, "name").into(),
                     room: id(room),
                     position,
+                    portal: None,
                 },
                 bearing: bearing(
                     stance.expect("visible stance"),
                     position.expect("visible cell").cell(),
                 ),
                 fixed: text(item, "tier") == Some(crate::kit::FIXTURE),
+                broken: text(item, "disposition") == Some(crate::physics::BROKEN),
+                holder: int(item, "character_id")
+                    .map(|who| string(game.character(who), "fullname").to_string()),
             });
         }
         for edge in game.records.select("location_connections", |e| {
@@ -159,24 +178,34 @@ impl View {
                     name: string(other, "name").into(),
                     room: id(room),
                     position: None,
+                    portal: opening.map(|o| super::state::PortalMemory::of(o, id(other))),
                 },
                 bearing: opening_bearing(
                     stance.expect("visible stance"),
                     opening.expect("visible opening"),
                 ),
                 fixed: true,
+                broken: false,
+                holder: None,
             });
             if let Some(remembered) = view
                 .remembered
                 .iter_mut()
                 .find(|r| r.observation.kind == Kind::Door && r.observation.id == id(edge))
             {
-                remembered.bearing = stance.zip(opening).map(|(s, o)| opening_bearing(s, o));
+                remembered.bearing = stance
+                    .zip(remembered.observation.portal)
+                    .map(|(s, p)| opening_bearing(s, p.opening()));
             }
         }
         // Memories are selected by their observed room, never by a live cast
         // query. A hidden departure therefore reveals no negative observation.
-        for observation in state.observations.iter().filter(|o| o.room == id(room)) {
+        let carried: BTreeSet<_> = game.carried().into_iter().map(id).collect();
+        for observation in state
+            .observations
+            .iter()
+            .filter(|o| o.room == id(room) && !(o.kind == Kind::Item && carried.contains(&o.id)))
+        {
             if view.visible.iter().any(|v| {
                 v.observation.kind == observation.kind && v.observation.id == observation.id
             }) || view.remembered.iter().any(|v| {
@@ -186,7 +215,9 @@ impl View {
             }
             view.remembered.push(Remembered {
                 observation: observation.clone(),
-                bearing: None,
+                bearing: stance
+                    .zip(observation.portal)
+                    .map(|(s, p)| opening_bearing(s, p.opening())),
             });
         }
         view.visible
@@ -311,6 +342,18 @@ impl View {
                 if kind == Kind::Item && s.fixed {
                     lines.push("It is fixed in place and is not takeable.".into());
                 }
+                if let Some(holder) = &s.holder {
+                    lines.push(format!(
+                        "{holder} has {} now.",
+                        crate::moment::definite_name(&s.observation.name)
+                    ));
+                }
+                if kind == Kind::Item && s.broken {
+                    lines.push(crate::text::upcase_first(&format!(
+                        "{} lies broken.",
+                        crate::moment::definite_name(&s.observation.name)
+                    )));
+                }
             }
         }
         for memory in self
@@ -331,24 +374,43 @@ impl View {
 
 fn item_position(
     game: &Game,
+    state: &State,
     item: &Row,
     room: i64,
+    present: &BTreeSet<i64>,
     visited: &mut BTreeSet<i64>,
 ) -> Option<Position> {
-    if !visited.insert(id(item)) || int(item, "location_id") != Some(room) {
+    if !visited.insert(id(item)) {
         return None;
     }
     if let Some(parent) = int(item, "within_id") {
         // Contents of an unsearched container are not a new sighting merely
         // because the container is visible. Attached parts inherit the spot.
-        if text(item, "how") == Some("in") {
+        let parent = game.records.find("items", parent)?;
+        if text(item, "how") == Some("in")
+            && text(parent, "holds") == Some("closed")
+            && int(parent, "searched_at").is_none()
+        {
             return None;
         }
-        let parent = game.records.find("items", parent)?;
         if int(parent, "playthrough_id") != Some(game.id()) {
             return None;
         }
-        return item_position(game, parent, room, visited);
+        return item_position(game, state, parent, room, present, visited);
+    }
+    if let Some(holder) = int(item, "character_id") {
+        if !present.contains(&holder) {
+            return None;
+        }
+        return state
+            .people
+            .get(&holder)
+            .copied()
+            .flatten()
+            .filter(|p| p.room == room);
+    }
+    if int(item, "location_id") != Some(room) {
+        return None;
     }
     Some(Position {
         room,

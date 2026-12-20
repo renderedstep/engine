@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
+mod doctor;
+pub use doctor::findings;
 pub mod state;
 pub mod view;
 
@@ -141,6 +143,55 @@ impl Opening {
             heading,
         }
     }
+}
+
+/// Map/audit output for an opted-in game, never a narrator input. Local
+/// doubled endpoints preserve the exact aperture without changing legacy Plan
+/// JSON. The entry stance uses the same world-cell coordinates as game state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Portal {
+    pub version: u8,
+    pub connection: i64,
+    pub destination: i64,
+    pub opening_local_doubled: [[i128; 2]; 2],
+    pub entry: Stance,
+}
+
+pub fn portals(records: &crate::records::Records, room: &crate::records::Row) -> Vec<Portal> {
+    use crate::records::{id, int};
+    let Some(floor) = state::indoor_floor(records, room) else {
+        return vec![];
+    };
+    let Some(parent) = int(room, "parent_location_id") else {
+        return vec![];
+    };
+    records
+        .select("location_connections", |edge| {
+            int(edge, "location_id") == Some(id(room))
+        })
+        .into_iter()
+        .filter_map(|edge| {
+            let destination = int(edge, "connected_location_id")?;
+            let other = records.find("locations", destination)?;
+            if int(other, "parent_location_id") != Some(parent) {
+                return None;
+            }
+            let opening = Opening::between(&floor, &state::indoor_floor(records, other)?)?;
+            let bounds = floor.bounds();
+            Some(Portal {
+                version: 1,
+                connection: id(edge),
+                destination,
+                opening_local_doubled: opening.endpoints().map(|p| {
+                    [
+                        p[0] - 2 * i128::from(bounds.x),
+                        p[1] - 2 * i128::from(bounds.y),
+                    ]
+                }),
+                entry: opening.entry(id(room)),
+            })
+        })
+        .collect()
 }
 
 type Q = BigRational;

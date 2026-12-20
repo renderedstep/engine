@@ -190,6 +190,7 @@ impl Seen {
     /// What `game` has noticed of the room it stands in, now.
     pub fn of(game: &Game) -> Option<Seen> {
         let room = game.current_location()?;
+        let view = game.view_in(room);
         let things = game
             .items_noticed_in(Some(room))
             .into_iter()
@@ -202,6 +203,10 @@ impl Seen {
             .collect();
         let people = people_in(game, room)
             .into_iter()
+            .filter(|who| {
+                view.as_ref()
+                    .is_none_or(|v| v.sees(crate::perception::state::Kind::Person, id(who)))
+            })
             .map(|who| SeenPerson {
                 id: id(who),
                 name: string(who, "fullname").to_string(),
@@ -213,7 +218,20 @@ impl Seen {
             at: game.story_now(),
             things,
             people,
-            ways_out: ways_out(game.records, id(room)),
+            ways_out: ways_out(game.records, id(room))
+                .into_iter()
+                .filter(|way| {
+                    view.as_ref().is_none_or(|v| {
+                        game.records
+                            .select("location_connections", |e| {
+                                int(e, "location_id") == Some(id(room))
+                                    && int(e, "connected_location_id") == Some(way.room)
+                            })
+                            .iter()
+                            .any(|e| v.sees(crate::perception::state::Kind::Door, id(e)))
+                    })
+                })
+                .collect(),
         })
     }
 
@@ -396,7 +414,23 @@ pub fn last_left(records: &Records, playthrough: i64, room: i64) -> Option<Seen>
 /// records stand now; none when this game has no record of leaving it.
 pub fn since(game: &Game, room: &Row) -> Option<Since> {
     let seen = last_left(game.records, game.id(), id(room))?;
-    let changes = changes(game, room, &seen);
+    let mut changes = changes(game, room, &seen);
+    if let Some(view) = game.view_in(room) {
+        // Absence from a partial view is not evidence of departure or a new
+        // arrival. Current changes require an actually visible subject.
+        changes.retain(|c| match (c.subject.0.as_str(), c.kind) {
+            ("characters", Kind::Died) => {
+                view.sees(crate::perception::state::Kind::Person, c.subject.1)
+            }
+            ("items", Kind::Moved | Kind::Broken | Kind::Held) => {
+                view.sees(crate::perception::state::Kind::Item, c.subject.1)
+            }
+            _ => false,
+        });
+        if changes.is_empty() {
+            return None;
+        }
+    }
     Some(Since { seen, changes })
 }
 

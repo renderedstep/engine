@@ -169,6 +169,7 @@ fn unknown_facing_and_unplaced_targets_do_not_become_visible() {
         name: "Maren".into(),
         room: 1,
         position: None,
+        portal: None,
     });
     assert!(view(&r, &s)
         .narrator_words()
@@ -183,4 +184,128 @@ fn attachments_inherit_parent_position_and_cycles_are_unknown() {
     assert!(view(&r, &s).sees(Kind::Item, 3));
     r.set("items", 1, "within_id", json!(3));
     assert!(!view(&r, &s).sees(Kind::Item, 3));
+}
+
+#[test]
+fn approved_view_word_snapshots_each_arm_turn_rectangle_and_fallback() {
+    let mut r = fixture();
+    let mut s = initial(&r);
+    let a = s.player;
+    view(&r, &s).remember(&mut s);
+    let b = Some(Stance {
+        room: 1,
+        x: 1,
+        y: 6,
+        heading: Heading::North,
+    });
+    s.player = b;
+    view(&r, &s).remember(&mut s);
+    s.player = a;
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Crooked Hall, an L-shaped room.\nThe known door to The Back Room is ahead and to your left, out of view.\nYou can see Maren ahead of you.\nThe brass lamp is ahead of you, within view.\nRowe is known from an earlier observation, but is not in view. Do not infer their current whereabouts or condition.\nThe green bag is known from an earlier observation, but is not in view. Do not infer its current whereabouts or state.");
+    s.player = b;
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Crooked Hall, an L-shaped room.\nThe door to The Back Room is ahead and to your right, within view.\nYou can see Rowe ahead of you.\nThe green bag is ahead and to your right, within view.\nMaren is known from an earlier observation, but is not in view. Do not infer their current whereabouts or condition.\nThe brass lamp is known from an earlier observation, but is not in view. Do not infer its current whereabouts or state.");
+    s.turn(2).unwrap();
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Crooked Hall, an L-shaped room.\nThe known door to The Back Room is behind you and to your left, out of view.\nNo one else is in view.\nNo floor things are in view.\nMaren is known from an earlier observation, but is not in view. Do not infer their current whereabouts or condition.\nRowe is known from an earlier observation, but is not in view. Do not infer their current whereabouts or condition.\nThe brass lamp is known from an earlier observation, but is not in view. Do not infer its current whereabouts or state.\nThe green bag is known from an earlier observation, but is not in view. Do not infer its current whereabouts or state.");
+    r.set("locations", 1, "floor_shape", json!(null));
+    r.set("locations", 1, "name", json!("The Plain Hall"));
+    r.set("locations", 2, "x", json!(8));
+    s.player = b;
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Plain Hall, a rectangular room.\nThe door to The Back Room is ahead and to your right, within view.\nYou can see Maren ahead and to your right.\nYou can see Rowe ahead of you.\nThe brass lamp is ahead and to your right, within view.\nThe green bag is ahead and to your right, within view.");
+    s.player = None;
+    s.observations.clear();
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Plain Hall, a rectangular room.\nThe player's position and facing in this room are not recorded. Do not assign left, right, ahead or behind, or claim that a person or thing is in view.");
+    r.set("locations", 1, "width", json!(null));
+    assert_eq!(view(&r,&s).narrator_words(), "You are in The Plain Hall.\nA wall-based view is not available here. Do not claim that a person or thing is in view.");
+}
+
+#[test]
+fn hidden_portal_rearrangement_uses_observed_geometry_not_live_bearing() {
+    let mut r = fixture();
+    let mut s = initial(&r);
+    let a = s.player;
+    s.player = Some(Stance {
+        room: 1,
+        x: 1,
+        y: 6,
+        heading: Heading::North,
+    });
+    view(&r, &s).remember(&mut s);
+    s.player = a;
+    let before = view(&r, &s).narrator_words();
+    r.set("location_connections", 1, "connected_location_id", json!(3));
+    assert_eq!(before, view(&r, &s).narrator_words());
+}
+
+#[test]
+fn map_portals_share_exact_view_opening_and_entry_for_both_sides() {
+    let r = fixture();
+    let near = renderedstep_engine::perception::portals(&r, r.find("locations", 1).unwrap());
+    let far = renderedstep_engine::perception::portals(&r, r.find("locations", 2).unwrap());
+    assert_eq!(near[0].opening_local_doubled, [[8, 10], [8, 12]]);
+    assert_eq!(far[0].opening_local_doubled, [[0, 4], [0, 6]]);
+    assert_eq!(
+        near[0].entry,
+        Stance {
+            room: 1,
+            x: 3,
+            y: 5,
+            heading: Heading::West
+        }
+    );
+    assert_eq!(
+        far[0].entry,
+        Stance {
+            room: 2,
+            x: 4,
+            y: 5,
+            heading: Heading::East
+        }
+    );
+    assert_eq!(serde_json::to_value(&near).unwrap()[0]["version"], json!(1));
+}
+
+#[test]
+fn held_items_inherit_the_positioned_visible_holder_without_becoming_floor_targets() {
+    let mut r = fixture();
+    let mut s = initial(&r);
+    r.push("items",json!({"id":3,"playthrough_id":1,"character_id":2,"name":"brass key","disposition":"intact"}).as_object().unwrap().clone());
+    assert!(view(&r, &s).sees(Kind::Item, 3));
+    assert!(view(&r, &s)
+        .narrator_words()
+        .contains("Maren has the brass key now."));
+    assert!(!Game::new(&r, 1)
+        .items_lying_in(r.find("locations", 1))
+        .iter()
+        .any(|i| i["id"] == json!(3)));
+    view(&r, &s).remember(&mut s);
+    s.player = Some(Stance {
+        room: 1,
+        x: 1,
+        y: 6,
+        heading: Heading::North,
+    });
+    let before = view(&r, &s).narrator_words();
+    r.set("items", 3, "name", json!("SECRET HELD ITEM"));
+    assert_eq!(before, view(&r, &s).narrator_words());
+}
+
+#[test]
+fn searched_contents_and_visible_broken_objects_are_grounded() {
+    let mut r = fixture();
+    let mut s = initial(&r);
+    r.set("items", 1, "holds", json!("closed"));
+    r.push("items",json!({"id":3,"playthrough_id":1,"location_id":1,"name":"note","disposition":"intact","within_id":1,"how":"in"}).as_object().unwrap().clone());
+    assert!(!view(&r, &s).sees(Kind::Item, 3));
+    r.set("items", 1, "searched_at", json!(123));
+    assert!(view(&r, &s).sees(Kind::Item, 3));
+    r.set("items", 1, "disposition", json!("broken"));
+    assert!(view(&r, &s)
+        .narrator_words()
+        .contains("The brass lamp lies broken."));
+    view(&r, &s).remember(&mut s);
+    r.set("items", 1, "location_id", json!(null));
+    r.set("items", 1, "disposition", json!("intact"));
+    assert!(!view(&r, &s)
+        .narrator_words()
+        .contains("brass lamp is known"));
 }
