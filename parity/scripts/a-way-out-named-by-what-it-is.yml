@@ -1,0 +1,57 @@
+---
+story: A Window Over the Yard
+steps:
+- id: into-the-yard
+  type: go to the yard
+  expect:
+    changed: true
+    location: The Yard (realized)
+    storey: 0
+- id: into-the-kitchen
+  type: go to the kitchen
+  expect:
+    changed: true
+    location: The Kitchen (realized)
+    storey: 0
+- id: up-the-stairs
+  type: go up the stairs
+  browser:
+    token: up-the-stairs
+    replies:
+    - purpose: arrival
+      unavailable: true
+  expect:
+    changed: true
+    refused: false
+    resolved_by: engine_way
+    location: The Loft (realized)
+    storey: 1
+- id: down-is-the-stair-or-the-window
+  type: go down
+  browser:
+    token: go-down
+  expect:
+    changed: false
+    refused: true
+    location: The Loft (realized)
+- id: down-the-stairs
+  type: go down the stairs
+  browser:
+    token: down-the-stairs
+    replies:
+    - purpose: arrival
+      unavailable: true
+  expect:
+    changed: true
+    refused: false
+    resolved_by: engine_way
+    location: The Kitchen (realized)
+    storey: 0
+- id: no-way-down-from-the-kitchen
+  type: go downstairs
+  browser:
+    token: no-way-down
+  expect:
+    changed: false
+    refused: true
+    location: The Kitchen (realized)

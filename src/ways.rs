@@ -94,19 +94,35 @@ const UP: &[&str] = &[
     "up", "upstairs", "upward", "upwards", "above", "aloft", "ascend", "ascends",
 ];
 
-/// The words for a way out that climbs: a ladder or a stair.
-const CLIMBS: &[&str] = &[
-    "ladder",
-    "ladders",
+/// The words for a stair, and for a ladder or a hatch: what a way out is
+/// walked up or down by (`travel_method` "taking stairs") and what it is
+/// climbed by ("climbing").
+const STAIRS: &[&str] = &[
     "stair",
     "stairs",
     "staircase",
     "stairway",
     "stairwell",
     "steps",
+];
+const LADDERS: &[&str] = &["ladder", "ladders", "trapdoor", "hatch"];
+
+/// Either: the words for a way out that climbs.
+const CLIMBS: &[&str] = &[
+    "ladder",
+    "ladders",
     "trapdoor",
     "hatch",
+    "stair",
+    "stairs",
+    "staircase",
+    "stairway",
+    "stairwell",
+    "steps",
 ];
+
+const TAKING_STAIRS: &str = "taking stairs";
+const CLIMBING: &str = "climbing";
 
 /// The words for a way out on the level.
 const DOORS: &[&str] = &["door", "doors", "doorway", "threshold", "gate"];
@@ -144,6 +160,8 @@ pub struct Way {
     pub direction: Option<Direction>,
     /// A ladder or a stair: it goes up or down, or it is climbed.
     pub climbs: bool,
+    /// How it is crossed (`location_connections.travel_method`).
+    pub method: String,
     /// It leads out of the building the player stands in, or out of doors.
     pub out: bool,
     /// The words of the places it leads into that the player is not in
@@ -171,7 +189,7 @@ pub fn ways(records: &Records, room: &Room) -> Vec<Way> {
                 .find("location_connections", exit.edge)
                 .map_or("", |edge| string(edge, "travel_method"));
             let direction = direction(records, here, far);
-            let climbs = direction.is_some() || ["climbing", "taking stairs"].contains(&method);
+            let climbs = direction.is_some() || [CLIMBING, TAKING_STAIRS].contains(&method);
             let leaves = building.is_some_and(|building| !within(records, far, building));
             let out = indoors && (leaves || (!climbs && outdoors(records, far)));
             // A house stands in its town too, but its door out is the way
@@ -188,6 +206,7 @@ pub fn ways(records: &Records, room: &Room) -> Vec<Way> {
                 to: Record::Place(exit.place.clone()),
                 direction,
                 climbs,
+                method: method.to_string(),
                 out,
                 beyond,
             })
@@ -431,8 +450,10 @@ fn fitting<'w>(clause: &[String], room: &Room, records: &Records, ways: &'w [Way
     if let Some(direction) = direction {
         cues.push(Cue::Direction(direction));
     }
-    if has(CLIMBS) {
-        cues.push(Cue::Climbs);
+    if has(STAIRS) {
+        cues.push(Cue::Stair);
+    } else if has(LADDERS) {
+        cues.push(Cue::Ladder);
     }
     if has(DOORS) {
         cues.push(Cue::Door);
@@ -447,6 +468,14 @@ fn fitting<'w>(clause: &[String], room: &Room, records: &Records, ways: &'w [Way
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cue {
     Direction(Direction),
+    /// A stair: a way out taken by its stairs, or one up or down that is not
+    /// climbed.
+    Stair,
+    /// A ladder or a hatch: a way out climbed, or one up or down that is not
+    /// taken by stairs.
+    Ladder,
+    /// Either, where neither word fits a way out on its own: a loft reached
+    /// only by its ladder is still "down the stairs" from it.
     Climbs,
     Door,
     Out,
@@ -456,9 +485,23 @@ impl Cue {
     fn fits(self, way: &Way) -> bool {
         match self {
             Cue::Direction(direction) => way.direction == Some(direction),
+            Cue::Stair => {
+                way.method == TAKING_STAIRS || (way.direction.is_some() && way.method != CLIMBING)
+            }
+            Cue::Ladder => {
+                way.method == CLIMBING || (way.direction.is_some() && way.method != TAKING_STAIRS)
+            }
             Cue::Climbs => way.climbs,
             Cue::Door => !way.climbs,
             Cue::Out => way.out,
+        }
+    }
+
+    /// The cue with a stair or a ladder read as either.
+    fn loosened(self) -> Cue {
+        match self {
+            Cue::Stair | Cue::Ladder => Cue::Climbs,
+            other => other,
         }
     }
 }
@@ -602,12 +645,17 @@ pub fn read(records: &Records, room: &Room, line: &str) -> Option<Reading> {
     if cues.cues.is_empty() && !named_beyond {
         return None;
     }
-    let fit: Vec<&Way> = cues
-        .ways
-        .iter()
-        .filter(|way| cues.cues.iter().all(|cue| cue.fits(way)))
-        .filter(|way| !named_beyond || names_beyond(way))
-        .collect();
+    let fitting_all = |cues: &[Cue]| -> Vec<&Way> {
+        ways.iter()
+            .filter(|way| cues.iter().all(|cue| cue.fits(way)))
+            .filter(|way| !named_beyond || names_beyond(way))
+            .collect()
+    };
+    let mut fit = fitting_all(&cues.cues);
+    if fit.is_empty() {
+        let loosened: Vec<Cue> = cues.cues.iter().map(|cue| cue.loosened()).collect();
+        fit = fitting_all(&loosened);
+    }
     match fit.as_slice() {
         [one] => Some(Reading::Through(Box::new(one.to.clone()))),
         [] => {
@@ -876,6 +924,50 @@ mod tests {
         assert_eq!(
             read(&records, &room, "climb the ladder"),
             Some(Reading::Through(Box::new(place(13, "The Marsh Loft"))))
+        );
+    }
+
+    /// A farm loft with a stair down to the kitchen and its window climbed
+    /// down to the yard, as A Window Over the Yard has it.
+    #[test]
+    fn a_stair_and_a_ladder_down_are_told_apart() {
+        let place = |id: i64, name: &str, z: i64| {
+            json!({"id": id, "name": name, "parent_location_id": 2, "x": 0, "y": 0, "z": z,
+                   "width": 6, "depth": 6, "story_id": 1})
+        };
+        let edge = |id: i64, from: i64, to: i64, method: &str| {
+            json!({"id": id, "location_id": from, "connected_location_id": to,
+                   "travel_method": method, "distance": "adjacent", "barrier": "open"})
+        };
+        let records = Records::from_json(&json!({
+            "locations": [
+                {"id": 2, "name": "Halloway Farm", "width": 12, "depth": 12, "story_id": 1},
+                place(3, "The Loft", 1),
+                place(4, "The Kitchen", 0),
+                place(5, "The Yard", 0),
+            ],
+            "location_connections": [
+                edge(5, 4, 3, "taking stairs"),
+                edge(6, 3, 4, "taking stairs"),
+                edge(7, 5, 3, "climbing"),
+                edge(8, 3, 5, "climbing"),
+            ],
+        }));
+        let loft = room_at(&records, 3);
+        let walked = |line: &str| match read(&records, &loft, line) {
+            Some(Reading::Through(record)) => Some(record.label()),
+            _ => None,
+        };
+        assert_eq!(walked("go down the stairs").as_deref(), Some("The Kitchen"));
+        assert_eq!(walked("climb down the ladder").as_deref(), Some("The Yard"));
+        assert!(matches!(
+            read(&records, &loft, "go down"),
+            Some(Reading::Which(both)) if both.len() == 2
+        ));
+        // A loft reached only by a ladder is still "down the stairs" from it.
+        assert_eq!(
+            through(13, "go down the stairs").as_deref(),
+            Some("The Marsh Kitchen")
         );
     }
 

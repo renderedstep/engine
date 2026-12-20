@@ -1,0 +1,353 @@
+{
+  "script": "a-way-out-named-by-what-it-is",
+  "story": "A Window Over the Yard",
+  "steps": [
+    {
+      "step": "step 1 into-the-yard",
+      "player": "first",
+      "typed": "go to the yard",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "The Yard",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Kitchen",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000003,
+            "name": "The Loft",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Lane -> The Yard",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Yard",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 into-the-kitchen",
+      "player": "first",
+      "typed": "go to the kitchen",
+      "dump": {
+        "location": {
+          "id": 1000000004,
+          "name": "The Kitchen",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Loft",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Yard -> The Kitchen",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Kitchen",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 up-the-stairs",
+      "player": "first",
+      "typed": "go up the stairs",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Loft",
+          "detail": "realized"
+        },
+        "storey": 1,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Kitchen",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Loft",
+        "resolved_by": "engine_way",
+        "note": "up-the-stairs: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.5,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 down-is-the-stair-or-the-window",
+      "player": "first",
+      "typed": "go down",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Loft",
+          "detail": "realized"
+        },
+        "storey": 1,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Kitchen",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": false,
+        "change": null,
+        "refused": true,
+        "offers": "There is more than one way out of here, so that does not say which. The ways out are: The Kitchen, The Yard. Nothing has changed.",
+        "understood": null,
+        "resolved_by": null,
+        "note": "go-down: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 5 down-the-stairs",
+      "player": "first",
+      "typed": "go down the stairs",
+      "dump": {
+        "location": {
+          "id": 1000000004,
+          "name": "The Kitchen",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Loft",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Kitchen",
+        "resolved_by": "engine_way",
+        "note": "down-the-stairs: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.5,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 6 no-way-down-from-the-kitchen",
+      "player": "first",
+      "typed": "go downstairs",
+      "dump": {
+        "location": {
+          "id": 1000000004,
+          "name": "The Kitchen",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Loft",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "The Yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 11,
+          "will": 12
+        },
+        "dead": false,
+        "changed": false,
+        "change": null,
+        "refused": true,
+        "offers": "There is no way down from here. The ways out are: The Loft, The Yard. Nothing has changed.",
+        "understood": null,
+        "resolved_by": null,
+        "note": "no-way-down: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    }
+  ]
+}
