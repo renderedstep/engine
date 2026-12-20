@@ -8,6 +8,7 @@ use crate::intent::{Intent, Unread};
 use crate::playthrough::Ended;
 use crate::room::{Dressing, Person, Record, Thing};
 use crate::text::{to_sentence, upcase_first};
+use crate::ways::{Direction, Reading as WayReading};
 
 pub const KINDS: &[&str] = &[
     "named_more_than_one",
@@ -342,6 +343,28 @@ impl Refusal {
         };
         let offer = (!exits.is_empty())
             .then(|| offers("move").map(|template| template.replace("%s", &labels(exits))))
+            .flatten();
+        Some(Refusal::of("unresolved", typed, fact, offer))
+    }
+
+    /// What a line that names a way out by what it is
+    /// ([`crate::ways::read`]) is told, or `None` where the engine walks the
+    /// one way out that fits it. Several that fit are each offered; a way up
+    /// or down where there is none is said, with every way out there is.
+    pub fn way(reading: &WayReading, typed: &str, exits: &[Record]) -> Option<Refusal> {
+        let (fact, offered) = match reading {
+            WayReading::Through(_) => return None,
+            WayReading::Which(fitting) => (ONE_OF_SEVERAL.to_string(), fitting.as_slice()),
+            WayReading::Nowhere(direction) => {
+                let way = match direction {
+                    Direction::Down => "down",
+                    Direction::Up => "up",
+                };
+                (format!("There is no way {way} from here."), exits)
+            }
+        };
+        let offer = (!offered.is_empty())
+            .then(|| offers("move").map(|template| template.replace("%s", &labels(offered))))
             .flatten();
         Some(Refusal::of("unresolved", typed, fact, offer))
     }

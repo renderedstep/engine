@@ -87,5 +87,6 @@ pub mod text;
 pub mod town;
 pub mod turn;
 pub mod volition;
+pub mod ways;
 pub mod wear;
 pub mod world_mechanic;

@@ -27,7 +27,8 @@
 //!   somewhere else in the room, or lies broken;
 //! - a person the game saw has left, or died, or their body is gone; a
 //!   person is here now who was not;
-//! - a way out is gone, or new;
+//! - a way out is gone, or new; one that laying its place out into rooms
+//!   moved onto a room inside it is neither, only named anew;
 //! - an event of the world touched the room. A rearrangement of doorways
 //!   (`world_mechanic`) is said by the ways out it changed, not again here.
 //!
@@ -393,6 +394,25 @@ fn ways_out(records: &Records, room: i64) -> Vec<SeenWay> {
     ways
 }
 
+/// Whether `room` is `place` or one of the rooms it was laid out into, at
+/// any depth.
+fn lies_within(records: &Records, room: i64, place: i64) -> bool {
+    let mut at = Some(room);
+    // A parent chain is short; the bound only keeps a looped one finite.
+    for _ in 0..64 {
+        match at {
+            Some(here) if here == place => return true,
+            Some(here) => {
+                at = records
+                    .find("locations", here)
+                    .and_then(|row| int(row, "parent_location_id"));
+            }
+            None => return false,
+        }
+    }
+    false
+}
+
 /// The departure the game's journal kept last for `room`: the latest
 /// completed move that walked out of it.
 pub fn last_left(records: &Records, playthrough: i64, room: i64) -> Option<Seen> {
@@ -570,8 +590,21 @@ fn changes(game: &Game, room: &Row, seen: &Seen) -> Vec<Change> {
     }
 
     let now = ways_out(records, here);
-    for way in &seen.ways_out {
-        if !now.iter().any(|other| other.room == way.room) {
+    let gone: Vec<&SeenWay> = seen
+        .ways_out
+        .iter()
+        .filter(|way| !now.iter().any(|other| other.room == way.room))
+        .collect();
+    let new: Vec<&SeenWay> = now
+        .iter()
+        .filter(|way| !seen.ways_out.iter().any(|other| other.room == way.room))
+        .collect();
+    // A place laid out into rooms since moved the doorway that led into it
+    // onto a room inside it: the same way out, named now by the room it
+    // opens onto. Neither end of that is a change.
+    let renamed = |old: &SeenWay, new: &SeenWay| lies_within(records, new.room, old.room);
+    for way in &gone {
+        if !new.iter().any(|other| renamed(way, other)) {
             add(
                 Kind::WayGone,
                 "locations",
@@ -580,8 +613,8 @@ fn changes(game: &Game, room: &Row, seen: &Seen) -> Vec<Change> {
             );
         }
     }
-    for way in &now {
-        if !seen.ways_out.iter().any(|other| other.room == way.room) {
+    for way in &new {
+        if !gone.iter().any(|other| renamed(other, way)) {
             add(
                 Kind::WayNew,
                 "locations",

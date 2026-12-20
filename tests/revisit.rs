@@ -546,3 +546,55 @@ fn a_resumed_move_keeps_the_record_the_uninterrupted_move_kept() {
         }
     }
 }
+
+/// A place laid out into rooms while the game is away moves the doorway
+/// that led into it onto its doorstep room: the same way out, named now by
+/// the room it opens onto. That is no change in the world, so the return
+/// says nothing changed, as it would in a game told any other way. A way
+/// out that really is new still says so.
+#[test]
+fn a_way_out_renamed_by_laying_out_its_place_is_no_change() {
+    for mode in [Mode::PlayerNarrates, Mode::Narrated] {
+        let mut game = study(mode);
+        if mode == Mode::PlayerNarrates {
+            game.submit(noticed::LOOK_LINE, "look", vec![]);
+        }
+        let out = game.submit(
+            "/go The Beech Clearing",
+            "out",
+            match mode {
+                Mode::PlayerNarrates => vec![],
+                _ => vec![arrival_reply(&[], &[])],
+            },
+        );
+        assert_eq!(game.since(&out), None);
+        let doorstep = insert(
+            &game.engine,
+            "locations",
+            &[
+                ("story_id", Value::from(game.story)),
+                ("name", Value::from("the stall's front")),
+                ("parent_location_id", Value::from(STALL)),
+                ("detail_level", Value::from("realized")),
+            ],
+        );
+        game.execute(
+            "UPDATE location_connections SET connected_location_id = ?1 WHERE id = ?2",
+            (doorstep, TO_STALL),
+        );
+
+        let back = game.submit(
+            "/go The Clerk's Study",
+            "back",
+            match mode {
+                Mode::PlayerNarrates => vec![],
+                _ => vec![arrival_reply(
+                    &[],
+                    &["The way out to", "that was not there before"],
+                )],
+            },
+        );
+        let since = game.since(&back).expect("a return");
+        assert_eq!(since.changes, Vec::new(), "{mode:?}: {since:#?}");
+    }
+}

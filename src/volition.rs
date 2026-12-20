@@ -725,6 +725,16 @@ pub fn typed_request(game: &Game, asked: &[Asked], location: &Row, line: Option<
     })
 }
 
+/// What the people in a room see of the party walking into it: the
+/// `player_action` a request about their reactions is sent with. It names no
+/// place, so no way out reads as the one the player's words point along.
+pub fn walked_in(game: &Game) -> String {
+    let who = game
+        .protagonist()
+        .map_or("Somebody", |player| string(player, "fullname"));
+    format!("{who} walks in.")
+}
+
 /// What System One answered about one person (`Volition::SystemOne#decisions`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Judged {

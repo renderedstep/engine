@@ -82,6 +82,10 @@ impl Turn<'_, '_> {
         command: &str,
         offered: Option<i64>,
     ) -> Result<Option<Told>, Error> {
+        // Their answer carries their one act for the line, so the acts
+        // settled after the exchange is told are everybody else's. Set
+        // before the journal is read, so a resumed turn settles the same.
+        self.m.answered = Some(character);
         if self.done("talked") {
             return self.saved("talked").map(Option::flatten);
         }

@@ -468,7 +468,9 @@ fn the_room_reacts_as_system_one_answers() {
     replay.finish().unwrap();
     let sent = &replay.sent()[0];
     assert_eq!(sent["state"]["location"], "The Porters' Lodge");
-    assert_eq!(sent["state"]["player_action"], "move The Porters' Lodge");
+    // The people there are told what they see, not the line typed: a line
+    // that names a way out was read as where they should go too.
+    assert_eq!(sent["state"]["player_action"], "Wren Adley walks in.");
     let asked = questions(sent);
     assert!(
         asked.starts_with(&[

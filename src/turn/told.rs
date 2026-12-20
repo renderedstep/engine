@@ -35,6 +35,7 @@ use crate::room::{Choice, Record, REMOVE, WAIT, WEAR};
 use crate::store::{self, Store};
 use crate::text::{is_blank, presence, ruby_strip};
 use crate::turn::chooser;
+use crate::ways;
 use kept::{Kept, Settled};
 use serde_json::{json, Value};
 
@@ -492,6 +493,7 @@ impl<'s, 'm> Turn<'s, 'm> {
     /// `#play_serially`.
     fn play_serially(&mut self, command: &str) -> Result<Played, Error> {
         self.m.spoke.clear();
+        self.m.answered = None;
         self.m.reactions.clear();
         self.origin = None;
         self.settled.clear();
@@ -566,6 +568,13 @@ impl<'s, 'm> Turn<'s, 'm> {
                 });
                 if leaving.is_some() {
                     return Ok(leaving);
+                }
+            }
+            if resolved_by == ways::ENGINE_WAY {
+                let way = ways::read(&turn.m.records, &room, &typed)
+                    .and_then(|way| Refusal::way(&way, &typed, &room.exits_here()));
+                if way.is_some() {
+                    return Ok(way);
                 }
             }
             Ok(turn.m.refusal_for(&intent, &typed, &room))
@@ -733,6 +742,21 @@ impl<'s, 'm> Turn<'s, 'm> {
                 };
                 return Ok((intent, "grammar".into()));
             }
+        }
+        // A line that names a way out by what it is -- down the ladder, out
+        // into the street -- is the engine's too: no reader is told what a
+        // way out is. The one way out that fits is walked, and anything else
+        // is refused (`Refusal::way`) at the turn's refusal step.
+        if let Some(way) = ways::read(&self.m.records, &room, command) {
+            let destination = match way {
+                ways::Reading::Through(way) => Some(*way),
+                _ => None,
+            };
+            let intent = Intent {
+                destination,
+                ..Intent::new("move")
+            };
+            return Ok((intent, ways::ENGINE_WAY.into()));
         }
         // A line that only leaves the room it is said in is the engine's:
         // the one way out is walked, and anything else is refused with the
@@ -1399,7 +1423,10 @@ impl<'s, 'm> Turn<'s, 'm> {
         self.commit(revisit::LEFT, |turn| Ok(revisit::Seen::of(&turn.m.game())))?;
         let mut realizers = Vec::new();
         realizers.extend(self.realize(destination)?);
-        let entry = self.m.way_in(destination);
+        // Through the door walked: laying the place out may have moved it
+        // onto one of its rooms, and the walk stands where it now leads.
+        let origin = self.m.here().map(|room| id(&room));
+        let entry = self.m.entry_from(origin, destination);
         if entry != destination {
             realizers.extend(self.realize(entry)?);
         }
@@ -1411,6 +1438,9 @@ impl<'s, 'm> Turn<'s, 'm> {
                 string(&room, "name")
             )));
         }
+        // Whoever walked into a place before it had rooms stands in the room
+        // their door now leads to, before anybody is counted as here.
+        self.commit("strays", |turn| turn.m.settle_strays())?;
 
         self.commit("destination_snapshot", |turn| {
             turn.m.snapshot_room(Some(&room))

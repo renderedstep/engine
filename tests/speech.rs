@@ -544,3 +544,28 @@ fn a_speaker_says_what_was_on_offer() {
     let said = speech(&engine);
     assert!(offered.contains(&(said[0].2.clone(), said[0].4.clone())));
 }
+
+/// The person spoken to answers with the one act the exchange offered them,
+/// and that act is their one choice for the line: no die throws them a
+/// second act after the exchange is told, to be told turns later against
+/// what they just said. Whoever else stands in the room still takes theirs.
+#[test]
+fn the_one_you_address_answers_with_their_one_act() {
+    let (mut engine, playthrough) = office(true, 0);
+    submit(
+        &mut engine,
+        playthrough,
+        "/talk Bell",
+        "talk",
+        talk("Bell looks up."),
+    );
+    let acts = volitions(&engine);
+    assert!(
+        acts.iter().all(|act| act.1 != BELL),
+        "Bell answered in her exchange and takes no other act on the line: {acts:?}"
+    );
+    assert!(
+        acts.iter().any(|act| act.1 == ROWE),
+        "Rowe, who was not spoken to, still takes his: {acts:?}"
+    );
+}

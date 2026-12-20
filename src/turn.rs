@@ -290,6 +290,9 @@ pub struct Mechanics<'s> {
     concluded: Option<Concluded>,
     /// Who spoke up unasked on this line, and so takes no act on it.
     spoke: Vec<i64>,
+    /// Who the player talked to on this line: their answer carried the one
+    /// act the exchange offered them, so they take no other act on it.
+    answered: Option<i64>,
     /// The volitions the people in the room the party walked into on this
     /// line wrote as it came in: its reactions, which its arrival tells.
     /// Whoever wrote one takes no act on the line either.
@@ -380,6 +383,7 @@ impl<'s> Mechanics<'s> {
             decided: false,
             concluded: None,
             spoke: Vec::new(),
+            answered: None,
             reactions: Vec::new(),
             arriving: None,
             leaving_for: None,
@@ -533,6 +537,7 @@ impl<'s> Mechanics<'s> {
     pub fn run(&mut self, command: &str) -> Result<Report, Error> {
         self.engine_refused = false;
         self.spoke.clear();
+        self.answered = None;
         self.reactions.clear();
         if self.over() {
             let refusal = self.over_refusal(command);
@@ -892,7 +897,7 @@ impl<'s> Mechanics<'s> {
     /// The move with no model: the row moves and the room stays unwritten.
     fn stand_in(&mut self, destination: i64, understood: Option<String>) -> Result<Report, Error> {
         let from = self.here();
-        let destination = self.way_in(destination);
+        let destination = self.entry_from(from.as_ref().map(id), destination);
         let room = self.row("locations", destination)?;
         self.snapshot_room(Some(&room))?;
         self.enter_perception(destination)?;
@@ -940,6 +945,78 @@ impl<'s> Mechanics<'s> {
                 int(room, "parent_location_id") == Some(location) && plan::box_of(room).is_some()
             })
             .map_or(location, id)
+    }
+
+    /// Where a walk from `origin` into `destination` stands: the room inside
+    /// `destination` the doorway from `origin` leads to, where laying the
+    /// place out moved that doorway onto one of its rooms (a town moves a
+    /// building's door onto the street it fronts), and [`Mechanics::way_in`]
+    /// otherwise. So the first walk through a door stands where every later
+    /// walk through it does.
+    pub(crate) fn entry_from(&self, origin: Option<i64>, destination: i64) -> i64 {
+        let inside = |room: i64| {
+            room != destination && crate::ways::inside(&self.records, room, destination)
+        };
+        let through = origin
+            .filter(|origin| !inside(*origin) && *origin != destination)
+            .and_then(|origin| {
+                let edges = self.records.select("location_connections", |edge| {
+                    int(edge, "location_id") == Some(origin)
+                });
+                let direct = edges
+                    .iter()
+                    .any(|edge| int(edge, "connected_location_id") == Some(destination));
+                (!direct)
+                    .then(|| {
+                        edges
+                            .iter()
+                            .filter_map(|edge| int(edge, "connected_location_id"))
+                            .filter(|room| inside(*room))
+                            .min()
+                    })
+                    .flatten()
+            });
+        through.unwrap_or_else(|| self.way_in(destination))
+    }
+
+    /// Everybody in this game who walked into a place before it had rooms
+    /// and is still standing in the place itself, now that it has them,
+    /// stood in the room the door they took now leads to, as the party is
+    /// ([`Mechanics::entry_from`]): the room their last walk into it set out
+    /// from leads to, or the place's way in. Nobody is left where the party
+    /// can never go. Returns who was moved, by `playthrough_npc_states` id.
+    pub(crate) fn settle_strays(&mut self) -> Result<Vec<i64>, Error> {
+        let strays: Vec<(i64, i64, i64)> = {
+            let game = self.game();
+            game.own("playthrough_npc_states")
+                .into_iter()
+                .filter_map(|state| {
+                    let place = int(state, "location_id")?;
+                    let who = int(state, "character_id")?;
+                    let walked_from = game
+                        .own("playthrough_volitions")
+                        .into_iter()
+                        .filter(|act| {
+                            int(act, "character_id") == Some(who)
+                                && text(act, "chosen") == Some(&format!("move:{place}"))
+                        })
+                        .max_by_key(|act| id(act))
+                        .and_then(|act| int(act, "location_id"));
+                    let room = self.entry_from(walked_from, place);
+                    (room != place).then_some((id(state), place, room))
+                })
+                .collect()
+        };
+        let mut moved = Vec::new();
+        for (state, _, room) in strays {
+            self.update(
+                "playthrough_npc_states",
+                state,
+                vec![("location_id", Value::from(room))],
+            )?;
+            moved.push(state);
+        }
+        Ok(moved)
     }
 
     /// `Playthrough::Turn#stand_in!`: the followers walk with the party, and
@@ -1748,6 +1825,7 @@ impl<'s> Mechanics<'s> {
         let person = self.row("characters", character)?;
         if let Some(decision) = self.decision.clone() {
             self.decided = true;
+            self.answered = Some(character);
             return self.decide_for(&person, &decision, understood);
         }
         Ok(Report::refuse(
@@ -3174,8 +3252,8 @@ impl<'s> Mechanics<'s> {
     /// what [`Mechanics::volition_cast`] named, the act System One chose
     /// replaces the die's wherever it read the person pressured enough, and
     /// a failed one leaves every act to the die, saying why on each row.
-    /// Whoever spoke up on this line, or reacted to the party walking in,
-    /// has made their one choice for it already.
+    /// Whoever spoke up on this line, answered the player on it, or reacted
+    /// to the party walking in, has made their one choice for it already.
     fn volitions(
         &mut self,
         location: Option<&Row>,
@@ -3233,6 +3311,7 @@ impl<'s> Mechanics<'s> {
                     && !fighting.contains(&id(who))
                     && !following.contains(&id(who))
                     && !self.spoke.contains(&id(who))
+                    && self.answered != Some(id(who))
                     && !reacted.contains(&id(who))
                     && weights_for(text(who, "desire_pursuit")).is_some()
             })
@@ -3341,11 +3420,14 @@ impl<'s> Mechanics<'s> {
             ("move", Some(way)) => {
                 let destination = self.row("locations", way)?;
                 let state = self.volition_state(character, location)?;
+                // Through the door as the party walks it: into a place laid
+                // out since the door was drawn, onto the room it leads to.
+                let stands = self.entry_from(Some(id(location)), way);
                 self.update(
                     "playthrough_npc_states",
                     id(&state),
                     vec![
-                        ("location_id", Value::from(way)),
+                        ("location_id", Value::from(stands)),
                         ("following", Value::Bool(false)),
                     ],
                 )?;
