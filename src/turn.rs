@@ -799,7 +799,7 @@ impl<'s> Mechanics<'s> {
     /// The move with no model: the row moves and the room stays unwritten.
     fn stand_in(&mut self, destination: i64, understood: Option<String>) -> Result<Report, Error> {
         let from = self.here();
-        let destination = self.way_in(destination);
+        let destination = self.entry_from(from.as_ref().map(id), destination);
         let room = self.row("locations", destination)?;
         self.snapshot_room(Some(&room))?;
         self.on_arrival(&room, from.as_ref())?;
@@ -846,6 +846,78 @@ impl<'s> Mechanics<'s> {
                 int(room, "parent_location_id") == Some(location) && plan::box_of(room).is_some()
             })
             .map_or(location, id)
+    }
+
+    /// Where a walk from `origin` into `destination` stands: the room inside
+    /// `destination` the doorway from `origin` leads to, where laying the
+    /// place out moved that doorway onto one of its rooms (a town moves a
+    /// building's door onto the street it fronts), and [`Mechanics::way_in`]
+    /// otherwise. So the first walk through a door stands where every later
+    /// walk through it does.
+    pub(crate) fn entry_from(&self, origin: Option<i64>, destination: i64) -> i64 {
+        let inside = |room: i64| {
+            room != destination && crate::ways::inside(&self.records, room, destination)
+        };
+        let through = origin
+            .filter(|origin| !inside(*origin) && *origin != destination)
+            .and_then(|origin| {
+                let edges = self.records.select("location_connections", |edge| {
+                    int(edge, "location_id") == Some(origin)
+                });
+                let direct = edges
+                    .iter()
+                    .any(|edge| int(edge, "connected_location_id") == Some(destination));
+                (!direct)
+                    .then(|| {
+                        edges
+                            .iter()
+                            .filter_map(|edge| int(edge, "connected_location_id"))
+                            .filter(|room| inside(*room))
+                            .min()
+                    })
+                    .flatten()
+            });
+        through.unwrap_or_else(|| self.way_in(destination))
+    }
+
+    /// Everybody in this game who walked into a place before it had rooms
+    /// and is still standing in the place itself, now that it has them,
+    /// stood in the room the door they took now leads to, as the party is
+    /// ([`Mechanics::entry_from`]): the room their last walk into it set out
+    /// from leads to, or the place's way in. Nobody is left where the party
+    /// can never go. Returns who was moved, by `playthrough_npc_states` id.
+    pub(crate) fn settle_strays(&mut self) -> Result<Vec<i64>, Error> {
+        let strays: Vec<(i64, i64, i64)> = {
+            let game = self.game();
+            game.own("playthrough_npc_states")
+                .into_iter()
+                .filter_map(|state| {
+                    let place = int(state, "location_id")?;
+                    let who = int(state, "character_id")?;
+                    let walked_from = game
+                        .own("playthrough_volitions")
+                        .into_iter()
+                        .filter(|act| {
+                            int(act, "character_id") == Some(who)
+                                && text(act, "chosen") == Some(&format!("move:{place}"))
+                        })
+                        .max_by_key(|act| id(act))
+                        .and_then(|act| int(act, "location_id"));
+                    let room = self.entry_from(walked_from, place);
+                    (room != place).then_some((id(state), place, room))
+                })
+                .collect()
+        };
+        let mut moved = Vec::new();
+        for (state, _, room) in strays {
+            self.update(
+                "playthrough_npc_states",
+                state,
+                vec![("location_id", Value::from(room))],
+            )?;
+            moved.push(state);
+        }
+        Ok(moved)
     }
 
     /// `Playthrough::Turn#stand_in!`: the followers walk with the party, and
@@ -3198,11 +3270,14 @@ impl<'s> Mechanics<'s> {
             ("move", Some(way)) => {
                 let destination = self.row("locations", way)?;
                 let state = self.volition_state(character, location)?;
+                // Through the door as the party walks it: into a place laid
+                // out since the door was drawn, onto the room it leads to.
+                let stands = self.entry_from(Some(id(location)), way);
                 self.update(
                     "playthrough_npc_states",
                     id(&state),
                     vec![
-                        ("location_id", Value::from(way)),
+                        ("location_id", Value::from(stands)),
                         ("following", Value::Bool(false)),
                     ],
                 )?;
