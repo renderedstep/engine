@@ -468,6 +468,10 @@ fn fitting<'w>(clause: &[String], room: &Room, records: &Records, ways: &'w [Way
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cue {
     Direction(Direction),
+    /// That way, or a stair or a ladder whose way the records do not say:
+    /// two places nobody laid out in storeys or floors are joined by a stair
+    /// that goes down from one of them all the same.
+    Toward(Direction),
     /// A stair: a way out taken by its stairs, or one up or down that is not
     /// climbed.
     Stair,
@@ -485,6 +489,9 @@ impl Cue {
     fn fits(self, way: &Way) -> bool {
         match self {
             Cue::Direction(direction) => way.direction == Some(direction),
+            Cue::Toward(direction) => {
+                way.direction == Some(direction) || (way.direction.is_none() && way.climbs)
+            }
             Cue::Stair => {
                 way.method == TAKING_STAIRS || (way.direction.is_some() && way.method != CLIMBING)
             }
@@ -497,10 +504,12 @@ impl Cue {
         }
     }
 
-    /// The cue with a stair or a ladder read as either.
+    /// The cue with a stair or a ladder read as either, and a way up or down
+    /// as one whose way is not known too.
     fn loosened(self) -> Cue {
         match self {
             Cue::Stair | Cue::Ladder => Cue::Climbs,
+            Cue::Direction(direction) => Cue::Toward(direction),
             other => other,
         }
     }
@@ -659,13 +668,13 @@ pub fn read(records: &Records, room: &Room, line: &str) -> Option<Reading> {
     match fit.as_slice() {
         [one] => Some(Reading::Through(Box::new(one.to.clone()))),
         [] => {
-            // A way down where nothing goes down is the engine's to say;
-            // any other cue that fits nothing is left to the reader.
+            // A way down where nothing goes down, or may, is the engine's to
+            // say; any other cue that fits nothing is left to the reader.
             let direction = cues.cues.iter().find_map(|cue| match cue {
                 Cue::Direction(direction) => Some(*direction),
                 _ => None,
             })?;
-            let none_that_way = !cues.ways.iter().any(|way| way.direction == Some(direction));
+            let none_that_way = !cues.ways.iter().any(|way| Cue::Toward(direction).fits(way));
             none_that_way.then_some(Reading::Nowhere(direction))
         }
         several => Some(Reading::Which(
@@ -969,6 +978,51 @@ mod tests {
             through(13, "go down the stairs").as_deref(),
             Some("The Marsh Kitchen")
         );
+    }
+
+    /// Two places nobody laid out, joined by a stair: neither has a storey
+    /// nor a floor, so which way the stair goes is not on the records.
+    #[test]
+    fn a_stair_whose_way_is_not_known_is_still_the_way_down() {
+        let place = |id: i64, name: &str| json!({"id": id, "name": name, "story_id": 1});
+        let edge = |id: i64, from: i64, to: i64, method: &str| {
+            json!({"id": id, "location_id": from, "connected_location_id": to,
+                   "travel_method": method, "distance": "adjacent", "barrier": "open"})
+        };
+        let records = Records::from_json(&json!({
+            "locations": [
+                place(1, "Location 1"),
+                place(2, "The Sunken Stair"),
+                place(3, "The Gallery"),
+            ],
+            "location_connections": [
+                edge(5, 1, 2, "taking stairs"),
+                edge(6, 1, 3, "walking"),
+                edge(7, 3, 1, "walking"),
+            ],
+        }));
+        let room = room_at(&records, 1);
+        let walked = |line: &str| match read(&records, &room, line) {
+            Some(Reading::Through(record)) => Some(record.label()),
+            _ => None,
+        };
+        for line in [
+            "take the stairs down",
+            "go down",
+            "go up the stairs",
+            "go downstairs",
+        ] {
+            assert_eq!(walked(line).as_deref(), Some("The Sunken Stair"), "{line}");
+        }
+        // A door that is walked through goes neither up nor down, and with
+        // no stair nobody can say there is a way down to be had.
+        let gallery = room_at(&records, 3);
+        assert_eq!(
+            read(&records, &gallery, "go down"),
+            Some(Reading::Nowhere(Direction::Down))
+        );
+        // Where one stair's way is known, the way down is that one.
+        assert_eq!(through(11, "go down").as_deref(), Some("the shelf room"));
     }
 
     fn attempt(kind: &str, item: Option<&str>, connection: Option<&str>) -> Choice {
