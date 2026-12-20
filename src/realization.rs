@@ -226,6 +226,63 @@ impl<'a> Realization<'a> {
             .and_then(|parent| self.records.find("locations", parent))
     }
 
+    /// The place a player walks into through this room: a room laid out of a
+    /// place, not a town's street, with a doorway to somewhere outside it.
+    fn way_into(&self) -> Option<&'a Row> {
+        box_of(self.location)?;
+        let place = self.parent()?;
+        if crate::town::is_town(self.records, id(place)) {
+            return None;
+        }
+        let inside = |room: &Row| {
+            let mut at = Some(id(room));
+            // A parent chain is short; the bound only keeps a looped one finite.
+            for _ in 0..64 {
+                match at {
+                    Some(here) if here == id(place) => return true,
+                    Some(here) => {
+                        at = self
+                            .records
+                            .find("locations", here)
+                            .and_then(|row| int(row, "parent_location_id"));
+                    }
+                    None => return false,
+                }
+            }
+            false
+        };
+        self.exits().iter().any(|far| !inside(far)).then_some(place)
+    }
+
+    /// What the game told the player of the place this room is the way into,
+    /// before they came in: what it promised them on coming in belongs in
+    /// the room they come in by, or the room writer, who sees only this
+    /// room, leaves it out of every room of the place.
+    fn coming_in(&self) -> String {
+        let Some(place) = self.way_into() else {
+            return String::new();
+        };
+        let told: Vec<String> = ["teaser", "description"]
+            .iter()
+            .filter_map(|column| {
+                presence(text(place, column)).map(|value| format!("{column}: {value}"))
+            })
+            .collect();
+        if told.is_empty() {
+            return String::new();
+        }
+        let name = string(place, "name");
+        format!(
+            "\n## Coming Into {name}\n\
+             This room is where a player walks into {name}, and the game has already told\n\
+             them this of it:\n{}\n\
+             What that says a player sees on coming in is here, in this room: write it into\n\
+             the description. Where it gives a size or a shape, this room's own records\n\
+             decide.\n",
+            told.join("\n")
+        )
+    }
+
     /// `Location::RoomName.for`: the place this room is a placeholder of.
     fn naming(&self) -> Option<&'a Row> {
         box_of(self.location)?;
@@ -747,13 +804,14 @@ impl<'a> Realization<'a> {
             );
         }
         format!(
-            "{}\n\n{place}{}{}{}\n## Instructions\n\
+            "{}\n\n{place}{}{}{}{}\n## Instructions\n\
              Write this place out in full.\n\
              - The description is what the player reads on arrival. Address them as \"you\"\n\
              - Describe what is here now, not the history -- the history is the lore\n\
              - Stay consistent with the universe and with the teaser above\n\
              - Respect the stated length of each field{}\n\n{}\n\n{}\n",
             self.story_context(),
+            self.coming_in(),
             self.geometry_facts(),
             self.already_here(),
             self.already_standing(),
@@ -1018,6 +1076,65 @@ mod tests {
             location: &records.table("locations")[0],
             slots,
         }
+    }
+
+    /// The room a player walks into a laid-out place by is told what the
+    /// game already told them of the place, so what it promised them on
+    /// coming in is written into a room; a room further in, a town's
+    /// street and a room standing on its own are told nothing of it.
+    #[test]
+    fn the_room_you_come_in_by_is_told_what_the_place_promised() {
+        let records = Records::from_json(&json!({
+            "locations": [
+                {"id": 1, "story_id": 1, "name": "the lamp street"},
+                {"id": 4, "story_id": 1, "name": "The Shrine of the Many Names",
+                 "width": 12, "depth": 10,
+                 "teaser": "The low stone shrine where the name of every marked one is cut into the wall.",
+                 "description": "The far wall is covered in names cut into the stone."},
+                {"id": 27, "story_id": 1, "name": "The Shrine of the Many Names room 1",
+                 "parent_location_id": 4, "x": 0, "y": 0, "z": 0, "width": 12, "depth": 4},
+                {"id": 28, "story_id": 1, "name": "The Shrine of the Many Names room 2",
+                 "parent_location_id": 4, "x": 0, "y": 4, "z": 0, "width": 12, "depth": 6}
+            ],
+            "location_connections": [
+                {"id": 1, "location_id": 27, "connected_location_id": 1},
+                {"id": 2, "location_id": 27, "connected_location_id": 28},
+                {"id": 3, "location_id": 28, "connected_location_id": 27}
+            ],
+        }));
+        let at = |room: i64| Realization {
+            records: &records,
+            location: records.find("locations", room).unwrap(),
+            slots: Vec::new(),
+        };
+        assert_eq!(
+            at(27).coming_in(),
+            "\n## Coming Into The Shrine of the Many Names\n\
+                 This room is where a player walks into The Shrine of the Many Names, and the game has already told\n\
+                 them this of it:\n\
+                 teaser: The low stone shrine where the name of every marked one is cut into the wall.\n\
+                 description: The far wall is covered in names cut into the stone.\n\
+                 What that says a player sees on coming in is here, in this room: write it into\n\
+                 the description. Where it gives a size or a shape, this room's own records\n\
+                 decide.\n"
+        );
+        assert_eq!(at(28).coming_in(), "", "a room further in");
+        assert_eq!(at(1).coming_in(), "", "a room standing on its own");
+
+        let mut town = records.clone();
+        town.push(
+            "towns",
+            json!({"id": 1, "location_id": 4})
+                .as_object()
+                .cloned()
+                .unwrap(),
+        );
+        let street = Realization {
+            records: &town,
+            location: town.find("locations", 27).unwrap(),
+            slots: Vec::new(),
+        };
+        assert_eq!(street.coming_in(), "", "a town's street");
     }
 
     /// A room nobody stands in is told nothing new, and nobody is the
