@@ -1,6 +1,7 @@
 vectors/*.json -text
 data/**/*.yml -text
 tests/fixtures/*.json -text
+tests/fixtures/shape-*.txt -text
 parity/** -text
 src/store/shape.txt -text
 sim/** -text
