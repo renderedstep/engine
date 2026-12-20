@@ -19,7 +19,7 @@ steps:
       content: Bell answers you over her shoulder, keys turning in her hand.
   expect:
     changed: true
-    volitions: 1
+    volitions: 0
 - id: the-engine-answers-in-its-own-words
   type: "/talk Bell"
   browser:
@@ -38,6 +38,18 @@ steps:
       unavailable: true
   expect:
     changed: true
+    volitions: 0
+- id: she-acts-while-the-engine-answers
+  type: "/examine quarter receipt"
+  browser:
+    token: look
+    replies:
+    - purpose: narration
+      unavailable: true
+  expect:
+    changed: true
+    volitions: 1
+    here: []
 - id: follow-her-up
   type: "/move The Landing"
   browser:
@@ -70,3 +82,5 @@ steps:
       prompt_includes:
       - 'Also on this turn, recorded by the game, and to be told: Bell picked up quarter
         receipt'
+  expect:
+    location: The Landing (realized)

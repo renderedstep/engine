@@ -66,7 +66,7 @@
         "blows": 0,
         "hazards": 0,
         "quest": {},
-        "volitions": 2,
+        "volitions": 1,
         "acts": 1,
         "ending": "none",
         "ending_words": null,
@@ -168,7 +168,12 @@
             "detail": "stub"
           }
         ],
-        "here": [],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "brass tally"
+          }
+        ],
         "carrying": [
           {
             "id": 1000000003,
@@ -209,8 +214,8 @@
         "blows": 0,
         "hazards": 0,
         "quest": {},
-        "volitions": 2,
-        "acts": 1,
+        "volitions": 1,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 0,
@@ -237,7 +242,12 @@
             "detail": "stub"
           }
         ],
-        "here": [],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "brass tally"
+          }
+        ],
         "carrying": [
           {
             "id": 1000000003,
@@ -306,7 +316,12 @@
             "detail": "stub"
           }
         ],
-        "here": [],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "brass tally"
+          }
+        ],
         "carrying": [
           {
             "id": 1000000003,
