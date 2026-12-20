@@ -92,9 +92,20 @@ fn quiet_office() -> (Engine, i64) {
 /// The label System One is offered `token` under, for Bell in the office:
 /// with the party there, or, on a move, already in `leaving_for`.
 fn label(engine: &Engine, playthrough: i64, token: &str, leaving_for: Option<i64>) -> String {
+    label_in(engine, playthrough, OFFICE, token, leaving_for)
+}
+
+/// [`label`], for Bell standing in `room`.
+fn label_in(
+    engine: &Engine,
+    playthrough: i64,
+    room: i64,
+    token: &str,
+    leaving_for: Option<i64>,
+) -> String {
     let records = engine.store().load().unwrap();
     let game = Game::new(&records, playthrough);
-    let (bell, office) = (game.character(BELL), game.location(OFFICE));
+    let (bell, office) = (game.character(BELL), game.location(room));
     let offered = match leaving_for {
         Some(party) => volition::leaving_choices(&game, bell, office, party),
         None => volition::choices(&game, bell, office),
@@ -166,8 +177,9 @@ fn receipt(engine: &Engine, playthrough: i64) -> i64 {
 /// The owner's climb to the loft with his mother following: Bell climbs to
 /// the landing behind the player on the same line. She is asked before the
 /// arrival is written, with the player already gone (nothing to hand over,
-/// nobody to go along with), and the arrival writer is told she is there
-/// and that she came in after the player.
+/// nobody to go along with), and the arrival writer is told she came in
+/// after the player, and only that: she is not among the people already
+/// here.
 #[test]
 fn somebody_walking_in_behind_the_player_is_told_after_the_arrival() {
     let (mut engine, playthrough) = quiet_office();
@@ -187,11 +199,12 @@ fn somebody_walking_in_behind_the_player_is_told_after_the_arrival() {
                     "summary": "Wick climbs to the landing; Bell follows.",
                 },
                 "prompt_includes": [
-                    "## Who Is Here\nWick (Wick), Townsfolk -- the player, the one arriving\nBell (Bell), Townsfolk\n",
-                    "Also here: Bell. Nobody else is alive here.",
+                    "## Who Is Here\nWick (Wick), Townsfolk -- the player, the one arriving\n\n",
+                    "\nNobody else is alive here.\n",
                     ONE_EXCEPTION,
                     AFTER_YOU,
                 ],
+                "prompt_excludes": ["Bell (Bell)", "Also here: Bell"],
             })),
         ],
     );
@@ -342,3 +355,177 @@ fn a_move_resumed_after_its_acts_tells_the_same_acts() {
     );
     assert_eq!(acts(&engine), [(walk, "applied".into(), scene)]);
 }
+
+/// The arrival writer's request among what a line sent: its prompt.
+fn arrival_prompt(sent: &[Value]) -> String {
+    let request = sent
+        .iter()
+        .find(|request| {
+            request["user"]
+                .as_str()
+                .is_some_and(|user| user.contains("## Who Is Here"))
+        })
+        .unwrap_or_else(|| panic!("an arrival request among {sent:?}"));
+    request["user"].as_str().unwrap().to_string()
+}
+
+/// The playtest's ladder, on the clerk's stair: up to the landing with Bell
+/// behind the player, back down to the office, and up again, Bell following
+/// each time. Coming back into a room the player left her in, she was not
+/// there as the player came in, and walks in after: the arrival writer is
+/// told that once, under "After You Come In", and never that she is
+/// already here or that she is no longer here.
+#[test]
+fn somebody_following_up_and_down_is_told_only_walking_in_after() {
+    let (mut engine, playthrough) = quiet_office();
+    let climb = |engine: &mut Engine, from: i64, to: i64, line: &str, token: &str| {
+        let act = label_in(engine, playthrough, from, &format!("move:{to}"), Some(to));
+        let (sent, _) = submit(
+            engine,
+            playthrough,
+            line,
+            token,
+            vec![
+                picks(&act),
+                reply(json!({
+                    "purpose": "arrival",
+                    "content": {
+                        "description": "You come in.",
+                        "summary": "Wick goes.",
+                    },
+                })),
+            ],
+        );
+        arrival_prompt(&sent)
+    };
+    climb(&mut engine, OFFICE, LANDING, "/move The Landing", "up");
+    for (prompt, from, to) in [
+        (
+            climb(
+                &mut engine,
+                LANDING,
+                OFFICE,
+                "/move The Records Office",
+                "down",
+            ),
+            "The Landing",
+            "The Records Office",
+        ),
+        (
+            climb(
+                &mut engine,
+                OFFICE,
+                LANDING,
+                "/move The Landing",
+                "up again",
+            ),
+            "The Records Office",
+            "The Landing",
+        ),
+    ] {
+        for told in [
+            "## Who Is Here\nWick (Wick), Townsfolk -- the player, the one arriving\n\n",
+            "\nNobody else is alive here.\n",
+            "## Since You Were Last Here\n\
+             The game kept what the player saw here when they last left, and compared\n\
+             it with what is here now. Nothing the player saw has changed.\n",
+            ONE_EXCEPTION,
+            &format!("Bell walked out of {from} to {to} and is no longer in {from}.\n"),
+        ] {
+            assert!(prompt.contains(told), "{told:?} is told in:\n{prompt}");
+        }
+        for untold in [
+            "Bell (Bell)",
+            "Also here: Bell",
+            "Bell is no longer here",
+            "Bell is here now",
+        ] {
+            assert!(
+                !prompt.contains(untold),
+                "{untold:?} is not told in:\n{prompt}"
+            );
+        }
+        let room = &prompt[prompt.find("## Who Is Here").unwrap()..];
+        assert_eq!(
+            room.matches("Bell").count(),
+            1,
+            "one line tells her:\n{prompt}"
+        );
+    }
+}
+
+/// A return nobody walks in behind: up to the landing while Bell stays at
+/// her desk, and back down to her. The arrival writer is told her as here
+/// and nothing changed, word for word as before walk-ins were held out.
+#[test]
+fn a_return_nobody_walks_in_behind_is_told_as_it_always_was() {
+    let (mut engine, playthrough) = quiet_office();
+    let stay = label(&engine, playthrough, volition::WAIT, Some(LANDING));
+    let arrived = || {
+        reply(json!({
+            "purpose": "arrival",
+            "content": { "description": "You come in.", "summary": "Wick goes." },
+        }))
+    };
+    submit(
+        &mut engine,
+        playthrough,
+        "/move The Landing",
+        "up",
+        vec![picks(&stay), arrived()],
+    );
+    let (sent, _) = submit(
+        &mut engine,
+        playthrough,
+        "/move The Records Office",
+        "down",
+        vec![arrived()],
+    );
+    let prompt = arrival_prompt(&sent);
+    assert_eq!(
+        &prompt[prompt.find("## Who Is Here").unwrap()..],
+        RETURN_NOBODY_WALKS_IN,
+    );
+}
+
+/// The arrival prompt of [`a_return_nobody_walks_in_behind_is_told_as_it_always_was`]
+/// from its people on, as the engine wrote it before walk-ins were held out.
+const RETURN_NOBODY_WALKS_IN: &str = r#"## Who Is Here
+Wick (Wick), Townsfolk -- the player, the one arriving
+Bell (Bell), Townsfolk
+
+## Just Before This
+The player has come from The Landing. Wick goes.
+
+## Instructions
+- The player has stood here before. They were last here 2 minutes ago
+- Narrate coming back, not finding. They already know what this place
+  is, so write recognition. Do not introduce it to them again
+- What has changed since they were last here is under "Since You Were
+  Last Here" below. Nothing else has changed: do not invent a change
+- Address the player as "you", in the present tense
+- One paragraph. Do not re-describe the place item by item -- the
+  description above is already what is here, and your job is the moment
+  of coming into it
+- Anyone listed above is here; write them as already present, not as
+  arriving. Do not add a person who is not on that list
+- Do not name a way out that is not on the list above
+- Respect the stated length of each field
+
+## Current State On Arrival
+The place description is the world's original account. These current records
+take precedence over its claims about people, items and wounds. Narrate the
+recorded crossing result as part of this arrival.
+You are unhurt.
+Also here: Bell. Nobody else is alive here.
+Lying here: quarter receipt.
+You are carrying: nothing.
+
+## Since You Were Last Here
+The game kept what the player saw here when they last left, and compared
+it with what is here now. Nothing the player saw has changed.
+
+## As You Come In
+These people reacted to your arrival, recorded by the game. Narrate each as part of this arrival, in the order given. Anyone below who walked out is seen leaving as you come in; add nobody else. Nothing anyone says changes what is recorded above.
+Bell spoke up unasked and told Wick to leave The Records Office. Nobody moved.
+"#;
