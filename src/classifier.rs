@@ -186,9 +186,16 @@ pub fn read_locally(room: &Room, typed: &str, reader: &mut dyn Reader) -> Readin
             ..unread(Unread::ReaderDown, LOCAL_DOWN, presence, two_name)
         };
     };
+    // A physical attempt the line names nothing of is not what it asked
+    // for, however sure the reader was: it is asked about like any unsure
+    // pick, and never played ([`crate::ways::names_attempt`]).
+    let unnamed = intent
+        .physical
+        .as_ref()
+        .is_some_and(|choice| !crate::ways::names_attempt(choice, typed));
     // A reach for nothing and a second name are refused in their own words
     // already, each with what the line could have meant.
-    let unsure = outcome.confidence.is_some_and(|c| !c.sure())
+    let unsure = (outcome.confidence.is_some_and(|c| !c.sure()) || unnamed)
         && !intent.reached_for_nothing()
         && !intent.named_more_than_one();
     if unsure {
