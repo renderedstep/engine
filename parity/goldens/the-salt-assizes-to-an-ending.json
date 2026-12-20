@@ -213,7 +213,12 @@
             "name": "oilskin"
           }
         ],
-        "present": [],
+        "present": [
+          {
+            "id": 1000000003,
+            "name": "Neb Halloran"
+          }
+        ],
         "foes": [],
         "inscription": [
           {
@@ -223,7 +228,9 @@
           }
         ],
         "hp": 17,
-        "hp_of": {},
+        "hp_of": {
+          "Neb Halloran": 10
+        },
         "abilities": {
           "strength": 13,
           "dexterity": 10,
@@ -236,7 +243,7 @@
         "offers": null,
         "understood": "talk -> Neb Halloran",
         "resolved_by": "grammar",
-        "note": "someone here: Neb Halloran walked out of The Tide Post to The Causeway Court and is no longer in The Tide Post.\nthe story: Get the knotted cord Neb has been keeping since the ebb, the water's own count.",
+        "note": "the story: Get the knotted cord Neb has been keeping since the ebb, the water's own count.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -245,8 +252,8 @@
           "2": "reached",
           "3": "bound"
         },
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 0,
@@ -302,7 +309,12 @@
             "name": "oilskin"
           }
         ],
-        "present": [],
+        "present": [
+          {
+            "id": 1000000003,
+            "name": "Neb Halloran"
+          }
+        ],
         "foes": [],
         "inscription": [
           {
@@ -312,7 +324,9 @@
           }
         ],
         "hp": 17,
-        "hp_of": {},
+        "hp_of": {
+          "Neb Halloran": 10
+        },
         "abilities": {
           "strength": 13,
           "dexterity": 10,
@@ -325,7 +339,7 @@
         "offers": null,
         "understood": "move -> The Causeway Court",
         "resolved_by": "grammar",
-        "note": "someone here: Neb Halloran walked out of The Causeway Court to The Vestry Hulk and is no longer in The Causeway Court.",
+        "note": "someone here: Neb Halloran walked out of The Tide Post to The Causeway Court and is no longer in The Tide Post.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -413,7 +427,7 @@
         "offers": null,
         "understood": "take -> Assize hand-bell",
         "resolved_by": "grammar",
-        "note": "the story: Take the hand-bell off its hook and ring the court up on the true figure.\nthe story can end here (/end): You ring the court up on the water's own figure, with Neb's cord for the count and nobody's chalk for the hour. Justicar Brace hears him with the stain band still dry above his head, and the seventy minutes go into the record as what they were -- somebody's hand, and not the sea's.",
+        "note": "someone here: Neb Halloran walked out of The Causeway Court to The Tide Post and is no longer in The Causeway Court.\nthe story: Take the hand-bell off its hook and ring the court up on the true figure.\nthe story can end here (/end): You ring the court up on the water's own figure, with Neb's cord for the count and nobody's chalk for the hour. Justicar Brace hears him with the stain band still dry above his head, and the seventy minutes go into the record as what they were -- somebody's hand, and not the sea's.",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -422,8 +436,8 @@
           "2": "reached",
           "3": "reached"
         },
-        "volitions": 0,
-        "acts": 0,
+        "volitions": 1,
+        "acts": 1,
         "ending": "none",
         "ending_words": null,
         "scheduled": 0,

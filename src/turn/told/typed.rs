@@ -22,11 +22,22 @@ impl Turn<'_, '_> {
     /// System One's judgment of `asked` in `location`, filed under
     /// `purpose`, or none when System One is off or nobody is asked anything.
     fn judged(&mut self, asked: &[Asked], location: &Row, purpose: &str) -> Option<Judgment> {
+        let line = self.line.clone();
+        self.judged_as(asked, location, purpose, line.as_deref())
+    }
+
+    /// [`Turn::judged`], with `action` as what the player did.
+    fn judged_as(
+        &mut self,
+        asked: &[Asked],
+        location: &Row,
+        purpose: &str,
+        action: Option<&str>,
+    ) -> Option<Judgment> {
         if asked.is_empty() || !self.models.system_one() {
             return None;
         }
-        let request =
-            volition::typed_request(&self.m.game(), asked, location, self.line.as_deref());
+        let request = volition::typed_request(&self.m.game(), asked, location, action);
         let questions = &request["questions"];
         if questions.as_object().is_none_or(|map| map.is_empty()) {
             return None;
@@ -83,9 +94,13 @@ impl Turn<'_, '_> {
     }
 
     /// The typed judgment of how the people in the room the party walks
-    /// into react to it, before the reactions step writes them.
+    /// into react to it, before the reactions step writes them. They are
+    /// told what they see, the party walking in, and not the line the player
+    /// typed: a line names where the player means to go, and was read as
+    /// where the people there should go too.
     pub(super) fn judged_reactions(&mut self, destination: &Row) -> Option<Judgment> {
         let asked = self.m.arrival_asked(destination);
-        self.judged(&asked, destination, VOLITION_REACTIONS)
+        let seen = volition::walked_in(&self.m.game());
+        self.judged_as(&asked, destination, VOLITION_REACTIONS, Some(&seen))
     }
 }

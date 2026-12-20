@@ -493,6 +493,7 @@ impl<'s, 'm> Turn<'s, 'm> {
     /// `#play_serially`.
     fn play_serially(&mut self, command: &str) -> Result<Played, Error> {
         self.m.spoke.clear();
+        self.m.answered = None;
         self.m.reactions.clear();
         self.origin = None;
         self.settled.clear();

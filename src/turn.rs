@@ -289,6 +289,9 @@ pub struct Mechanics<'s> {
     concluded: Option<Concluded>,
     /// Who spoke up unasked on this line, and so takes no act on it.
     spoke: Vec<i64>,
+    /// Who the player talked to on this line: their answer carried the one
+    /// act the exchange offered them, so they take no other act on it.
+    answered: Option<i64>,
     /// The volitions the people in the room the party walked into on this
     /// line wrote as it came in: its reactions, which its arrival tells.
     /// Whoever wrote one takes no act on the line either.
@@ -379,6 +382,7 @@ impl<'s> Mechanics<'s> {
             decided: false,
             concluded: None,
             spoke: Vec::new(),
+            answered: None,
             reactions: Vec::new(),
             arriving: None,
             leaving_for: None,
@@ -499,6 +503,7 @@ impl<'s> Mechanics<'s> {
     pub fn run(&mut self, command: &str) -> Result<Report, Error> {
         self.engine_refused = false;
         self.spoke.clear();
+        self.answered = None;
         self.reactions.clear();
         if self.over() {
             let refusal = self.over_refusal(command);
@@ -1710,6 +1715,7 @@ impl<'s> Mechanics<'s> {
         let person = self.row("characters", character)?;
         if let Some(decision) = self.decision.clone() {
             self.decided = true;
+            self.answered = Some(character);
             return self.decide_for(&person, &decision, understood);
         }
         Ok(Report::refuse(
@@ -3136,8 +3142,8 @@ impl<'s> Mechanics<'s> {
     /// what [`Mechanics::volition_cast`] named, the act System One chose
     /// replaces the die's wherever it read the person pressured enough, and
     /// a failed one leaves every act to the die, saying why on each row.
-    /// Whoever spoke up on this line, or reacted to the party walking in,
-    /// has made their one choice for it already.
+    /// Whoever spoke up on this line, answered the player on it, or reacted
+    /// to the party walking in, has made their one choice for it already.
     fn volitions(
         &mut self,
         location: Option<&Row>,
@@ -3195,6 +3201,7 @@ impl<'s> Mechanics<'s> {
                     && !fighting.contains(&id(who))
                     && !following.contains(&id(who))
                     && !self.spoke.contains(&id(who))
+                    && self.answered != Some(id(who))
                     && !reacted.contains(&id(who))
                     && weights_for(text(who, "desire_pursuit")).is_some()
             })

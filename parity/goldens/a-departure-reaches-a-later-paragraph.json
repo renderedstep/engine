@@ -20,7 +20,12 @@
             "detail": "realized"
           }
         ],
-        "here": [],
+        "here": [
+          {
+            "id": 1000000002,
+            "name": "quarter receipt"
+          }
+        ],
         "carrying": [],
         "present": [
           {
@@ -51,8 +56,8 @@
         "blows": 0,
         "hazards": 0,
         "quest": {},
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 0,
@@ -62,9 +67,9 @@
       }
     },
     {
-      "step": "step 2 she-leaves-after-the-second-answer",
+      "step": "step 2 she-leaves-while-the-engine-answers",
       "player": "first",
-      "typed": "/talk Bell",
+      "typed": "/examine quarter receipt",
       "dump": {
         "location": {
           "id": 1000000001,
@@ -79,7 +84,12 @@
             "detail": "realized"
           }
         ],
-        "here": [],
+        "here": [
+          {
+            "id": 1000000002,
+            "name": "quarter receipt"
+          }
+        ],
         "carrying": [],
         "present": [],
         "foes": [],
@@ -96,7 +106,7 @@
         "change": "The browser turn completed.",
         "refused": false,
         "offers": null,
-        "understood": "talk -> Bell",
+        "understood": "examine -> quarter receipt",
         "resolved_by": "grammar",
         "note": "again: completed",
         "drifts": 0,
@@ -109,12 +119,69 @@
         "ending_words": null,
         "scheduled": 0,
         "fired": 0,
-        "elapsed_minutes": 10.0,
+        "elapsed_minutes": 5.0,
         "shown": null
       }
     },
     {
-      "step": "step 3 follow-her-up",
+      "step": "step 3 the-engine-answers-again",
+      "player": "first",
+      "typed": "/examine quarter receipt",
+      "dump": {
+        "location": {
+          "id": 1000000001,
+          "name": "The Records Office",
+          "detail": "realized"
+        },
+        "storey": null,
+        "exits": [
+          {
+            "id": 1000000002,
+            "name": "The Landing",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000002,
+            "name": "quarter receipt"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 53,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "examine -> quarter receipt",
+        "resolved_by": "grammar",
+        "note": "still: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 5.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 follow-her-up",
       "player": "first",
       "typed": "/move The Landing",
       "dump": {
@@ -173,7 +240,7 @@
       }
     },
     {
-      "step": "step 4 the-departure-is-told-here",
+      "step": "step 5 the-departure-is-told-here",
       "player": "first",
       "typed": "/talk Bell",
       "dump": {
@@ -192,11 +259,18 @@
         ],
         "here": [],
         "carrying": [],
-        "present": [],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Bell"
+          }
+        ],
         "foes": [],
         "inscription": [],
         "hp": 53,
-        "hp_of": {},
+        "hp_of": {
+          "Bell": 53
+        },
         "abilities": {
           "strength": 12,
           "dexterity": 12,
@@ -214,8 +288,8 @@
         "blows": 0,
         "hazards": 0,
         "quest": {},
-        "volitions": 1,
-        "acts": 1,
+        "volitions": 0,
+        "acts": 0,
         "ending": "none",
         "ending_words": null,
         "scheduled": 0,
