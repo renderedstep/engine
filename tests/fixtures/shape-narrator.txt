@@ -1,0 +1,3 @@
+This is an L-shaped room.
+It is on storey 0 of The Old House; storey 0 is the ground floor.
+Its ways out: a door in the east wall, to The Back Room. Those are every way out of this room, and no other wall of it holds a door.

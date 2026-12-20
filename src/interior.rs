@@ -69,6 +69,26 @@ pub struct Room {
     pub density: Option<String>,
 }
 
+impl Room {
+    /// The stub's measured description, before the room writer is called.
+    pub fn teaser(&self, place: &str) -> String {
+        if let Some(shape) = &self.floor_shape {
+            let region = crate::region::Region::new(self.bounds, Some(shape.clone()))
+                .expect("validated layout floor");
+            if let Some((article, name)) = region.shape_words() {
+                return format!(
+                    "A room inside {place}, with {article} {name} floor occupying {} square paces on storey {}.",
+                    region.area(), self.bounds.z
+                );
+            }
+        }
+        format!(
+            "A room inside {place}, {} by {} paces on storey {}.",
+            self.bounds.width, self.bounds.depth, self.bounds.z
+        )
+    }
+}
+
 /// One doorway row, by room index, in the order the rows would be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Edge {

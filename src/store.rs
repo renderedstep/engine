@@ -102,7 +102,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// safe and the marker on a thing a floor left (migration 20261031150000),
 /// which read as none, not safe and no supply; and the other names a person
 /// is called by (`characters.called`, a JSON array of strings in a text
-/// column), which reads as none. [`shape`] leaves them out,
+/// column), which reads as none; and nullable floor shapes plus the story's
+/// opt-in layout profile (`region`, `shape_layout`), which read as legacy
+/// rectangles when absent. [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
 pub const OPTIONAL_COLUMNS: &[&str] = &[

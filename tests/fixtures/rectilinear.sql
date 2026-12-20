@@ -9,6 +9,8 @@ VALUES (1000000004, 'The Old House', 1000000001, 8, 8, '2026-12-19 00:00:00', '2
 UPDATE locations SET parent_location_id=1000000004, x=0, y=0, z=0, width=8, depth=8
 WHERE id IN (1000000001,1000000002,1000000003);
 UPDATE locations SET name='The Crooked Hall',
+  description='A bare stone hall bends around the back room.',
+  teaser='A room inside The Old House, with an L-shaped floor occupying 44 square paces on storey 0.',
   floor_shape='{"version":1,"type":"orthogonal_polygon","vertices":[[0,0],[8,0],[8,3],[4,3],[4,8],[0,8]]}'
 WHERE id=1000000001;
 UPDATE locations SET name='The Back Room', x=4, y=3, width=4, depth=5 WHERE id=1000000002;

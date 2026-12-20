@@ -1405,10 +1405,7 @@ impl Turn<'_, '_> {
         let mut rooms = Vec::new();
         for (index, room) in layout.rooms.iter().enumerate() {
             let bounds = room.bounds;
-            let teaser = format!(
-                "A room inside {name}, {} by {} paces on storey {}.",
-                bounds.width, bounds.depth, bounds.z
-            );
+            let teaser = room.teaser(&name);
             let mut values = vec![
                 ("story_id", Value::from(story)),
                 ("name", Value::from(room.name.as_str())),

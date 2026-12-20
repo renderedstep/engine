@@ -163,6 +163,37 @@ impl Region {
     pub fn shape(&self) -> Option<&FloorShape> {
         self.shape.as_ref()
     }
+
+    /// Closed geometry-derived vocabulary, never inferred from saved prose.
+    /// An explicit four-vertex polygon is still a rectangle.
+    pub fn shape_words(&self) -> Option<(&'static str, &'static str)> {
+        let vertices = &self.shape.as_ref()?.vertices;
+        match vertices.len() {
+            4 => None,
+            6 => Some(("an", "L-shaped")),
+            8 => {
+                let reflex: Vec<usize> = (0..8)
+                    .filter(|&i| {
+                        let (a, b, c) = (vertices[(i + 7) % 8], vertices[i], vertices[(i + 1) % 8]);
+                        i128::from(b[0] - a[0]) * i128::from(c[1] - b[1])
+                            - i128::from(b[1] - a[1]) * i128::from(c[0] - b[0])
+                            < 0
+                    })
+                    .collect();
+                let [a, b] = reflex.as_slice() else {
+                    unreachable!("simple eight-vertex ring")
+                };
+                let aligned =
+                    vertices[*a][0] == vertices[*b][0] || vertices[*a][1] == vertices[*b][1];
+                if aligned && matches!(b - a, 3 | 5) {
+                    Some(("a", "T-shaped"))
+                } else {
+                    Some(("a", "stepped"))
+                }
+            }
+            _ => Some(("a", "stepped")),
+        }
+    }
     pub fn to_json(&self) -> Value {
         serde_json::to_value(&self.shape).expect("floor shape")
     }
@@ -370,7 +401,7 @@ impl Region {
     /// Uniform placement over occupied cells, with no rejection draws. Null
     /// shapes retain the old x-then-y draw sequence exactly.
     pub fn sample(&self, rng: &mut crate::random::Random) -> Spot {
-        if self.shape.is_none() {
+        if self.shape_words().is_none() {
             return crate::spot::inside(&self.bounds, rng);
         }
         let mut n = crate::roll::one_of(self.area() as usize, rng) as i64;
