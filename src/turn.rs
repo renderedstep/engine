@@ -1291,9 +1291,10 @@ impl<'s> Mechanics<'s> {
                     if int(&here, "parent_location_id") != int(&other, "parent_location_id") {
                         None
                     } else {
-                        crate::region::Region::of(&here).expect("validated floor shape")
+                        crate::region::Region::of(&here)
+                            .expect("validated floor shape")
                             .zip(crate::region::Region::of(&other).expect("validated floor shape"))
-                            .and_then(|(a,b)| a.beside_door(&b, from))
+                            .and_then(|(a, b)| a.beside_door(&b, from))
                             .map(|beside| (beside, 1))
                     }
                 } else {
@@ -1315,9 +1316,13 @@ impl<'s> Mechanics<'s> {
         let landing = reach.short().then(|| {
             let landing = spot::along(from, to, range);
             if crate::region::shaped(&here) {
-                crate::region::Region::of(&here).expect("validated floor shape")
-                    .expect("placed room").clamp(landing)
-            } else { landing }
+                crate::region::Region::of(&here)
+                    .expect("validated floor shape")
+                    .expect("placed room")
+                    .clamp(landing)
+            } else {
+                landing
+            }
         });
         Ok((reach, landing))
     }
@@ -1333,9 +1338,12 @@ impl<'s> Mechanics<'s> {
         }
         .filter(|spot| {
             if crate::region::shaped(here) {
-                crate::region::Region::of(here).expect("validated floor shape")
+                crate::region::Region::of(here)
+                    .expect("validated floor shape")
                     .is_some_and(|r| r.contains(*spot))
-            } else { room.contains(*spot) }
+            } else {
+                room.contains(*spot)
+            }
         });
         kept.unwrap_or_else(|| {
             spot::on_floor(

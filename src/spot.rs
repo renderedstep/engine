@@ -40,8 +40,16 @@ pub fn place(
 
 /// Placement on occupied floor; the null-shape branch uses exactly the old
 /// two draws. Invalid shaped records are rejected, never read as rectangles.
-pub fn on_floor(story_id: i64, room: &crate::records::Row, record: Record, game: Option<Game>) -> Option<Spot> {
-    if room.get("floor_shape").is_none_or(serde_json::Value::is_null) {
+pub fn on_floor(
+    story_id: i64,
+    room: &crate::records::Row,
+    record: Record,
+    game: Option<Game>,
+) -> Option<Spot> {
+    if room
+        .get("floor_shape")
+        .is_none_or(serde_json::Value::is_null)
+    {
         return place(story_id, crate::plan::box_of(room).as_ref(), record, game);
     }
     let region = crate::region::Region::of(room).expect("validated floor shape")?;

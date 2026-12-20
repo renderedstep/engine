@@ -605,9 +605,9 @@ impl Store {
     pub fn load(&self) -> Result<Records, Error> {
         let records = self.load_for_geometry_doctor()?;
         for room in records.select("locations", crate::region::shaped) {
-            crate::region::Region::of(room).map_err(|why| Error::Database(format!(
-                "locations {}: {why}", crate::records::id(room)
-            )))?;
+            crate::region::Region::of(room).map_err(|why| {
+                Error::Database(format!("locations {}: {why}", crate::records::id(room)))
+            })?;
         }
         Ok(records)
     }
@@ -664,8 +664,15 @@ impl Store {
     /// Inserts a row, stamping `created_at` and `updated_at` where the table
     /// has them, and returns it as it now stands, id and defaults included.
     pub fn insert(&self, table: &str, values: &[(&str, Value)]) -> Result<Row, Error> {
-        if table == "locations" && values.iter().any(|(key,value)| *key == "floor_shape" && !value.is_null()) {
-            let row = values.iter().map(|(key,value)| (key.to_string(),value.clone())).collect();
+        if table == "locations"
+            && values
+                .iter()
+                .any(|(key, value)| *key == "floor_shape" && !value.is_null())
+        {
+            let row = values
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.clone()))
+                .collect();
             crate::region::Region::of(&row).map_err(Error::Database)?;
         }
         let columns = self.columns(table)?;
