@@ -1411,7 +1411,10 @@ impl<'s, 'm> Turn<'s, 'm> {
         self.commit(revisit::LEFT, |turn| Ok(revisit::Seen::of(&turn.m.game())))?;
         let mut realizers = Vec::new();
         realizers.extend(self.realize(destination)?);
-        let entry = self.m.way_in(destination);
+        // Through the door walked: laying the place out may have moved it
+        // onto one of its rooms, and the walk stands where it now leads.
+        let origin = self.m.here().map(|room| id(&room));
+        let entry = self.m.entry_from(origin, destination);
         if entry != destination {
             realizers.extend(self.realize(entry)?);
         }
@@ -1423,6 +1426,9 @@ impl<'s, 'm> Turn<'s, 'm> {
                 string(&room, "name")
             )));
         }
+        // Whoever walked into a place before it had rooms stands in the room
+        // their door now leads to, before anybody is counted as here.
+        self.commit("strays", |turn| turn.m.settle_strays())?;
 
         self.commit("destination_snapshot", |turn| {
             turn.m.snapshot_room(Some(&room))
