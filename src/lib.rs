@@ -60,6 +60,7 @@ pub mod noticed;
 pub mod outcome;
 pub mod parameters;
 pub mod parity;
+pub mod perception;
 pub mod physics;
 pub mod plan;
 pub mod playthrough;

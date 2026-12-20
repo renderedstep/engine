@@ -126,6 +126,10 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column characters.called text pk=0",
     "column locations.floor_shape json pk=0",
     "column stories.layout_profile varchar pk=0",
+    "column stories.perception_profile varchar pk=0",
+    "column stories.starting_stance json pk=0",
+    "column playthroughs.perception_profile varchar pk=0",
+    "column playthroughs.perception_state json pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor

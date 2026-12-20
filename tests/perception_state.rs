@@ -1,0 +1,186 @@
+use renderedstep_engine::perception::state::{self, Kind, Observation, Position, State};
+use renderedstep_engine::perception::view::{Knowledge, View};
+use renderedstep_engine::perception::{Heading, Stance};
+use renderedstep_engine::playthrough::Game;
+use renderedstep_engine::records::Records;
+use serde_json::json;
+
+fn fixture() -> Records {
+    Records::from_json(&json!({
+        "stories":[{"id":1,"perception_profile":"walls_v1","starting_stance":{"room":1,"x":7,"y":1,"heading":"west"}}],
+        "playthroughs":[{"id":1,"story_id":1,"character_id":1,"current_location_id":1}],
+        "locations":[
+            {"id":1,"story_id":1,"name":"The Crooked Hall","parent_location_id":3,"x":0,"y":0,"z":0,"width":8,"depth":8,"floor_shape":{"version":1,"type":"orthogonal_polygon","vertices":[[0,0],[8,0],[8,3],[4,3],[4,8],[0,8]]}},
+            {"id":2,"story_id":1,"name":"The Back Room","parent_location_id":3,"x":4,"y":3,"z":0,"width":4,"depth":5},
+            {"id":3,"story_id":1,"name":"The Old House"}],
+        "location_connections":[{"id":1,"location_id":1,"connected_location_id":2},{"id":2,"location_id":2,"connected_location_id":1}],
+        "characters":[
+            {"id":1,"story_id":1,"fullname":"Player","is_protagonist":true,"location_id":1},
+            {"id":2,"story_id":1,"fullname":"Maren","location_id":1,"x":6,"y":1},
+            {"id":3,"story_id":1,"fullname":"Rowe","location_id":1,"x":1,"y":5}],
+        "items":[
+            {"id":1,"playthrough_id":1,"name":"brass lamp","location_id":1,"x":5,"y":1,"disposition":"intact"},
+            {"id":2,"playthrough_id":1,"name":"green bag","location_id":1,"x":2,"y":5,"disposition":"intact"}]
+    }))
+}
+fn initial(r: &Records) -> State {
+    State::for_new_game(r, r.find("stories", 1).unwrap(), Some(1))
+        .unwrap()
+        .unwrap()
+}
+fn view(r: &Records, s: &State) -> View {
+    View::compute(&Game::new(r, 1), s, r.find("locations", 1).unwrap())
+}
+
+#[test]
+fn no_legacy_backfill_and_new_game_is_an_explicit_copy() {
+    let mut r = fixture();
+    assert_eq!(State::read(r.find("playthroughs", 1).unwrap()), Ok(None));
+    let s = initial(&r);
+    assert_eq!(s.player.unwrap().heading, Heading::West);
+    r.set(
+        "stories",
+        1,
+        "starting_stance",
+        json!({"room":1,"x":1,"y":6,"heading":"north"}),
+    );
+    assert_eq!(s.player.unwrap().x, 7);
+    r.set("stories", 1, "perception_profile", json!(null));
+    assert_eq!(
+        State::for_new_game(&r, r.find("stories", 1).unwrap(), Some(1)),
+        Ok(None)
+    );
+    r.set("playthroughs", 1, "perception_profile", json!("walls_v1"));
+    assert!(State::read(r.find("playthroughs", 1).unwrap()).is_err());
+    r.set(
+        "playthroughs",
+        1,
+        "perception_state",
+        serde_json::to_value(&s).unwrap(),
+    );
+    assert_eq!(
+        State::read(r.find("playthroughs", 1).unwrap()).unwrap(),
+        Some(s)
+    );
+}
+
+#[test]
+fn first_view_hides_unseen_names_and_does_not_mutate_memory() {
+    let r = fixture();
+    let s = initial(&r);
+    let v = view(&r, &s);
+    assert_eq!(v.narrator_words(),"You are in The Crooked Hall, an L-shaped room.\nYou can see Maren ahead of you.\nThe brass lamp is ahead of you, within view.");
+    assert!(s.observations.is_empty());
+    assert!(v
+        .audit
+        .iter()
+        .any(|a| a.kind == Kind::Door && a.knowledge == Knowledge::NeverSeen));
+    assert_eq!(Game::new(&r, 1).exits().len(), 1);
+}
+
+#[test]
+fn observations_survive_hidden_departure_without_reading_live_names_or_state() {
+    let mut r = fixture();
+    let mut s = initial(&r);
+    view(&r, &s).remember(&mut s);
+    s.player = Some(Stance {
+        room: 1,
+        x: 1,
+        y: 6,
+        heading: Heading::North,
+    });
+    let before = view(&r, &s).narrator_words();
+    r.set("characters", 2, "fullname", json!("SECRET NEW NAME"));
+    r.set("characters", 2, "appearance", json!("SECRET INJURY"));
+    r.set("characters", 2, "location_id", json!(2));
+    r.set("items", 1, "name", json!("SECRET ITEM NAME"));
+    r.set("items", 1, "location_id", json!(2));
+    let after = view(&r, &s).narrator_words();
+    assert_eq!(before, after);
+    assert!(!after.contains("SECRET"));
+    assert!(after.contains("Maren is known from an earlier observation"));
+}
+
+#[test]
+fn state_roundtrip_keeps_route_turn_and_event_receipts() {
+    let r = fixture();
+    let mut s = initial(&r);
+    let floor = state::indoor_floor(&r, r.find("locations", 1).unwrap()).unwrap();
+    let moved = s
+        .walk(1, &floor, renderedstep_engine::boxes::Spot { x: 1, y: 6 })
+        .unwrap();
+    assert!(moved.route.len() > 2);
+    s.turn(1).unwrap();
+    view(&r, &s).remember(&mut s);
+    s.record_event("playthrough_volitions", 9, false);
+    s.record_event("playthrough_volitions", 9, true);
+    assert!(!s.witnessed("playthrough_volitions", 9));
+    let copy: State = serde_json::from_value(serde_json::to_value(&s).unwrap()).unwrap();
+    assert_eq!(copy, s);
+    let mut fork = copy.clone();
+    fork.turn(2).unwrap();
+    assert_ne!(fork.player, s.player);
+    assert_eq!(fork.observations, s.observations);
+}
+
+#[test]
+fn entry_moves_people_and_unknown_moves_do_not_reuse_world_cells() {
+    let r = fixture();
+    let mut s = initial(&r);
+    let entry = s.enter(&r, Some(2), 1);
+    assert_eq!(
+        entry.after,
+        Some(Stance {
+            room: 1,
+            x: 3,
+            y: 5,
+            heading: Heading::West
+        })
+    );
+    s.move_person(2, &r, Some(2), 1);
+    assert_eq!(
+        s.people[&2],
+        Some(Position {
+            room: 1,
+            x: 3,
+            y: 5
+        })
+    );
+    s.move_person(2, &r, None, 1);
+    assert_eq!(s.people[&2], None);
+    assert!(!view(&r, &s).sees(Kind::Person, 2));
+}
+
+#[test]
+fn unknown_facing_and_unplaced_targets_do_not_become_visible() {
+    let r = fixture();
+    let mut s = initial(&r);
+    s.player = None;
+    let v = view(&r, &s);
+    assert!(v.visible.is_empty());
+    assert!(v
+        .narrator_words()
+        .contains("position and facing in this room are not recorded"));
+    assert!(!v.narrator_words().contains("Maren"));
+    assert!(!v.narrator_words().contains("No one else"));
+    s.remember(Observation {
+        kind: Kind::Person,
+        id: 2,
+        name: "Maren".into(),
+        room: 1,
+        position: None,
+    });
+    assert!(view(&r, &s)
+        .narrator_words()
+        .contains("Maren is known from an earlier observation"));
+}
+
+#[test]
+fn attachments_inherit_parent_position_and_cycles_are_unknown() {
+    let mut r = fixture();
+    let s = initial(&r);
+    r.push("items",json!({"id":3,"playthrough_id":1,"location_id":1,"name":"handle","tier":"part","disposition":"intact","within_id":1,"how":"on"}).as_object().unwrap().clone());
+    assert!(view(&r, &s).sees(Kind::Item, 3));
+    r.set("items", 1, "within_id", json!(3));
+    assert!(!view(&r, &s).sees(Kind::Item, 3));
+}

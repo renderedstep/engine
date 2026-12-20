@@ -201,6 +201,20 @@ impl<'a> Game<'a> {
         int(self.row, "story_id").expect("a playthrough's story")
     }
 
+    /// The profile is frozen on the game, never inferred from today's world.
+    pub fn perception(&self) -> Option<crate::perception::state::State> {
+        crate::perception::state::State::read(self.row)
+            .expect("valid recorded perception state")
+    }
+
+    pub fn view_in(&self, room: &Row) -> Option<crate::perception::view::View> {
+        self.perception().map(|state| crate::perception::view::View::compute(self, &state, room))
+    }
+
+    pub fn witnessed(&self, table: &str, row: i64) -> bool {
+        self.perception().is_none_or(|state| state.witnessed(table, row))
+    }
+
     pub fn story(&self) -> &'a Row {
         self.records
             .find("stories", self.story_id())
