@@ -1,0 +1,6 @@
+A room inside The Old House, with an L-shaped floor occupying 44 square paces on storey 0.
+This room has an L-shaped floor, occupying 44 square paces within an enclosing rectangle 8 paces east to west and 8 paces north to south.
+Its floor boundary, in paces from that rectangle's north-west corner (x east, y south), runs through (0, 0), (8, 0), (8, 3), (4, 3), (4, 8), (0, 8) and back to the first point.
+The rest of the enclosing rectangle is not part of this room.
+It is on storey 0 of The Old House, which is 12 by 8 paces across; storey 0 is the ground floor.
+Its ways out: a door in the east-facing wall segment from (4, 3) to (4, 8), to The Back Room. Those are every way out of this room, and no other wall of it holds a door.

@@ -1001,9 +1001,9 @@ impl<'s> Mechanics<'s> {
 
     /// `Location::Placement.in_a_game` for a thing.
     fn spot_in_a_game(&self, room: &Row, item: i64) -> Option<crate::boxes::Spot> {
-        spot::place(
+        spot::on_floor(
             int(room, "story_id").unwrap_or_default(),
-            plan::box_of(room).as_ref(),
+            room,
             spot::Record::Item(item),
             Some(spot::Game {
                 playthrough_id: self.playthrough,
@@ -1287,10 +1287,22 @@ impl<'s> Mechanics<'s> {
                 .map(|way| (layout::by_the_way_out(self.story_id(), &room, id(way)), 1)),
             Record::Place(place) => {
                 let other = self.row("locations", place.id)?;
-                plan::box_of(&other)
-                    .filter(|_| !layout::stands_alone(&other))
-                    .and_then(|other| physics::by_the_way_out(&room, &other, from))
-                    .map(|beside| (beside, 1))
+                if crate::region::shaped(&here) || crate::region::shaped(&other) {
+                    if int(&here, "parent_location_id") != int(&other, "parent_location_id") {
+                        None
+                    } else {
+                        crate::region::Region::of(&here)
+                            .expect("validated floor shape")
+                            .zip(crate::region::Region::of(&other).expect("validated floor shape"))
+                            .and_then(|(a, b)| a.beside_door(&b, from))
+                            .map(|beside| (beside, 1))
+                    }
+                } else {
+                    plan::box_of(&other)
+                        .filter(|_| !layout::stands_alone(&other))
+                        .and_then(|other| physics::by_the_way_out(&room, &other, from))
+                        .map(|beside| (beside, 1))
+                }
             }
             _ => None,
         };
@@ -1301,7 +1313,18 @@ impl<'s> Mechanics<'s> {
             range,
             distance: Some(physics::paces(from, to) + through),
         };
-        Ok((reach, reach.short().then(|| spot::along(from, to, range))))
+        let landing = reach.short().then(|| {
+            let landing = spot::along(from, to, range);
+            if crate::region::shaped(&here) {
+                crate::region::Region::of(&here)
+                    .expect("validated floor shape")
+                    .expect("placed room")
+                    .clamp(landing)
+            } else {
+                landing
+            }
+        });
+        Ok((reach, landing))
     }
 
     /// Where somebody stands in a laid-out room: the spot their row keeps,
@@ -1313,11 +1336,19 @@ impl<'s> Mechanics<'s> {
             (Some(x), Some(y)) if int(who, "location_id") == Some(id(here)) => Some(Spot { x, y }),
             _ => None,
         }
-        .filter(|spot| room.contains(*spot));
+        .filter(|spot| {
+            if crate::region::shaped(here) {
+                crate::region::Region::of(here)
+                    .expect("validated floor shape")
+                    .is_some_and(|r| r.contains(*spot))
+            } else {
+                room.contains(*spot)
+            }
+        });
         kept.unwrap_or_else(|| {
-            spot::place(
+            spot::on_floor(
                 int(here, "story_id").unwrap_or_default(),
-                Some(room),
+                here,
                 spot::Record::Character(id(who)),
                 Some(spot::Game {
                     playthrough_id: self.playthrough,

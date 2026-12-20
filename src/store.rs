@@ -102,7 +102,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// safe and the marker on a thing a floor left (migration 20261031150000),
 /// which read as none, not safe and no supply; and the other names a person
 /// is called by (`characters.called`, a JSON array of strings in a text
-/// column), which reads as none. [`shape`] leaves them out,
+/// column), which reads as none; and nullable floor shapes plus the story's
+/// opt-in layout profile (`region`, `shape_layout`), which read as legacy
+/// rectangles when absent. [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
 pub const OPTIONAL_COLUMNS: &[&str] = &[
@@ -122,6 +124,8 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column locations.sanctuary boolean not null default FALSE pk=0",
     "column items.supply varchar pk=0",
     "column characters.called text pk=0",
+    "column locations.floor_shape json pk=0",
+    "column stories.layout_profile varchar pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor
@@ -599,6 +603,18 @@ impl Store {
     /// Every row of every table the loop reads, in id order: none of a table
     /// of [`OPTIONAL_LOADED`] the database lacks.
     pub fn load(&self) -> Result<Records, Error> {
+        let records = self.load_for_geometry_doctor()?;
+        for room in records.select("locations", crate::region::shaped) {
+            crate::region::Region::of(room).map_err(|why| {
+                Error::Database(format!("locations {}: {why}", crate::records::id(room)))
+            })?;
+        }
+        Ok(records)
+    }
+
+    /// Diagnostic reads must be able to report a malformed shape. Gameplay
+    /// uses `load`, which fails closed rather than reading its bounding box.
+    pub fn load_for_geometry_doctor(&self) -> Result<Records, Error> {
         let mut records = Records::default();
         for table in TABLES.iter().chain(
             OPTIONAL_LOADED
@@ -648,6 +664,17 @@ impl Store {
     /// Inserts a row, stamping `created_at` and `updated_at` where the table
     /// has them, and returns it as it now stands, id and defaults included.
     pub fn insert(&self, table: &str, values: &[(&str, Value)]) -> Result<Row, Error> {
+        if table == "locations"
+            && values
+                .iter()
+                .any(|(key, value)| *key == "floor_shape" && !value.is_null())
+        {
+            let row = values
+                .iter()
+                .map(|(key, value)| (key.to_string(), value.clone()))
+                .collect();
+            crate::region::Region::of(&row).map_err(Error::Database)?;
+        }
         let columns = self.columns(table)?;
         let (_, stamp) = clock::now();
         let mut names = Vec::new();

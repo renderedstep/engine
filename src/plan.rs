@@ -9,6 +9,7 @@
 
 use crate::boxes::{Box, WALLS};
 use crate::records::{id, int, string, text, Records, Row};
+use crate::region::{Boundary, Region};
 use serde_json::{json, Value};
 
 /// How a way out is described when it is neither a door nor a stair.
@@ -50,6 +51,8 @@ struct Way<'a> {
     /// In a town, the building a way out leads into, and the side of the
     /// street it fronts it on.
     fronts: Option<(&'a Row, &'static str)>,
+    segment: Option<Boundary>,
+    landings: Option<Vec<crate::boxes::Spot>>,
 }
 
 impl Way<'_> {
@@ -71,6 +74,7 @@ pub struct Plan<'a> {
     room: &'a Row,
     place: &'a Row,
     r#box: Box,
+    region: Option<Region>,
     ways_out: Vec<Way<'a>>,
     /// For a street or square of a town (`town`), its sort: its shape is
     /// said out of doors, with no wall, door, stair or storey.
@@ -81,6 +85,11 @@ impl<'a> Plan<'a> {
     /// `Location::Plan.for`: a placed room with a parent, or none.
     pub fn of(records: &'a Records, room: &'a Row) -> Option<Plan<'a>> {
         let r#box = box_of(room)?;
+        let region = crate::region::shaped(room).then(|| {
+            Region::of(room)
+                .expect("validated floor shape")
+                .expect("placed room")
+        });
         let place = records.find("locations", int(room, "parent_location_id")?)?;
         let outdoors = crate::town::is_town(records, id(place))
             .then(|| text(room, "kind").unwrap_or(crate::town::STREET));
@@ -121,6 +130,7 @@ impl<'a> Plan<'a> {
             room,
             place,
             r#box,
+            region,
             ways_out,
             outdoors,
         })
@@ -140,15 +150,57 @@ impl<'a> Plan<'a> {
                 self.outdoor_ways_out_sentence(kind),
             ];
         }
-        vec![
-            self.size_sentence(),
-            self.storey_sentence(),
-            self.ways_out_sentence(),
-        ]
+        let mut sentences = match self
+            .region
+            .as_ref()
+            .and_then(|r| r.shape_words().map(|words| (r, words)))
+        {
+            Some((region, (article, name))) => {
+                let vertices = region
+                    .shape()
+                    .expect("polygon")
+                    .vertices
+                    .iter()
+                    .map(|&vertex| point(vertex))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                vec![
+                    format!("This room has {article} {name} floor, occupying {} square paces within an enclosing rectangle {} paces east to west and {} paces north to south.", region.area(), self.r#box.width, self.r#box.depth),
+                    format!("Its floor boundary, in paces from that rectangle's north-west corner (x east, y south), runs through {vertices} and back to the first point."),
+                    "The rest of the enclosing rectangle is not part of this room.".into(),
+                ]
+            }
+            None => vec![self.size_sentence()],
+        };
+        sentences.extend([self.storey_sentence(), self.ways_out_sentence(true)]);
+        sentences
     }
 
     pub fn to_prompt(&self) -> String {
         self.sentences().join(" ")
+    }
+
+    /// Per-turn narration gets a shape name, not the writer's survey. Every
+    /// rectangular/null and outdoor path retains its existing exact bytes.
+    pub fn narrator_sentences(&self) -> Vec<String> {
+        let words = self.region.as_ref().and_then(Region::shape_words);
+        if self.outdoors.is_some() || words.is_none() {
+            return self.sentences();
+        }
+        let (article, name) = words.expect("shaped room");
+        vec![
+            format!("This is {article} {name} room."),
+            format!(
+                "It is on storey {} of {}; storey 0 is the ground floor.",
+                self.r#box.z,
+                string(self.place, "name")
+            ),
+            self.ways_out_sentence(false),
+        ]
+    }
+
+    pub fn to_narrator_prompt(&self) -> String {
+        self.narrator_sentences().join(" ")
     }
 
     pub fn to_json(&self) -> Value {
@@ -156,23 +208,37 @@ impl<'a> Plan<'a> {
             .ways_out
             .iter()
             .filter(|way| way.door())
-            .map(|way| json!({ "wall": way.wall, "to": string(way.to, "name") }))
+            .map(|way| {
+                let mut door = json!({ "wall": way.wall, "to": string(way.to, "name") });
+                if let Some(segment) = way.segment {
+                    let [from, to] = segment.local_endpoints(self.r#box);
+                    door["segment"] = json!({"from": from, "to": to});
+                }
+                door
+            })
             .collect();
         let stairs: Vec<Value> = self
             .ways_out
             .iter()
             .filter(|way| way.stair())
             .map(|way| {
-                json!({
+                let mut stair = json!({
                     "to": string(way.to, "name"),
                     "up": way.up(),
                     "storey": way.storey,
                     "bearing": way.bearing,
-                })
+                });
+                if let Some(landings) = &way.landings {
+                    stair["overlap_anchors"] = json!(landings
+                        .iter()
+                        .map(|p| [p.x - self.r#box.x, p.y - self.r#box.y])
+                        .collect::<Vec<_>>());
+                }
+                stair
             })
             .collect();
         let others: Vec<&str> = self.others().map(|way| string(way.to, "name")).collect();
-        json!({
+        let mut plan = json!({
             "room": string(self.room, "name"),
             "place": string(self.place, "name"),
             "storey": self.r#box.z,
@@ -183,7 +249,22 @@ impl<'a> Plan<'a> {
             "doors": doors,
             "stairs": stairs,
             "other_ways_out": others,
-        })
+        });
+        if let Some(region) = &self.region {
+            let anchor = region.anchor();
+            plan["floor_shape"] = region.to_json();
+            plan["area"] = json!(region.area());
+            plan["label_anchor"] = json!([anchor.x - self.r#box.x, anchor.y - self.r#box.y]);
+        }
+        if self.region.is_some()
+            || self
+                .ways_out
+                .iter()
+                .any(|w| w.segment.is_some() || w.landings.is_some())
+        {
+            plan["coordinate_frame"] = json!({"origin":"north-west corner of enclosing rectangle", "x":"east", "y":"south", "unit":"paces"});
+        }
+        plan
     }
 
     fn others(&self) -> impl Iterator<Item = &Way<'a>> {
@@ -217,14 +298,14 @@ impl<'a> Plan<'a> {
         )
     }
 
-    fn ways_out_sentence(&self) -> String {
+    fn ways_out_sentence(&self, detailed: bool) -> String {
         if self.ways_out.is_empty() {
             return "Nothing leads out of this room yet.".into();
         }
         let clauses: Vec<String> = self
             .ways_out
             .iter()
-            .map(|way| self.clause_for(way))
+            .map(|way| self.clause_for(way, detailed))
             .collect();
         let closed = if self.others().next().is_some() {
             ""
@@ -278,7 +359,7 @@ impl<'a> Plan<'a> {
                         crate::town::by_kind
                     )
                 ),
-                (None, None) => self.clause_for(way),
+                (None, None) => self.clause_for(way, false),
             })
             .collect();
         format!(
@@ -287,9 +368,19 @@ impl<'a> Plan<'a> {
         )
     }
 
-    fn clause_for(&self, way: &Way) -> String {
+    fn clause_for(&self, way: &Way, detailed: bool) -> String {
         let to = string(way.to, "name");
         if let Some(wall) = way.wall {
+            if detailed && self.region.as_ref().and_then(Region::shape_words).is_some() {
+                if let Some(segment) = way.segment {
+                    let [start, end] = segment.local_endpoints(self.r#box);
+                    return format!(
+                        "a door in the {wall}-facing wall segment from {} to {}, to {to}",
+                        point(start),
+                        point(end)
+                    );
+                }
+            }
             return format!("a door in the {wall} wall, to {to}");
         }
         if let Some(storey) = way.storey {
@@ -333,6 +424,10 @@ fn front<'a>(records: &'a Records, room: &Row, ways: &mut [Way<'a>]) {
     }
 }
 
+fn point([x, y]: [i64; 2]) -> String {
+    format!("({x}, {y})")
+}
+
 fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
     let plain = |wall, storey, bearing| Way {
         to: other,
@@ -341,11 +436,47 @@ fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
         bearing,
         from_storey: r#box.z,
         fronts: None,
+        segment: None,
+        landings: None,
     };
     let far = match box_of(other) {
         Some(far) if int(other, "parent_location_id") == int(room, "parent_location_id") => far,
         _ => return plain(None, None, None),
     };
+    if crate::region::shaped(room) || crate::region::shaped(other) {
+        let here = Region::of(room)
+            .expect("validated floor shape")
+            .expect("placed room");
+        let there = Region::of(other)
+            .expect("validated floor shape")
+            .expect("placed room");
+        if far.z == r#box.z {
+            let segment = here.door(&there);
+            let mut way = plain(segment.map(|s| s.outward), None, None);
+            way.segment = segment;
+            return way;
+        }
+        let landings = here.landing_anchors(&there);
+        if landings.is_empty() {
+            return plain(None, None, None);
+        }
+        let ground = here.shared_ground(&there);
+        let bearings: Vec<_> = ground.iter().map(|part| r#box.bearing_of(part)).collect();
+        // No stored landing exists. Only name a bearing when the occupied
+        // overlap consistently places it there; a label anchor is not proof
+        // that stairs lie in one corner of an otherwise overlapping floor.
+        let bearing = if landings.len() == 1
+            && ground.iter().map(|b| b.width * b.depth).sum::<i64>() < here.area()
+            && bearings.iter().all(|bearing| bearing == &bearings[0])
+        {
+            bearings[0].clone()
+        } else {
+            None
+        };
+        let mut way = plain(None, Some(far.z), bearing);
+        way.landings = Some(landings);
+        return way;
+    }
     if far.z == r#box.z {
         return plain(r#box.wall_towards(&far), None, None);
     }

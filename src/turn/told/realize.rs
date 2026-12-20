@@ -823,8 +823,12 @@ impl Turn<'_, '_> {
 
     /// `Location::Placement.in_the_world`.
     fn placement(&self, location: i64, record: spot::Record) -> Vec<(&'static str, Value)> {
-        let room = self.m.records.find("locations", location).and_then(box_of);
-        match spot::place(self.m.story_id(), room.as_ref(), record, None) {
+        let placed = self
+            .m
+            .records
+            .find("locations", location)
+            .and_then(|room| spot::on_floor(self.m.story_id(), room, record, None));
+        match placed {
             Some(at) => vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],
             None => Vec::new(),
         }
@@ -1322,6 +1326,16 @@ impl Turn<'_, '_> {
         building: Option<&str>,
     ) -> Result<(), Error> {
         let row = self.location(location)?;
+        if self
+            .m
+            .records
+            .first("locations", |room| {
+                int(room, "parent_location_id") == Some(location) && box_of(room).is_some()
+            })
+            .is_some()
+        {
+            return Ok(()); // Saved rooms are never laid out a second time.
+        }
         let story = self.m.story_id();
         let existing = self
             .m
@@ -1374,12 +1388,22 @@ impl Turn<'_, '_> {
             },
         };
         let floor::Laid {
-            layout,
+            mut layout,
             way_down,
             guard_room,
             safe,
             healing: stocked,
         } = laid;
+        // Capability-gated: a database from before the companion migration
+        // follows the legacy path and writes no new column.
+        if self.m.store.has_column("locations", "floor_shape") {
+            let profile = self
+                .m
+                .records
+                .find("stories", story)
+                .and_then(|row| text(row, "layout_profile"));
+            crate::shape_layout::apply(&mut layout, &place, profile).map_err(Error::Database)?;
+        }
         self.m.update(
             "locations",
             location,
@@ -1391,10 +1415,7 @@ impl Turn<'_, '_> {
         let mut rooms = Vec::new();
         for (index, room) in layout.rooms.iter().enumerate() {
             let bounds = room.bounds;
-            let teaser = format!(
-                "A room inside {name}, {} by {} paces on storey {}.",
-                bounds.width, bounds.depth, bounds.z
-            );
+            let teaser = room.teaser(&name);
             let mut values = vec![
                 ("story_id", Value::from(story)),
                 ("name", Value::from(room.name.as_str())),
@@ -1413,6 +1434,12 @@ impl Turn<'_, '_> {
                     room.density.as_deref().map_or(Value::Null, Value::from),
                 ),
             ];
+            if let Some(shape) = &room.floor_shape {
+                values.push((
+                    "floor_shape",
+                    serde_json::to_value(shape).expect("floor shape"),
+                ));
+            }
             if let Some(hazard) = &room.hazard {
                 values.push(("hazard", Value::from(hazard.hazard)));
                 values.push(("hazard_die", Value::from(hazard.hazard_die)));

@@ -61,11 +61,32 @@ pub struct Place<'a> {
 pub struct Room {
     pub name: String,
     pub bounds: Box,
+    pub floor_shape: Option<crate::region::FloorShape>,
     pub danger: &'static str,
     pub hazard: Option<Hazard>,
     /// The sort of room it was dealt (`Location::Kind.deal`).
     pub kind: Option<&'static str>,
     pub density: Option<String>,
+}
+
+impl Room {
+    /// The stub's measured description, before the room writer is called.
+    pub fn teaser(&self, place: &str) -> String {
+        if let Some(shape) = &self.floor_shape {
+            let region = crate::region::Region::new(self.bounds, Some(shape.clone()))
+                .expect("validated layout floor");
+            if let Some((article, name)) = region.shape_words() {
+                return format!(
+                    "A room inside {place}, with {article} {name} floor occupying {} square paces on storey {}.",
+                    region.area(), self.bounds.z
+                );
+            }
+        }
+        format!(
+            "A room inside {place}, {} by {} paces on storey {}.",
+            self.bounds.width, self.bounds.depth, self.bounds.z
+        )
+    }
 }
 
 /// One doorway row, by room index, in the order the rows would be written.
@@ -280,6 +301,7 @@ impl Builder {
         self.rooms.push(Room {
             name: placeholder_name(place.name, number),
             bounds,
+            floor_shape: None,
             danger: room_danger,
             hazard,
             kind: None,

@@ -277,7 +277,7 @@ impl<'a> Moment<'a> {
             ));
             if plan {
                 if let Some(facts) = Plan::of(self.records(), location) {
-                    parts.push(facts.to_prompt());
+                    parts.push(facts.to_narrator_prompt());
                 }
             }
         }
