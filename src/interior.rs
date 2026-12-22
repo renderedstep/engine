@@ -6,7 +6,7 @@
 //! each room's conditions as it is created, the stairs, then the extra doors.
 //! Each room's sort is dealt from the building's, with no draw at all.
 
-use crate::boxes::Box;
+use crate::boxes::{Box, Spot, EAST, NORTH, SOUTH, WEST};
 use crate::danger::{self, Hazard};
 use crate::kind;
 use crate::parameters::Parameters;
@@ -192,6 +192,9 @@ pub(crate) struct Builder {
     /// The room a floor's way down lands on, which keeps a doorway spare as
     /// the entry does.
     pub(crate) way_down: Option<usize>,
+    /// The most doorways a room is given: `MAX_EXITS`, or the cap a town's
+    /// plan sets (`town::TownPlan::door_cap`).
+    pub(crate) cap: usize,
 }
 
 impl Builder {
@@ -207,6 +210,7 @@ impl Builder {
             rooms: Vec::new(),
             edges: Vec::new(),
             way_down: None,
+            cap: MAX_EXITS,
         }
     }
 
@@ -432,9 +436,9 @@ impl Builder {
 
     fn room_to_spare(&self, room: usize) -> bool {
         let cap = if room == 0 || self.way_down == Some(room) {
-            MAX_EXITS - 1
+            self.cap - 1
         } else {
-            MAX_EXITS
+            self.cap
         };
         self.edges.iter().filter(|e| e.from == room).count() < cap
     }
@@ -446,6 +450,62 @@ fn offsets(sizes: &[i64]) -> Vec<i64> {
         all.push(all.last().copied().unwrap_or(0) + size);
     }
     all
+}
+
+/// Turns a building's laid-out inside so its entry room (index 0) stands
+/// against `wall`, the wall of the building that fronts its street, and
+/// returns the cell of that wall the way in opens on: `door` (in the
+/// building's own plane) when it lies on the entry's stretch of the wall,
+/// else the entry's cell along the wall nearest it.
+///
+/// The inside is mirrored, never redrawn: the entry is laid out in the
+/// north-west corner of the ground storey, so a south frontage flips the
+/// building north to south and an east one west to east, and the entry is
+/// then flipped along the wall to the end nearer the door. A mirror keeps
+/// every shared wall, every stair and every distance, and draws nothing.
+pub fn face(layout: &mut Layout, wall: &str, door: Spot) -> Spot {
+    let (width, depth) = layout.footprint;
+    let along_x = wall == NORTH || wall == SOUTH;
+    let flip_x = if along_x {
+        2 * door.x >= width
+    } else {
+        wall == EAST
+    };
+    let flip_y = if along_x {
+        wall == SOUTH
+    } else {
+        2 * door.y >= depth
+    };
+    for room in &mut layout.rooms {
+        if flip_x {
+            room.bounds.x = width - room.bounds.x - room.bounds.width;
+        }
+        if flip_y {
+            room.bounds.y = depth - room.bounds.y - room.bounds.depth;
+        }
+    }
+    let Some(entry) = layout.rooms.first().map(|room| room.bounds) else {
+        return door;
+    };
+    let clamp = |at: i64, start: i64, extent: i64| at.clamp(start, start + extent - 1);
+    match wall {
+        NORTH => Spot {
+            x: clamp(door.x, entry.x, entry.width),
+            y: 0,
+        },
+        SOUTH => Spot {
+            x: clamp(door.x, entry.x, entry.width),
+            y: depth - 1,
+        },
+        WEST => Spot {
+            x: 0,
+            y: clamp(door.y, entry.y, entry.depth),
+        },
+        _ => Spot {
+            x: width - 1,
+            y: clamp(door.y, entry.y, entry.depth),
+        },
+    }
 }
 
 /// The first distance whose walk covers the minutes, at
