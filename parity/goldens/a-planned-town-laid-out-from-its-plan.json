@@ -1,0 +1,1036 @@
+{
+  "script": "a-planned-town-laid-out-from-its-plan",
+  "story": "A Planned Town",
+  "steps": [
+    {
+      "step": "step 1 into-ashby",
+      "player": "first",
+      "typed": "/move Ashby",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "the pump square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000006,
+            "name": "Ashby room 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "Ashby room 4",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000001,
+            "name": "The East Road",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000007,
+            "name": "bench"
+          },
+          {
+            "id": 1000000009,
+            "name": "cart"
+          },
+          {
+            "id": 1000000008,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000010,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000011,
+            "name": "straw"
+          },
+          {
+            "id": 1000000012,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Ashby",
+        "resolved_by": "grammar",
+        "note": "into-ashby: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 along-the-row",
+      "player": "first",
+      "typed": "/move Ashby room 2",
+      "dump": {
+        "location": {
+          "id": 1000000006,
+          "name": "the coopers' row",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000007,
+            "name": "Ashby room 3",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000003,
+            "name": "The Cooper's Cottage",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000010,
+            "name": "the first house",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000005,
+            "name": "the pump square",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000011,
+            "name": "the second house",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000028,
+            "name": "cart"
+          },
+          {
+            "id": 1000000029,
+            "name": "coin"
+          },
+          {
+            "id": 1000000026,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000025,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000030,
+            "name": "jug"
+          },
+          {
+            "id": 1000000024,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000027,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000032,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000033,
+            "name": "straw"
+          },
+          {
+            "id": 1000000034,
+            "name": "tarpaulin"
+          },
+          {
+            "id": 1000000031,
+            "name": "timetable"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000031,
+            "name": "timetable",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the coopers' row",
+        "resolved_by": "grammar",
+        "note": "along-the-row: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 to-the-end-of-the-row",
+      "player": "first",
+      "typed": "/move Ashby room 3",
+      "dump": {
+        "location": {
+          "id": 1000000007,
+          "name": "the row's end",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000006,
+            "name": "the coopers' row",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000014,
+            "name": "the fifth house",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000013,
+            "name": "the fourth house",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000012,
+            "name": "the third house",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000046,
+            "name": "cart"
+          },
+          {
+            "id": 1000000045,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000044,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000049,
+            "name": "handbill"
+          },
+          {
+            "id": 1000000043,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000048,
+            "name": "rag"
+          },
+          {
+            "id": 1000000047,
+            "name": "shard of glass"
+          },
+          {
+            "id": 1000000050,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000049,
+            "name": "handbill",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the row's end",
+        "resolved_by": "grammar",
+        "note": "to-the-end-of-the-row: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 back-along-the-row",
+      "player": "first",
+      "typed": "/move the coopers' row",
+      "dump": {
+        "location": {
+          "id": 1000000006,
+          "name": "the coopers' row",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000003,
+            "name": "The Cooper's Cottage",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000010,
+            "name": "the first house",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000005,
+            "name": "the pump square",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000007,
+            "name": "the row's end",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000011,
+            "name": "the second house",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000028,
+            "name": "cart"
+          },
+          {
+            "id": 1000000029,
+            "name": "coin"
+          },
+          {
+            "id": 1000000026,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000025,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000030,
+            "name": "jug"
+          },
+          {
+            "id": 1000000024,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000027,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000032,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000033,
+            "name": "straw"
+          },
+          {
+            "id": 1000000034,
+            "name": "tarpaulin"
+          },
+          {
+            "id": 1000000031,
+            "name": "timetable"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000031,
+            "name": "timetable",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the row's end -> the coopers' row",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the coopers' row",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 5 back-to-the-square",
+      "player": "first",
+      "typed": "/move the pump square",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "the pump square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000008,
+            "name": "Ashby room 4",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000001,
+            "name": "The East Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the coopers' row",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000007,
+            "name": "bench"
+          },
+          {
+            "id": 1000000009,
+            "name": "cart"
+          },
+          {
+            "id": 1000000008,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000010,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000011,
+            "name": "straw"
+          },
+          {
+            "id": 1000000012,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the coopers' row -> the pump square",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the pump square",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 6 down-the-lane",
+      "player": "first",
+      "typed": "/move Ashby room 4",
+      "dump": {
+        "location": {
+          "id": 1000000008,
+          "name": "the yard lane",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000009,
+            "name": "Ashby room 5",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000005,
+            "name": "the pump square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000065,
+            "name": "bench"
+          },
+          {
+            "id": 1000000068,
+            "name": "button"
+          },
+          {
+            "id": 1000000067,
+            "name": "coin"
+          },
+          {
+            "id": 1000000069,
+            "name": "doormat"
+          },
+          {
+            "id": 1000000063,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000062,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000070,
+            "name": "handbill"
+          },
+          {
+            "id": 1000000061,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000064,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000066,
+            "name": "water trough"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000070,
+            "name": "handbill",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the yard lane",
+        "resolved_by": "grammar",
+        "note": "down-the-lane: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 7 into-the-yard",
+      "player": "first",
+      "typed": "/move Ashby room 5",
+      "dump": {
+        "location": {
+          "id": 1000000009,
+          "name": "the barrel yard",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Chapel",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "the yard lane",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000081,
+            "name": "cart"
+          },
+          {
+            "id": 1000000083,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000086,
+            "name": "pebble"
+          },
+          {
+            "id": 1000000082,
+            "name": "planters"
+          },
+          {
+            "id": 1000000084,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000080,
+            "name": "water trough"
+          },
+          {
+            "id": 1000000079,
+            "name": "well"
+          },
+          {
+            "id": 1000000085,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the barrel yard",
+        "resolved_by": "grammar",
+        "note": "into-the-yard: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 8 into-the-chapel",
+      "player": "first",
+      "typed": "/move The Chapel",
+      "dump": {
+        "location": {
+          "id": 1000000015,
+          "name": "The Chapel room 1",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000016,
+            "name": "The Chapel room 2",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000009,
+            "name": "the barrel yard",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000100,
+            "name": "altar"
+          },
+          {
+            "id": 1000000106,
+            "name": "banners"
+          },
+          {
+            "id": 1000000105,
+            "name": "bench"
+          },
+          {
+            "id": 1000000107,
+            "name": "candle"
+          },
+          {
+            "id": 1000000101,
+            "name": "candle stand"
+          },
+          {
+            "id": 1000000110,
+            "name": "candle stub"
+          },
+          {
+            "id": 1000000109,
+            "name": "carved token"
+          },
+          {
+            "id": 1000000104,
+            "name": "niche"
+          },
+          {
+            "id": 1000000102,
+            "name": "offering bowl"
+          },
+          {
+            "id": 1000000108,
+            "name": "prayer card"
+          },
+          {
+            "id": 1000000111,
+            "name": "ribbon"
+          },
+          {
+            "id": 1000000112,
+            "name": "scrap of cloth"
+          },
+          {
+            "id": 1000000103,
+            "name": "statue"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000108,
+            "name": "prayer card",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Chapel",
+        "resolved_by": "grammar",
+        "note": "into-the-chapel: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 9 back-into-the-yard",
+      "player": "first",
+      "typed": "/move the barrel yard",
+      "dump": {
+        "location": {
+          "id": 1000000009,
+          "name": "the barrel yard",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000015,
+            "name": "The Chapel room 1",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000008,
+            "name": "the yard lane",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000081,
+            "name": "cart"
+          },
+          {
+            "id": 1000000083,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000086,
+            "name": "pebble"
+          },
+          {
+            "id": 1000000082,
+            "name": "planters"
+          },
+          {
+            "id": 1000000084,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000080,
+            "name": "water trough"
+          },
+          {
+            "id": 1000000079,
+            "name": "well"
+          },
+          {
+            "id": 1000000085,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: The Chapel room 1 -> the barrel yard",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the barrel yard",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 10 back-up-the-lane",
+      "player": "first",
+      "typed": "/move the yard lane",
+      "dump": {
+        "location": {
+          "id": 1000000008,
+          "name": "the yard lane",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000009,
+            "name": "the barrel yard",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000005,
+            "name": "the pump square",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000065,
+            "name": "bench"
+          },
+          {
+            "id": 1000000068,
+            "name": "button"
+          },
+          {
+            "id": 1000000067,
+            "name": "coin"
+          },
+          {
+            "id": 1000000069,
+            "name": "doormat"
+          },
+          {
+            "id": 1000000063,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000062,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000070,
+            "name": "handbill"
+          },
+          {
+            "id": 1000000061,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000064,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000066,
+            "name": "water trough"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000070,
+            "name": "handbill",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the barrel yard -> the yard lane",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the yard lane",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    }
+  ]
+}

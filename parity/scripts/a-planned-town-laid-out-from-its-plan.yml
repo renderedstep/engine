@@ -1,0 +1,226 @@
+---
+story: A Planned Town
+steps:
+- id: into-ashby
+  type: "/move Ashby"
+  browser:
+    token: into-ashby
+    realizes: Ashby
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A square in Ashby, 20 by 20 paces.'
+      - It is part of Ashby, which is 80 by 54 paces across.
+      - 'Its ways out: a street to the east; a street to the south; a way out to The
+        East Road, which is outside Ashby. Those are every way out of this square.'
+      - NAME THIS SQUARE. It is one square of Ashby.
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: A small square of packed earth with a pump at its middle and
+          the row opening to the east.
+        lore: The coopers drew their water here.
+        name: the pump square
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the pump square (realized)
+    exits:
+    - The East Road (realized)
+    - Ashby room 2 (stub)
+    - Ashby room 4 (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: along-the-row
+  type: "/move Ashby room 2"
+  browser:
+    token: along-the-row
+    realizes: Ashby room 2
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Ashby, 30 by 6 paces.'
+      - 'Its ways out: The Cooper''s Cottage, which fronts it on the north side; a
+        house, which fronts it on the north side; a house, which fronts it on the
+        north side; a street to the east; to the west, the pump square. Those are
+        every way out of this street.'
+      - NAME THIS STREET. It is one street of Ashby.
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: A row of low cottages with staves stacked against their fronts,
+          running east from the square.
+        lore: The row was built for the coopers in one summer.
+        name: the coopers' row
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the coopers' row (realized)
+    exits:
+    - the pump square (realized)
+    - Ashby room 3 (stub)
+    - The Cooper's Cottage (stub)
+    - the first house (stub)
+    - the second house (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: to-the-end-of-the-row
+  type: "/move Ashby room 3"
+  browser:
+    token: to-the-end-of-the-row
+    realizes: Ashby room 3
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'Its ways out: a house, which fronts it on the north side; a house, which
+        fronts it on the north side; a house, which fronts it on the north side; to
+        the west, the coopers'' row. Those are every way out of this street.'
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: The far end of the row, where the last cottages face a ditch
+          and the open fields.
+        lore: The last cottage was the cooper's widow's.
+        name: the row's end
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the row's end (realized)
+    exits:
+    - the coopers' row (realized)
+    - the third house (stub)
+    - the fourth house (stub)
+    - the fifth house (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: back-along-the-row
+  type: "/move the coopers' row"
+  expect:
+    location: the coopers' row (realized)
+    changed: true
+    refused: false
+- id: back-to-the-square
+  type: "/move the pump square"
+  expect:
+    location: the pump square (realized)
+    changed: true
+    refused: false
+- id: down-the-lane
+  type: "/move Ashby room 4"
+  browser:
+    token: down-the-lane
+    realizes: Ashby room 4
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Ashby, 6 by 20 paces.'
+      - 'Its ways out: to the north, the pump square; a courtyard to the south. Those
+        are every way out of this street.'
+      prompt_excludes:
+      - fronts it
+      - wall
+      - storey
+      content:
+        description: A narrow lane between hedges running south from the square to
+          the barrel yard.
+        lore: Carts came this way to the yard.
+        name: the yard lane
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the yard lane (realized)
+    exits:
+    - the pump square (realized)
+    - Ashby room 5 (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: into-the-yard
+  type: "/move Ashby room 5"
+  browser:
+    token: into-the-yard
+    realizes: Ashby room 5
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A courtyard in Ashby, 20 by 14 paces.'
+      - 'Its ways out: to the north, the yard lane; The Chapel, which fronts it on
+        the east side. Those are every way out of this courtyard.'
+      - NAME THIS COURTYARD. It is one courtyard of Ashby.
+      prompt_excludes:
+      - wall
+      - storey
+      content:
+        description: An open yard of stacked barrels, the chapel's door on its east
+          side.
+        lore: The barrels waited here for the river carts.
+        name: the barrel yard
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the barrel yard (realized)
+    exits:
+    - the yard lane (realized)
+    - The Chapel (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: into-the-chapel
+  type: "/move The Chapel"
+  browser:
+    token: into-the-chapel
+    realizes: The Chapel
+    replies:
+    - purpose: location
+      content:
+        description: A small stone chapel with a plain altar and two benches.
+        lore: The coopers built it from the river stones.
+        place_kind: temple
+        parameters:
+          inside: a few rooms
+          storeys_above: nothing above
+          storeys_below: nothing below
+          danger: safe
+          gradient: the same throughout
+          hazard: none
+    - purpose: location
+      content:
+        description: A narrow nave with a plain altar at its far end and candles in
+          a niche.
+        lore: The candles are lit for every barrel that goes down the river.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: The Chapel room 1 (realized)
+    changed: true
+    refused: false
+- id: back-into-the-yard
+  type: "/move the barrel yard"
+  expect:
+    location: the barrel yard (realized)
+    changed: true
+    refused: false
+- id: back-up-the-lane
+  type: "/move the yard lane"
+  expect:
+    location: the yard lane (realized)
+    changed: true
+    refused: false
