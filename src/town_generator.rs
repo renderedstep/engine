@@ -31,7 +31,9 @@
 //! and given a kind from `data/location/town.yml` by weight. A strip is
 //! given no more plots than its doorways allow (`town::DESIGNED_MAX_EXITS`,
 //! less its joins to other strips and, for the hub, the ways in), so every
-//! plot drawn is stood on. No two plots overlap, and none overlaps a strip.
+//! plot drawn is stood on; and a doorway is kept for each anchor too wide
+//! for any run, which the reader then stands on a street as it stands any
+//! building with no plot. No two plots overlap, and none overlaps a strip.
 //!
 //! THE NAMES. Each strip is named from a closed list by its sort and the
 //! side of the town it lies on (`town::direction`): "the east lane", "the
@@ -424,6 +426,15 @@ pub fn draw(
             used[at] += width;
             spare[runs[at].strip] -= 1;
             stood[at].push(anchor);
+        }
+    }
+    // An anchor no run held is drawn a street by the reader, so a doorway
+    // is kept for it, from the strip with the most to spare.
+    let unplotted = anchors.len() - stood.iter().map(Vec::len).sum::<usize>();
+    for _ in 0..unplotted {
+        let most = (0..spare.len()).max_by_key(|strip| (spare[*strip], std::cmp::Reverse(*strip)));
+        if let Some(strip) = most.filter(|strip| spare[*strip] > 0) {
+            spare[strip] -= 1;
         }
     }
     let table = &data::location_town().lots;
@@ -895,6 +906,36 @@ mod tests {
             plan.strips.iter().all(|strip| strip.name.is_none()),
             "left to its placeholder"
         );
+    }
+
+    /// An anchor wider than any run of plots is given no plot, and a
+    /// doorway is kept for it, so the reader still stands it on a street.
+    #[test]
+    fn an_anchor_no_plot_holds_still_fronts_a_street() {
+        for streets in [0, 1, 3, 8] {
+            let town = Town {
+                streets,
+                square: true,
+            };
+            // The square is stretched to the widest, so two stand on its
+            // two sides and the other two fit no run of the high street.
+            let wide = [(90, 9), (90, 9), (90, 9), (90, 9), (8, 8)];
+            let (plan, laid) = lay_out(&place(3), &town, 2, &wide, &nothing_taken);
+            let plotted: Vec<usize> = plan.plots.iter().filter_map(|plot| plot.anchor).collect();
+            assert_eq!(&plotted[..2], [0, 1], "{streets} streets");
+            assert!(
+                !plotted.contains(&2) && !plotted.contains(&3),
+                "{streets} streets"
+            );
+            assert!(
+                laid.frontages.iter().all(Option::is_some),
+                "{streets} streets"
+            );
+            assert!(
+                laid.ways_in.iter().all(Option::is_some),
+                "{streets} streets"
+            );
+        }
     }
 
     /// A footprint the place already has is kept when it holds the drawing,
