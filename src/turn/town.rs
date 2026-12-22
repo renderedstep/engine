@@ -29,7 +29,7 @@ use crate::engine::Error;
 use crate::interior::{Place, WALKING};
 use crate::plan::box_of;
 use crate::records::{flag, id, int, string, text, Records, Row};
-use crate::store::{FLOORS, PLOTS as TOWN_PLOTS, TOWNS};
+use crate::store::{FLOORS, PLOTS as TOWN_PLOTS, TOWNS, TOWN_STRIPS};
 use crate::text::natural_key;
 use crate::town;
 use serde_json::Value;
@@ -145,7 +145,7 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         density: text(&row, "density"),
     };
     let anchor_ids: Vec<i64> = anchors.iter().map(|(building, ..)| *building).collect();
-    let designed = town::designed_plan(rows.records, &town_row, place.footprint, &anchor_ids);
+    let mut designed = town::designed_plan(rows.records, &town_row, place.footprint, &anchor_ids);
     // Each named strip's room the world already holds, by strip; and the
     // ways in that are one of them, whose doorway to the town is dropped.
     let adopted: Vec<Option<i64>> = designed.as_ref().map_or_else(Vec::new, |(plan, _)| {
@@ -166,11 +166,35 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
     let laid = match &designed {
         Some((plan, _)) => town::lay_out_plan(&place, plan, ways_in.len(), anchors.len()),
         None => {
-            let plan = town::Town {
+            let count = town::Town {
                 streets: int(&town_row, "streets").unwrap_or_default(),
                 square: flag(&town_row, "square"),
             };
-            town::lay_out(&place, &plan, ways_in.len(), anchors.len())
+            let footprints: Vec<(i64, i64)> = anchor_ids
+                .iter()
+                .map(|building| {
+                    rows.records
+                        .find("locations", *building)
+                        .and_then(|row| int(row, "width").zip(int(row, "depth")))
+                        .unwrap_or(UNSIZED_ANCHOR)
+                })
+                .collect();
+            let (plan, laid) = {
+                let records = &*rows.records;
+                let taken = |candidate: &str| {
+                    let key = natural_key(candidate);
+                    records
+                        .first("locations", |other| {
+                            int(other, "story_id") == Some(story)
+                                && natural_key(string(other, "name")) == key
+                        })
+                        .is_some()
+                };
+                town::lay_out(&place, &count, ways_in.len(), &footprints, &taken)
+            };
+            let ids = keep_plan(rows, id(&town_row), &plan, &anchor_ids)?;
+            designed = Some((plan, ids));
+            laid
         }
     };
     rows.update(
@@ -407,6 +431,79 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         moved,
         adopted: adopted_rooms,
     }))
+}
+
+/// The footprint a town's plan is drawn for an anchor whose row gives none:
+/// the smallest a lot is.
+const UNSIZED_ANCHOR: (i64, i64) = (6, 6);
+
+/// A plan drawn for a town (`town_generator`) written as the town's own
+/// `town_strips` and `plots` rows, as a designed plan's are, so it is
+/// drawn once and kept: each strip at its index, each plot at its index on
+/// its strip's, an anchor's plot naming its building. The ids of the plot
+/// rows, in the plan's order; none written, and none answered, where the
+/// database has no such tables.
+fn keep_plan(
+    rows: &mut Rows,
+    town: i64,
+    plan: &town::TownPlan,
+    anchors: &[i64],
+) -> Result<Vec<i64>, Error> {
+    if !rows.store.has_column(TOWN_STRIPS, "id") || !rows.store.has_column(TOWN_PLOTS, "id") {
+        return Ok(Vec::new());
+    }
+    let named = rows.store.has_column(TOWN_STRIPS, "name");
+    let streets = rows.store.has_column(TOWN_STRIPS, "street");
+    for (position, strip) in plan.strips.iter().enumerate() {
+        let bounds = strip.bounds;
+        let mut values = vec![
+            ("town_id", Value::from(town)),
+            ("position", Value::from(position)),
+            ("kind", Value::from(strip.kind)),
+            ("x", Value::from(bounds.x)),
+            ("y", Value::from(bounds.y)),
+            ("width", Value::from(bounds.width)),
+            ("depth", Value::from(bounds.depth)),
+        ];
+        if named {
+            values.push((
+                "name",
+                strip.name.as_deref().map_or(Value::Null, Value::from),
+            ));
+        }
+        if streets {
+            values.push((
+                "street",
+                strip.street.as_deref().map_or(Value::Null, Value::from),
+            ));
+        }
+        rows.insert(TOWN_STRIPS, values)?;
+    }
+    let mut ids = Vec::new();
+    for (position, plot) in plan.plots.iter().enumerate() {
+        let bounds = plot.bounds;
+        let values = vec![
+            ("town_id", Value::from(town)),
+            ("position", Value::from(position)),
+            ("strip", Value::from(plot.strip)),
+            ("side", Value::from(plot.side)),
+            ("x", Value::from(bounds.x)),
+            ("y", Value::from(bounds.y)),
+            ("width", Value::from(bounds.width)),
+            ("depth", Value::from(bounds.depth)),
+            ("door_x", Value::from(plot.door.x)),
+            ("door_y", Value::from(plot.door.y)),
+            ("kind", plot.kind.map_or(Value::Null, Value::from)),
+            (
+                "building_id",
+                plot.anchor
+                    .and_then(|anchor| anchors.get(anchor).copied())
+                    .map_or(Value::Null, Value::from),
+            ),
+        ];
+        ids.push(id(&rows.insert(TOWN_PLOTS, values)?));
+    }
+    Ok(ids)
 }
 
 /// Every thing and person the world placed in `room` -- a held room a named

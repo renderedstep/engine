@@ -179,8 +179,9 @@ pub const PLOTS: &str = "plots";
 
 /// Tables the engine loads only where the database has them: a database
 /// from before one was added reads as holding no rows of it. The engine
-/// writes only [`PLAYTHROUGH_FLOORS`] and [`PLAYTHROUGH_RESTS`] of them, and
-/// only where they are there.
+/// writes only [`PLAYTHROUGH_FLOORS`], [`PLAYTHROUGH_RESTS`], and
+/// [`TOWN_STRIPS`] and [`PLOTS`] (a town's plan kept as it is drawn, and
+/// each plot's stretch and lot), and only where they are there.
 pub const OPTIONAL_LOADED: &[&str] = &[
     FLOORS,
     PLAYTHROUGH_FLOORS,

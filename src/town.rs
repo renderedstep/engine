@@ -1,19 +1,19 @@
 //! A town: a place its world gives a `towns` row, laid out by the engine as
-//! a whole before a word of it is written. Its streets and its square are
-//! rooms with boxes in the town's own plane, cut from one near-square grid
-//! and joined along the serpentine, so every street is reachable from the
-//! first and none passes `MAX_EXITS` doorways; every building the world
-//! seeds in the town (an anchor) is stood on a street (a frontage: a
-//! doorway from the street to the building, which opens onto the building's
-//! entry room once the building is laid out); and every frontage no anchor
-//! and no way in takes is dealt a lot: a building stub of a kind drawn from
-//! `data/location/town.yml`, laid out when somebody first walks in, as any
-//! building is.
+//! a whole before a word of it is written. Its streets, its square and its
+//! yards are rooms with boxes in the town's own plane, joined wherever two
+//! share a wall, so every street is reachable from the first and none passes
+//! its plan's doorway cap; every building the world seeds in the town (an
+//! anchor) is stood on a street (a frontage: a doorway from the street to
+//! the building, which opens onto the building's entry room once the
+//! building is laid out); and every plot no anchor takes is dealt a lot: a
+//! building stub of a kind drawn from `data/location/town.yml`, laid out
+//! when somebody first walks in, as any building is.
 //!
 //! Every town is laid out by one reader from a plan (`TownPlan`): strips
 //! with boxes and kinds, and plots along them. A town with no designed
-//! plan is first given the plan its count draws (the grid above), so a
-//! drawn town and a designed one are laid out the same way.
+//! plan is first given one drawn from its count (`town_generator`), kept as
+//! its plan once drawn (`turn::town`), so a drawn town and a designed one
+//! are laid out the same way.
 //!
 //! A STRIP A DESIGNER NAMED IS ONE ROOM UNDER THAT NAME. The reader cuts
 //! only a strip nobody named into stretches (`LONGEST_STRETCH`), each
@@ -28,28 +28,26 @@
 //! of (`Strip::street`); a named strip with none is its own street. Its
 //! lots are counted along the whole street, in the order the plan lists
 //! its plots ("the third house on Low Row"), so no two lots of one street
-//! share a name. A lot of a strip with neither a name nor a street, and
-//! every lot of a town with no designed plan, is named by the town's count
-//! of its kind, as before.
+//! share a name. A lot of a strip with neither a name nor a street is named
+//! by the town's count of its kind, as before.
 //!
 //! A street of a laid-out town is a room with a box and a parent, so it is
 //! never asked for its ways out (`turn::told::realize`): the town is closed
 //! before any of it is written.
 //!
 //! Every draw comes from the town's own generator (`Roll::INTERIOR`, on the
-//! town's row), in this order: the grid's column widths, row depths and
-//! serpentine, each room's danger as it is created (the quiet band, as a
-//! building whose picks are all left out), the extra doors, the street each
-//! anchor fronts, then each lot's kind, footprint and danger, room by room. The same
-//! town in the same story is laid out the same every time. Nothing a model
-//! answers is read.
+//! town's row), in this order: a drawn plan's own draws
+//! (`town_generator`), each room's danger as it is created (the quiet band,
+//! as a building whose picks are all left out), the street each anchor with
+//! no plot fronts, then each lot's kind where its plot gives none, and its
+//! danger, plot by plot. The same town in the same story is laid out the
+//! same every time. Nothing a model answers is read.
 
 use crate::boxes::{Box, Spot, EAST, NORTH, SOUTH, WALLS, WEST};
 use crate::danger;
 use crate::data;
 use crate::facts::indefinite_article;
-use crate::floor;
-use crate::interior::{Builder, Layout, Place, MAX_EXITS, MINIMUM_SIDE, WALKING};
+use crate::interior::{Builder, Layout, Place, WALKING};
 use crate::parameters::Parameters;
 use crate::plan::{box_of, interior};
 use crate::realization::placeholder_name;
@@ -57,10 +55,6 @@ use crate::records::{id, int, string, text, Records, Row};
 use crate::roll::{self, Seed};
 use crate::store::{FLOORS, PLOTS, TOWNS, TOWN_STRIPS};
 use crate::text::natural_key;
-
-/// The paces a side of a town's street or square is given on average when
-/// the town's footprint is sized from its room count.
-pub const STREET_SIDE: i64 = 20;
 
 /// The most streets a town is laid out with.
 pub const MOST_STREETS: i64 = 100;
@@ -105,7 +99,7 @@ pub struct Laid {
     /// the first: the square when the town has one.
     pub layout: Layout,
     /// For each way into the town, in the order given, the room it arrives
-    /// on: the first with a doorway to spare, in serpentine order; none when
+    /// on: the first with a doorway to spare, in the plan's order; none when
     /// every room is full.
     pub ways_in: Vec<Option<usize>>,
     /// For each anchor, in the order given, the street it fronts, drawn from
@@ -128,69 +122,39 @@ pub fn room_count(town: &Town) -> usize {
     (streets + usize::from(town.square)).max(1)
 }
 
-/// The footprint `[width, depth]` a town of `rooms` rooms is sized at:
-/// `STREET_SIDE` paces a side for every column and row of its grid.
-pub fn footprint(rooms: usize) -> (i64, i64) {
-    let (columns, rows) = floor::grid(rooms);
-    (columns * STREET_SIDE, rows * STREET_SIDE)
-}
-
-/// Lays a town out, with `ways_in` ways into it and `anchors` buildings to
-/// stand on its streets, from the plan its count draws (`grid_plan`).
-/// `place.footprint` is kept when each side holds the grid at the smallest
-/// side a room may have, and is `footprint` otherwise; `place.kind` is
-/// never read.
-pub fn lay_out(place: &Place, town: &Town, ways_in: usize, anchors: usize) -> Laid {
+/// Lays out a town with no designed plan, with `ways_in` ways into it and
+/// the anchors whose footprints are `anchors` (in order) to stand on its
+/// streets: draws its plan on the town's own generator
+/// (`town_generator::draw`) and lays that out with the one reader, the
+/// reader's draws following the drawing's. `taken` says whether the story
+/// already holds a place of a name, which no strip is given. Returns the
+/// plan drawn, which is kept as the town's, and the layout.
+pub fn lay_out(
+    place: &Place,
+    town: &Town,
+    ways_in: usize,
+    anchors: &[(i64, i64)],
+    taken: &dyn Fn(&str) -> bool,
+) -> (TownPlan, Laid) {
     let mut builder = Builder::new(place);
-    let plan = grid_plan(place, town, &mut builder);
-    read(builder, place, &plan, ways_in, anchors)
+    let plan = crate::town_generator::draw(
+        town,
+        place.footprint,
+        ways_in,
+        anchors,
+        taken,
+        &mut builder.rng,
+    );
+    let laid = read(builder, place, &plan, ways_in, anchors.len());
+    (plan, laid)
 }
 
 /// Lays a town out from a designed plan, with `ways_in` ways into it and
 /// `anchors` buildings to stand on its streets: the same reader a town
-/// drawn from its count is laid out by. `place.footprint` and
+/// with a drawn plan is laid out by. `place.footprint` and
 /// `place.kind` are never read; the plan's footprint is the town's.
 pub fn lay_out_plan(place: &Place, plan: &TownPlan, ways_in: usize, anchors: usize) -> Laid {
     read(Builder::new(place), place, plan, ways_in, anchors)
-}
-
-/// The plan a town with no designed plan is laid out from: its room count
-/// cut from one near-square grid (`floor::grid`) of `STREET_SIDE` paces a
-/// cell, the strips in the serpentine so each shares a wall with the one
-/// before, the first a square when the town has one; no plots, no strip
-/// cut into stretches, `MAX_EXITS` doorways a room, and the doorways past
-/// the serpentine rolled. The grid's draws are the first of the town's.
-fn grid_plan(place: &Place, town: &Town, builder: &mut Builder) -> TownPlan {
-    let count = room_count(town);
-    let (columns, rows) = floor::grid(count);
-    let (width, depth) = place
-        .footprint
-        .filter(|(width, depth)| *width >= columns * MINIMUM_SIDE && *depth >= rows * MINIMUM_SIDE)
-        .unwrap_or_else(|| footprint(count));
-    let mut boxes = builder.grid(width, depth, 0, columns, rows);
-    boxes.truncate(count);
-    let strips = boxes
-        .into_iter()
-        .enumerate()
-        .map(|(index, bounds)| Strip {
-            bounds,
-            kind: if index == 0 && town.square {
-                SQUARE
-            } else {
-                STREET
-            },
-            name: None,
-            street: None,
-        })
-        .collect();
-    TownPlan {
-        footprint: (width, depth),
-        strips,
-        plots: Vec::new(),
-        door_cap: MAX_EXITS,
-        longest_stretch: None,
-        drawn: true,
-    }
 }
 
 /// A street, a square or any open ground of a town (`location/kind.yml`),
@@ -247,18 +211,13 @@ pub struct TownPlan {
     /// that shares a wall with the one before is joined to it first.
     pub strips: Vec<Strip>,
     pub plots: Vec<Plot>,
-    /// The most doorways a room of the town is given: `MAX_EXITS` for a
-    /// drawn plan, `DESIGNED_MAX_EXITS` for a designed one.
+    /// The most doorways a room of the town is given:
+    /// `DESIGNED_MAX_EXITS`, drawn or designed.
     pub door_cap: usize,
     /// The longest a stretch of a strip nobody named may run before the
     /// strip is cut; none to keep every strip whole. A named strip is never
     /// cut.
     pub longest_stretch: Option<i64>,
-    /// Whether the plan was drawn from a count rather than designed: the
-    /// doorways past the first join of each strip are rolled rather than
-    /// every shared wall opened, and every doorway left spare is dealt a
-    /// lot rather than only the plots.
-    pub drawn: bool,
 }
 
 /// The longest a stretch of a designed strip runs, in paces: a strip
@@ -330,13 +289,11 @@ fn stretches(bounds: Box, longest: Option<i64>) -> Vec<Box> {
 
 /// The one reader: lays a plan out. Each strip is cut into stretches, each
 /// a room, in order, and a named strip is one room under its name; each
-/// room is joined to the one before when they share
-/// a wall, then the other shared walls are rolled or opened as the plan
-/// says, then any room left stranded is joined. The ways in take the first
-/// rooms with a doorway to spare; each anchor stands on its plot's
-/// stretch, or on a street drawn from those with one to spare; each plot
-/// no anchor takes is dealt a lot; and a drawn plan deals a lot on every
-/// doorway still spare.
+/// room is joined to the one before when they share a wall, then every
+/// other shared wall is opened, then any room left stranded is joined. The
+/// ways in take the first rooms with a doorway to spare; each anchor
+/// stands on its plot's stretch, or on a street drawn from those with one
+/// to spare; and each plot no anchor takes is dealt a lot.
 fn read(
     mut builder: Builder,
     place: &Place,
@@ -373,17 +330,13 @@ fn read(
             builder.connect(one, other, WALKING);
         }
     }
-    if plan.drawn {
-        builder.open_extra_doors(&rooms);
-    } else {
-        for (i, &one) in rooms.iter().enumerate() {
-            for &other in &rooms[i + 1..] {
-                if builder.rooms[one]
-                    .bounds
-                    .shares_a_wall(&builder.rooms[other].bounds)
-                {
-                    builder.connect(one, other, WALKING);
-                }
+    for (i, &one) in rooms.iter().enumerate() {
+        for &other in &rooms[i + 1..] {
+            if builder.rooms[one]
+                .bounds
+                .shares_a_wall(&builder.rooms[other].bounds)
+            {
+                builder.connect(one, other, WALKING);
             }
         }
     }
@@ -450,10 +403,6 @@ fn read(
     }
     let table = &data::location_town().lots;
     let weights: Vec<i64> = table.iter().map(|(_, weight)| *weight).collect();
-    let inside = Parameters {
-        inside: Some(LOT_INSIDE.to_string()),
-        ..Parameters::default()
-    };
     let deal = |kind: Option<&'static str>, rng: &mut crate::random::Random| {
         kind.unwrap_or_else(|| {
             table[roll::weighted_one_of(table.len(), &weights, rng)]
@@ -492,23 +441,6 @@ fn read(
             },
             lot,
         });
-    }
-    if plan.drawn {
-        for (room, used) in used.iter().enumerate() {
-            for _ in *used..cap {
-                let kind = deal(None, &mut builder.rng);
-                let footprint = inside
-                    .footprint(&mut builder.rng)
-                    .expect("a lot's band has a footprint");
-                let danger = danger::in_a_place(&quiet, 0, &mut builder.rng);
-                lots.push(Lot {
-                    room,
-                    kind,
-                    footprint,
-                    danger,
-                });
-            }
-        }
     }
     Laid {
         layout: Layout {
@@ -651,7 +583,6 @@ pub fn designed_plan(
         plots,
         door_cap: DESIGNED_MAX_EXITS,
         longest_stretch: Some(LONGEST_STRETCH),
-        drawn: false,
     };
     Some((plan, ids))
 }
@@ -1070,6 +1001,7 @@ pub fn lot_teaser(kind: &str, town: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::interior::MAX_EXITS;
 
     fn place(id: i64) -> Place<'static> {
         Place {
@@ -1092,168 +1024,16 @@ mod tests {
             .count()
     }
 
-    fn reachable(layout: &Layout) -> Vec<usize> {
-        let mut seen = vec![0];
-        let mut next = 0;
-        while next < seen.len() {
-            let room = seen[next];
-            next += 1;
-            for edge in layout.edges.iter().filter(|edge| edge.from == room) {
-                if !seen.contains(&edge.to) {
-                    seen.push(edge.to);
-                }
-            }
-        }
-        seen.sort_unstable();
-        seen
-    }
-
-    /// Every count of streets from none to sixty, with and without a
-    /// square, with up to two ways in and up to eight anchors, over many
-    /// towns: exactly the count, every room reachable from the first, every
-    /// doorway both ways along a shared wall, every room at four doorways
-    /// in all once its ways in, frontages and lots are counted and never
-    /// past them, and each anchor on a room that had one to spare.
     #[test]
-    fn a_town_is_laid_out_to_its_count_and_holds_every_rule() {
-        for streets in 0..=60 {
-            for square in [false, true] {
-                for id in 1..=6 {
-                    for (ways_in, anchors) in [(0, 0), (1, 3), (2, 8)] {
-                        let town = Town { streets, square };
-                        let laid = lay_out(&place(id * 1009), &town, ways_in, anchors);
-                        let what = format!("{streets} streets, square {square}, town {id}");
-                        let layout = &laid.layout;
-                        let count = layout.rooms.len();
-                        assert_eq!(count, room_count(&town), "{what}");
-                        assert_eq!(reachable(layout), (0..count).collect::<Vec<_>>(), "{what}");
-                        for edge in &layout.edges {
-                            assert!(
-                                layout
-                                    .edges
-                                    .iter()
-                                    .any(|back| back.from == edge.to && back.to == edge.from),
-                                "{what}"
-                            );
-                            assert!(layout.rooms[edge.from]
-                                .bounds
-                                .shares_a_wall(&layout.rooms[edge.to].bounds));
-                        }
-                        assert_eq!(laid.ways_in.len(), ways_in, "{what}");
-                        assert_eq!(laid.frontages.len(), anchors, "{what}");
-                        for room in 0..count {
-                            let landed = laid.ways_in.iter().flatten().filter(|r| **r == room);
-                            let fronting = laid.frontages.iter().flatten().filter(|r| **r == room);
-                            let lots = laid.lots.iter().filter(|lot| lot.room == room);
-                            let doorways = exits(&laid, room)
-                                + landed.count()
-                                + fronting.count()
-                                + lots.count();
-                            assert_eq!(doorways, MAX_EXITS, "{what}: room {room}");
-                        }
-                        assert!(laid.ways_in.iter().all(Option::is_some), "{what}");
-                        for (index, room) in layout.rooms.iter().enumerate() {
-                            assert_eq!(room.bounds.z, 0, "{what}");
-                            assert!(room.bounds.width >= MINIMUM_SIDE, "{what}");
-                            assert!(room.bounds.depth >= MINIMUM_SIDE, "{what}");
-                            let sort = if index == 0 && square { SQUARE } else { STREET };
-                            assert_eq!(room.kind, Some(sort), "{what}");
-                            assert_eq!(room.hazard, None, "{what}");
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    #[test]
-    fn the_same_town_is_laid_out_the_same_every_time() {
-        let town = Town {
-            streets: 9,
-            square: true,
-        };
+    fn a_town_is_drawn_with_its_streets_and_its_square_and_at_least_one_room() {
+        assert_eq!(room_count(&Town::default()), 1);
         assert_eq!(
-            lay_out(&place(42), &town, 1, 4),
-            lay_out(&place(42), &town, 1, 4)
-        );
-        assert_ne!(
-            lay_out(&place(42), &town, 1, 4),
-            lay_out(&place(43), &town, 1, 4),
-            "another town rolls another town"
-        );
-    }
-
-    /// Ways in take the first room with a doorway to spare, so a town with
-    /// a square is walked into at its square; anchors are drawn before the
-    /// lots, and an anchor no room has a doorway for fronts nothing.
-    #[test]
-    fn ways_in_arrive_first_and_anchors_are_stood_before_the_lots() {
-        let town = Town {
-            streets: 1,
-            square: true,
-        };
-        let laid = lay_out(&place(5), &town, 1, 2);
-        assert_eq!(laid.ways_in, vec![Some(0)]);
-        assert!(laid.frontages.iter().all(Option::is_some));
-        // Two rooms with one doorway between them leave six; one way in and
-        // two anchors take three, and three lots the rest.
-        assert_eq!(laid.lots.len(), 3);
-        let crowded = lay_out(&place(5), &town, 1, 9);
-        assert_eq!(crowded.frontages.iter().flatten().count(), 5);
-        assert_eq!(
-            crowded
-                .frontages
-                .iter()
-                .filter(|room| room.is_none())
-                .count(),
+            room_count(&Town {
+                streets: 3,
+                square: true
+            }),
             4
         );
-        assert!(crowded.lots.is_empty());
-    }
-
-    #[test]
-    fn every_lot_is_a_building_of_the_table_in_the_band_of_a_few_rooms() {
-        let table: Vec<&str> = data::location_town()
-            .lots
-            .iter()
-            .map(|(kind, _)| kind.as_str())
-            .collect();
-        let laid = lay_out(
-            &place(11),
-            &Town {
-                streets: 40,
-                square: true,
-            },
-            1,
-            0,
-        );
-        assert!(laid.lots.len() > 40);
-        for lot in &laid.lots {
-            assert!(table.contains(&lot.kind), "{}", lot.kind);
-            assert!((6..=9).contains(&lot.footprint.0));
-            assert!((6..=9).contains(&lot.footprint.1));
-        }
-        assert!(laid.lots.iter().any(|lot| lot.kind == "house"));
-    }
-
-    #[test]
-    fn the_footprint_holds_the_grid_and_a_kept_one_is_kept() {
-        assert_eq!(footprint(4), (40, 40));
-        assert_eq!(footprint(5), (60, 40));
-        let town = Town {
-            streets: 3,
-            square: true,
-        };
-        let mut kept = place(5);
-        kept.footprint = Some((50, 30));
-        assert_eq!(lay_out(&kept, &town, 0, 0).layout.footprint, (50, 30));
-        kept.footprint = Some((4, 4));
-        assert_eq!(
-            lay_out(&kept, &town, 0, 0).layout.footprint,
-            (40, 40),
-            "a footprint too small for the grid is sized from the count"
-        );
-        assert_eq!(room_count(&Town::default()), 1);
         assert_eq!(
             room_count(&Town {
                 streets: 500,
@@ -1479,7 +1259,6 @@ mod tests {
             plots,
             door_cap: DESIGNED_MAX_EXITS,
             longest_stretch: Some(LONGEST_STRETCH),
-            drawn: false,
         }
     }
 

@@ -17,8 +17,12 @@ const THE_INN: i64 = 1_000_000_004;
 const THE_SMITHY: i64 = 1_000_000_005;
 const TOWN_ROW: i64 = 1_000_000_001;
 
-/// The two tables exactly as the game's migration leaves them in SQLite.
+/// The two tables exactly as the game's migration leaves them in SQLite,
+/// before a strip had a name or a street: the world's own copies, which
+/// carry those columns, dropped first.
 const TABLES: &str = r#"
+DROP TABLE "plots";
+DROP TABLE "town_strips";
 CREATE TABLE "town_strips" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "town_id" integer NOT NULL, "position" integer NOT NULL, "kind" varchar NOT NULL, "x" integer NOT NULL, "y" integer NOT NULL, "width" integer NOT NULL, "depth" integer NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_2a0fa1971f"
 FOREIGN KEY ("town_id")
   REFERENCES "towns" ("id")

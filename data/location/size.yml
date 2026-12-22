@@ -1,6 +1,7 @@
 # How big a room that stands on its own is, by the sort of place it is: a
 # street, a field, a one-room shop -- any room that is not inside a building.
-# Owned by this engine and read by `src/layout.rs`; `src/data.rs`
+# Owned by this engine and read by `src/layout.rs`, and by
+# `src/town_generator.rs` for the strips of a town it draws; `src/data.rs`
 # (`location_size()`) declares its shape and refuses any other. No model
 # reads this file, and nothing a model reads names a size: the sort was
 # already picked from `location/kind.yml`'s closed list, and the engine rolls

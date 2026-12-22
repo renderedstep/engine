@@ -9,11 +9,16 @@
       "dump": {
         "location": {
           "id": 1000000006,
-          "name": "the well square",
+          "name": "the square",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Inn",
+            "detail": "stub"
+          },
           {
             "id": 1000000001,
             "name": "The North Road",
@@ -25,38 +30,62 @@
             "detail": "stub"
           },
           {
-            "id": 1000000007,
-            "name": "Thornwick room 2",
+            "id": 1000000005,
+            "name": "The Smithy",
             "detail": "stub"
           },
           {
-            "id": 1000000009,
-            "name": "Thornwick room 4",
+            "id": 1000000007,
+            "name": "the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000010,
+            "name": "the first house on the square",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000011,
+            "name": "the second house on the square",
             "detail": "stub"
           }
         ],
         "here": [
           {
-            "id": 1000000005,
-            "name": "bench"
-          },
-          {
             "id": 1000000007,
-            "name": "cart"
+            "name": "fountain"
           },
           {
-            "id": 1000000006,
+            "id": 1000000009,
             "name": "lamp post"
           },
           {
+            "id": 1000000010,
+            "name": "notice board"
+          },
+          {
             "id": 1000000008,
-            "name": "tarpaulin"
+            "name": "statue"
+          },
+          {
+            "id": 1000000012,
+            "name": "timetable"
+          },
+          {
+            "id": 1000000011,
+            "name": "well"
           }
         ],
         "carrying": [],
         "present": [],
         "foes": [],
-        "inscription": [],
+        "inscription": [
+          {
+            "id": 1000000012,
+            "name": "timetable",
+            "text": null
+          }
+        ],
         "hp": 18,
         "hp_of": {},
         "abilities": {
@@ -87,66 +116,82 @@
       }
     },
     {
-      "step": "step 2 along-the-first-street",
+      "step": "step 2 along-the-east-way",
       "player": "first",
-      "typed": "/move Thornwick room 2",
+      "typed": "/move the east way",
       "dump": {
         "location": {
           "id": 1000000007,
-          "name": "the forge lane",
+          "name": "the east way",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
           {
-            "id": 1000000005,
-            "name": "The Smithy",
+            "id": 1000000009,
+            "name": "the east alley",
             "detail": "stub"
           },
           {
             "id": 1000000008,
-            "name": "Thornwick room 3",
+            "name": "the east yard",
             "detail": "stub"
           },
           {
-            "id": 1000000010,
-            "name": "the shop",
+            "id": 1000000012,
+            "name": "the first house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000016,
+            "name": "the fourth house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000013,
+            "name": "the second house on the east way",
             "detail": "stub"
           },
           {
             "id": 1000000006,
-            "name": "the well square",
+            "name": "the square",
             "detail": "realized"
+          },
+          {
+            "id": 1000000015,
+            "name": "the third house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000014,
+            "name": "the workshop on the east way",
+            "detail": "stub"
           }
         ],
         "here": [
           {
+            "id": 1000000023,
+            "name": "bent nail"
+          },
+          {
             "id": 1000000020,
-            "name": "bench"
-          },
-          {
-            "id": 1000000021,
-            "name": "button"
-          },
-          {
-            "id": 1000000018,
             "name": "doorstep"
           },
           {
-            "id": 1000000017,
+            "id": 1000000019,
             "name": "gutter"
           },
           {
-            "id": 1000000016,
-            "name": "lamp post"
+            "id": 1000000024,
+            "name": "notice"
           },
           {
-            "id": 1000000019,
+            "id": 1000000021,
             "name": "notice board"
           },
           {
             "id": 1000000022,
-            "name": "timetable"
+            "name": "water trough"
           }
         ],
         "carrying": [],
@@ -154,7 +199,341 @@
         "foes": [],
         "inscription": [
           {
+            "id": 1000000024,
+            "name": "notice",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the east way",
+        "resolved_by": "grammar",
+        "note": "along-the-east-way: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 into-the-east-yard",
+      "player": "first",
+      "typed": "/move the east yard",
+      "dump": {
+        "location": {
+          "id": 1000000008,
+          "name": "the east yard",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000007,
+            "name": "the east way",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000017,
+            "name": "the house on the east yard",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000037,
+            "name": "barrel"
+          },
+          {
+            "id": 1000000034,
+            "name": "cart"
+          },
+          {
+            "id": 1000000036,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000035,
+            "name": "planters"
+          },
+          {
+            "id": 1000000038,
+            "name": "straw"
+          },
+          {
+            "id": 1000000039,
+            "name": "tarpaulin"
+          },
+          {
+            "id": 1000000033,
+            "name": "well"
+          },
+          {
+            "id": 1000000040,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the east yard",
+        "resolved_by": "grammar",
+        "note": "into-the-east-yard: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 back-to-the-east-way",
+      "player": "first",
+      "typed": "/move the east way",
+      "dump": {
+        "location": {
+          "id": 1000000007,
+          "name": "the east way",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000009,
+            "name": "the east alley",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000008,
+            "name": "the east yard",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000012,
+            "name": "the first house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000016,
+            "name": "the fourth house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000013,
+            "name": "the second house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000006,
+            "name": "the square",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000015,
+            "name": "the third house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000014,
+            "name": "the workshop on the east way",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000023,
+            "name": "bent nail"
+          },
+          {
+            "id": 1000000020,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000019,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000024,
+            "name": "notice"
+          },
+          {
+            "id": 1000000021,
+            "name": "notice board"
+          },
+          {
             "id": 1000000022,
+            "name": "water trough"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000024,
+            "name": "notice",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the east yard -> the east way",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the east way",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 5 down-the-east-alley",
+      "player": "first",
+      "typed": "/move the east alley",
+      "dump": {
+        "location": {
+          "id": 1000000009,
+          "name": "the east alley",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000007,
+            "name": "the east way",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000019,
+            "name": "the first house on the east alley",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000020,
+            "name": "the second house on the east alley",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000022,
+            "name": "the smithy on the east alley",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000021,
+            "name": "the third house on the east alley",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000018,
+            "name": "the workshop on the east alley",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000051,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000050,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000054,
+            "name": "handbill"
+          },
+          {
+            "id": 1000000049,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000055,
+            "name": "notice"
+          },
+          {
+            "id": 1000000052,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000056,
+            "name": "timetable"
+          },
+          {
+            "id": 1000000053,
+            "name": "water trough"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000054,
+            "name": "handbill",
+            "text": null
+          },
+          {
+            "id": 1000000055,
+            "name": "notice",
+            "text": null
+          },
+          {
+            "id": 1000000056,
             "name": "timetable",
             "text": null
           }
@@ -171,9 +550,9 @@
         "change": "The browser turn completed.",
         "refused": false,
         "offers": null,
-        "understood": "move -> the forge lane",
+        "understood": "move -> the east alley",
         "resolved_by": "grammar",
-        "note": "along-the-first-street: completed",
+        "note": "down-the-east-alley: completed",
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -189,52 +568,94 @@
       }
     },
     {
-      "step": "step 3 along-the-second-street",
+      "step": "step 6 up-to-the-east-way",
       "player": "first",
-      "typed": "/move Thornwick room 3",
+      "typed": "/move the east way",
       "dump": {
         "location": {
-          "id": 1000000008,
-          "name": "the tanners' row",
+          "id": 1000000007,
+          "name": "the east way",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
           {
             "id": 1000000009,
-            "name": "Thornwick room 4",
-            "detail": "stub"
-          },
-          {
-            "id": 1000000012,
-            "name": "the first smithy",
-            "detail": "stub"
-          },
-          {
-            "id": 1000000007,
-            "name": "the forge lane",
+            "name": "the east alley",
             "detail": "realized"
           },
           {
-            "id": 1000000011,
-            "name": "the house",
+            "id": 1000000008,
+            "name": "the east yard",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000012,
+            "name": "the first house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000016,
+            "name": "the fourth house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000013,
+            "name": "the second house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000006,
+            "name": "the square",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000015,
+            "name": "the third house on the east way",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000014,
+            "name": "the workshop on the east way",
             "detail": "stub"
           }
         ],
         "here": [
           {
-            "id": 1000000026,
+            "id": 1000000023,
+            "name": "bent nail"
+          },
+          {
+            "id": 1000000020,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000019,
             "name": "gutter"
           },
           {
-            "id": 1000000025,
-            "name": "lamp post"
+            "id": 1000000024,
+            "name": "notice"
+          },
+          {
+            "id": 1000000021,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000022,
+            "name": "water trough"
           }
         ],
         "carrying": [],
         "present": [],
         "foes": [],
-        "inscription": [],
+        "inscription": [
+          {
+            "id": 1000000024,
+            "name": "notice",
+            "text": null
+          }
+        ],
         "hp": 18,
         "hp_of": {},
         "abilities": {
@@ -244,12 +665,12 @@
         },
         "dead": false,
         "changed": true,
-        "change": "The browser turn completed.",
+        "change": "moved: the east alley -> the east way",
         "refused": false,
         "offers": null,
-        "understood": "move -> the tanners' row",
+        "understood": "move -> the east way",
         "resolved_by": "grammar",
-        "note": "along-the-second-street: completed",
+        "note": null,
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -260,18 +681,18 @@
         "ending_words": null,
         "scheduled": 0,
         "fired": 0,
-        "elapsed_minutes": 1.0,
+        "elapsed_minutes": 0.0,
         "shown": null
       }
     },
     {
-      "step": "step 4 along-the-third-street",
+      "step": "step 7 round-to-the-square",
       "player": "first",
-      "typed": "/move Thornwick room 4",
+      "typed": "/move the square",
       "dump": {
         "location": {
-          "id": 1000000009,
-          "name": "the inn street",
+          "id": 1000000006,
+          "name": "the square",
           "detail": "realized"
         },
         "storey": 0,
@@ -282,47 +703,72 @@
             "detail": "stub"
           },
           {
-            "id": 1000000013,
-            "name": "the second smithy",
+            "id": 1000000001,
+            "name": "The North Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000002,
+            "name": "The Shrine",
             "detail": "stub"
           },
           {
-            "id": 1000000008,
-            "name": "the tanners' row",
+            "id": 1000000005,
+            "name": "The Smithy",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000007,
+            "name": "the east way",
             "detail": "realized"
           },
           {
-            "id": 1000000006,
-            "name": "the well square",
-            "detail": "realized"
+            "id": 1000000010,
+            "name": "the first house on the square",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000011,
+            "name": "the second house on the square",
+            "detail": "stub"
           }
         ],
         "here": [
           {
-            "id": 1000000034,
-            "name": "bench"
+            "id": 1000000007,
+            "name": "fountain"
           },
           {
-            "id": 1000000035,
-            "name": "bent nail"
-          },
-          {
-            "id": 1000000036,
-            "name": "button"
-          },
-          {
-            "id": 1000000033,
-            "name": "gutter"
-          },
-          {
-            "id": 1000000032,
+            "id": 1000000009,
             "name": "lamp post"
+          },
+          {
+            "id": 1000000010,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000008,
+            "name": "statue"
+          },
+          {
+            "id": 1000000012,
+            "name": "timetable"
+          },
+          {
+            "id": 1000000011,
+            "name": "well"
           }
         ],
         "carrying": [],
         "present": [],
         "foes": [],
-        "inscription": [],
+        "inscription": [
+          {
+            "id": 1000000012,
+            "name": "timetable",
+            "text": null
+          }
+        ],
         "hp": 18,
         "hp_of": {},
         "abilities": {
@@ -332,12 +778,12 @@
         },
         "dead": false,
         "changed": true,
-        "change": "The browser turn completed.",
+        "change": "moved: the east way -> the square",
         "refused": false,
         "offers": null,
-        "understood": "move -> the inn street",
+        "understood": "move -> the square",
         "resolved_by": "grammar",
-        "note": "along-the-third-street: completed",
+        "note": null,
         "drifts": 0,
         "blows": 0,
         "hazards": 0,
@@ -348,69 +794,69 @@
         "ending_words": null,
         "scheduled": 0,
         "fired": 0,
-        "elapsed_minutes": 1.0,
+        "elapsed_minutes": 0.0,
         "shown": null
       }
     },
     {
-      "step": "step 5 into-the-inn",
+      "step": "step 8 into-the-inn",
       "player": "first",
       "typed": "/move The Inn",
       "dump": {
         "location": {
-          "id": 1000000014,
+          "id": 1000000023,
           "name": "The Inn room 1",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
           {
-            "id": 1000000015,
+            "id": 1000000024,
             "name": "The Inn room 2",
             "detail": "stub"
           },
           {
-            "id": 1000000016,
+            "id": 1000000025,
             "name": "The Inn room 3",
             "detail": "stub"
           },
           {
-            "id": 1000000009,
-            "name": "the inn street",
+            "id": 1000000006,
+            "name": "the square",
             "detail": "realized"
           }
         ],
         "here": [
           {
-            "id": 1000000046,
+            "id": 1000000066,
             "name": "benches"
           },
           {
-            "id": 1000000051,
+            "id": 1000000071,
             "name": "bowl"
           },
           {
-            "id": 1000000050,
+            "id": 1000000070,
             "name": "candle"
           },
           {
-            "id": 1000000048,
+            "id": 1000000068,
             "name": "cupboard"
           },
           {
-            "id": 1000000049,
+            "id": 1000000069,
             "name": "deck of cards"
           },
           {
-            "id": 1000000052,
+            "id": 1000000072,
             "name": "jar"
           },
           {
-            "id": 1000000047,
+            "id": 1000000067,
             "name": "shelves"
           },
           {
-            "id": 1000000045,
+            "id": 1000000065,
             "name": "table"
           }
         ],
@@ -448,105 +894,22 @@
       }
     },
     {
-      "step": "step 6 back-onto-the-street",
+      "step": "step 9 back-onto-the-square",
       "player": "first",
-      "typed": "/move the inn street",
-      "dump": {
-        "location": {
-          "id": 1000000009,
-          "name": "the inn street",
-          "detail": "realized"
-        },
-        "storey": 0,
-        "exits": [
-          {
-            "id": 1000000014,
-            "name": "The Inn room 1",
-            "detail": "realized"
-          },
-          {
-            "id": 1000000013,
-            "name": "the second smithy",
-            "detail": "stub"
-          },
-          {
-            "id": 1000000008,
-            "name": "the tanners' row",
-            "detail": "realized"
-          },
-          {
-            "id": 1000000006,
-            "name": "the well square",
-            "detail": "realized"
-          }
-        ],
-        "here": [
-          {
-            "id": 1000000034,
-            "name": "bench"
-          },
-          {
-            "id": 1000000035,
-            "name": "bent nail"
-          },
-          {
-            "id": 1000000036,
-            "name": "button"
-          },
-          {
-            "id": 1000000033,
-            "name": "gutter"
-          },
-          {
-            "id": 1000000032,
-            "name": "lamp post"
-          }
-        ],
-        "carrying": [],
-        "present": [],
-        "foes": [],
-        "inscription": [],
-        "hp": 18,
-        "hp_of": {},
-        "abilities": {
-          "strength": 12,
-          "dexterity": 12,
-          "will": 12
-        },
-        "dead": false,
-        "changed": true,
-        "change": "moved: The Inn room 1 -> the inn street",
-        "refused": false,
-        "offers": null,
-        "understood": "move -> the inn street",
-        "resolved_by": "grammar",
-        "note": null,
-        "drifts": 0,
-        "blows": 0,
-        "hazards": 0,
-        "quest": {},
-        "volitions": 0,
-        "acts": 0,
-        "ending": "none",
-        "ending_words": null,
-        "scheduled": 0,
-        "fired": 0,
-        "elapsed_minutes": 0.0,
-        "shown": null
-      }
-    },
-    {
-      "step": "step 7 round-to-the-square",
-      "player": "first",
-      "typed": "/move the well square",
+      "typed": "/move the square",
       "dump": {
         "location": {
           "id": 1000000006,
-          "name": "the well square",
+          "name": "the square",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
+          {
+            "id": 1000000023,
+            "name": "The Inn room 1",
+            "detail": "realized"
+          },
           {
             "id": 1000000001,
             "name": "The North Road",
@@ -558,38 +921,62 @@
             "detail": "stub"
           },
           {
+            "id": 1000000005,
+            "name": "The Smithy",
+            "detail": "stub"
+          },
+          {
             "id": 1000000007,
-            "name": "the forge lane",
+            "name": "the east way",
             "detail": "realized"
           },
           {
-            "id": 1000000009,
-            "name": "the inn street",
-            "detail": "realized"
+            "id": 1000000010,
+            "name": "the first house on the square",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000011,
+            "name": "the second house on the square",
+            "detail": "stub"
           }
         ],
         "here": [
           {
-            "id": 1000000005,
-            "name": "bench"
-          },
-          {
             "id": 1000000007,
-            "name": "cart"
+            "name": "fountain"
           },
           {
-            "id": 1000000006,
+            "id": 1000000009,
             "name": "lamp post"
           },
           {
+            "id": 1000000010,
+            "name": "notice board"
+          },
+          {
             "id": 1000000008,
-            "name": "tarpaulin"
+            "name": "statue"
+          },
+          {
+            "id": 1000000012,
+            "name": "timetable"
+          },
+          {
+            "id": 1000000011,
+            "name": "well"
           }
         ],
         "carrying": [],
         "present": [],
         "foes": [],
-        "inscription": [],
+        "inscription": [
+          {
+            "id": 1000000012,
+            "name": "timetable",
+            "text": null
+          }
+        ],
         "hp": 18,
         "hp_of": {},
         "abilities": {
@@ -599,10 +986,10 @@
         },
         "dead": false,
         "changed": true,
-        "change": "moved: the inn street -> the well square",
+        "change": "moved: The Inn room 1 -> the square",
         "refused": false,
         "offers": null,
-        "understood": "move -> the well square",
+        "understood": "move -> the square",
         "resolved_by": "grammar",
         "note": null,
         "drifts": 0,
