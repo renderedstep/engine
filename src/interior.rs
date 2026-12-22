@@ -21,7 +21,7 @@ pub const FOOTPRINT_SIDES: (i64, i64) = (9, 18);
 pub const STAIRWELLS: (i64, i64) = (1, 2);
 pub const DOOR_DIE: i64 = 6;
 pub const EXTRA_DOOR_SHARE: i64 = 2;
-pub const PACES_PER_MINUTE: i64 = 60;
+pub const PACES_PER_MINUTE: i64 = 100;
 /// `Location::ExitsSchema::MAX_EXITS`; the entry keeps one doorway spare
 /// for the way in.
 pub const MAX_EXITS: usize = 4;
@@ -448,7 +448,8 @@ fn offsets(sizes: &[i64]) -> Vec<i64> {
     all
 }
 
-/// The first distance whose walk covers the minutes, a pace a second.
+/// The first distance whose walk covers the minutes, at
+/// `PACES_PER_MINUTE`.
 pub fn distance_for(paces: i64) -> &'static str {
     let minutes = ((paces + PACES_PER_MINUTE - 1).div_euclid(PACES_PER_MINUTE)).max(1);
     DISTANCES

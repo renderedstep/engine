@@ -227,7 +227,7 @@ fn missing_null_and_explicit_rectangle_keep_the_old_sentences_and_draws() {
         records.set("locations", 3, key, json!(n));
     }
     let rectangle = FloorShape::polygon(vec![[0, 0], [8, 0], [8, 8], [0, 8]]);
-    let expected="This room is 8 by 8 paces -- about 12 by 12 metres. It is on storey 0 of The Old House, which is 12 by 8 paces across; storey 0 is the ground floor. Its ways out: a door in the east wall, to The Back Room. Those are every way out of this room, and no other wall of it holds a door.";
+    let expected="This room is 8 by 8 paces -- about 6 by 6 metres. It is on storey 0 of The Old House, which is 12 by 8 paces across; storey 0 is the ground floor. Its ways out: a door in the east wall, to The Back Room. Those are every way out of this room, and no other wall of it holds a door.";
     for shape in [json!(null), json!(rectangle)] {
         records.set("locations", 2, "floor_shape", shape);
         let plan = Plan::of(&records, records.find("locations", 2).unwrap()).unwrap();

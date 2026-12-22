@@ -28,7 +28,7 @@ pub struct SharedWall {
     pub to: i64,
 }
 
-pub const METRES_PER_PACE: f64 = 1.5;
+pub const METRES_PER_PACE: f64 = 0.75;
 pub const MINIMUM_DOORWAY: i64 = 1;
 pub const NORTH: &str = "north";
 pub const EAST: &str = "east";
