@@ -40,6 +40,7 @@ steps:
     - purpose: location
       prompt_includes:
       - 'teaser: A street in Wickham, 40 by 6 paces.'
+      - It is the west end of Mill Lane, which runs east from the green.
       - a house, which fronts it on the north side; a house, which fronts it on the
         north side
       prompt_excludes:
@@ -71,6 +72,7 @@ steps:
     - purpose: location
       prompt_includes:
       - 'teaser: A street in Wickham, 40 by 6 paces.'
+      - It is the east end of Mill Lane, which runs east from the green.
       - a house, which fronts it on the north side
       - a workshop, which fronts it on the south side
       prompt_excludes:
