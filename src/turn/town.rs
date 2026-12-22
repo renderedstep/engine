@@ -5,6 +5,23 @@
 //! once, for the world: as the world is loaded (`Engine::lay_out_towns`),
 //! or failing that on the turn somebody first walks into the town
 //! (`told::realize`). Either way the same town is drawn.
+//!
+//! A ROOM THE WORLD HOLDS CAN BE A STRIP OF ITS TOWN'S PLAN. A designed
+//! strip named for a room of the story standing on its own -- no parent,
+//! not a building, a floor or a town (`adoptable`) -- is laid out as that
+//! room rather than beside it: the row is given the town as its parent and
+//! the strip's box in the town's plane, and the sort of ground the strip is
+//! when the row has none, and keeps its name, its words and its danger. Its
+//! doorway to the town place, if it had one, is dropped, since it is now
+//! one of the town's rooms and joined to the strips around it. Its box is a
+//! new one in a new frame, so whatever the world placed in it is placed
+//! again inside it here, from the same seed `Location::Placement` rolls --
+//! on the post-pull step and on the turn alike, so a town walked into
+//! before the step ran leaves nothing outside its room either -- and it is
+//! said apart (`LaidTown::adopted`), so the step can place again a game's
+//! own copy its new box no longer holds. A named strip that names no such room
+//! is a new street under that name, or under its placeholder when the
+//! story already holds a place of that name.
 
 use super::doorway;
 pub(crate) use super::doorway::Rows;
@@ -12,7 +29,7 @@ use crate::engine::Error;
 use crate::interior::{Place, WALKING};
 use crate::plan::box_of;
 use crate::records::{flag, id, int, string, text, Records, Row};
-use crate::store::{PLOTS as TOWN_PLOTS, TOWNS};
+use crate::store::{FLOORS, PLOTS as TOWN_PLOTS, TOWNS};
 use crate::text::natural_key;
 use crate::town;
 use serde_json::Value;
@@ -37,11 +54,35 @@ pub struct LaidTown {
     /// The rooms of a building laid out before its town had a plan whose
     /// box moved when the building was turned to its plot's frontage.
     pub moved: Vec<i64>,
+    /// Each room the world held that a named strip moved into the town, the
+    /// world's things and people in it already placed again.
+    pub adopted: Vec<i64>,
 }
 
 /// The town row of a place, if it is a town.
 pub(crate) fn town_of(records: &Records, location: i64) -> Option<&Row> {
     records.first(TOWNS, |town| int(town, "location_id") == Some(location))
+}
+
+/// The room of `story` a strip named `name` of the town at `town` is laid
+/// out as: a location of that name standing on its own -- no parent, and
+/// neither a building, a floor nor a town -- or none.
+pub(crate) fn adoptable(records: &Records, story: i64, town: i64, name: &str) -> Option<i64> {
+    let key = natural_key(name);
+    records
+        .first("locations", |row| {
+            let here = id(row);
+            here != town
+                && int(row, "story_id") == Some(story)
+                && natural_key(string(row, "name")) == key
+                && int(row, "parent_location_id").is_none()
+                && town_of(records, here).is_none()
+                && records
+                    .first(FLOORS, |floor| int(floor, "location_id") == Some(here))
+                    .is_none()
+                && !town::is_building(records, row)
+        })
+        .map(id)
 }
 
 /// Whether a town's streets are written: any room of it with a box.
@@ -105,6 +146,23 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
     };
     let anchor_ids: Vec<i64> = anchors.iter().map(|(building, ..)| *building).collect();
     let designed = town::designed_plan(rows.records, &town_row, place.footprint, &anchor_ids);
+    // Each named strip's room the world already holds, by strip; and the
+    // ways in that are one of them, whose doorway to the town is dropped.
+    let adopted: Vec<Option<i64>> = designed.as_ref().map_or_else(Vec::new, |(plan, _)| {
+        plan.strips
+            .iter()
+            .map(|strip| {
+                strip
+                    .name
+                    .as_deref()
+                    .and_then(|named| adoptable(rows.records, story, location, named))
+            })
+            .collect()
+    });
+    let (taken_in, kept_in): (Vec<_>, Vec<_>) = ways_in
+        .into_iter()
+        .partition(|(neighbour, ..)| adopted.contains(&Some(*neighbour)));
+    let ways_in = kept_in;
     let laid = match &designed {
         Some((plan, _)) => town::lay_out_plan(&place, plan, ways_in.len(), anchors.len()),
         None => {
@@ -124,12 +182,48 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         ],
     )?;
     let mut streets = Vec::new();
-    for room in &laid.layout.rooms {
+    let mut moved = Vec::new();
+    let mut adopted_rooms = Vec::new();
+    for (index, room) in laid.layout.rooms.iter().enumerate() {
         let bounds = room.bounds;
         let kind = room.kind.unwrap_or(town::STREET);
+        if let Some(held) = adopted.get(laid.strips[index]).copied().flatten() {
+            let mut values = vec![
+                ("parent_location_id", Value::from(location)),
+                ("x", Value::from(bounds.x)),
+                ("y", Value::from(bounds.y)),
+                ("z", Value::from(bounds.z)),
+                ("width", Value::from(bounds.width)),
+                ("depth", Value::from(bounds.depth)),
+            ];
+            let unsorted = rows
+                .records
+                .find("locations", held)
+                .is_some_and(|row| text(row, "kind").is_none());
+            if unsorted {
+                values.push(("kind", Value::from(kind)));
+            }
+            rows.update("locations", held, values)?;
+            place_again(rows, story, held, bounds)?;
+            streets.push(held);
+            adopted_rooms.push(held);
+            continue;
+        }
+        let key = natural_key(&room.name);
+        let taken = rows
+            .records
+            .first("locations", |other| {
+                int(other, "story_id") == Some(story) && natural_key(string(other, "name")) == key
+            })
+            .is_some();
+        let room_name = if taken {
+            crate::interior::placeholder_name(&name, index + 1)
+        } else {
+            room.name.clone()
+        };
         let values = vec![
             ("story_id", Value::from(story)),
-            ("name", Value::from(room.name.as_str())),
+            ("name", Value::from(room_name.as_str())),
             (
                 "teaser",
                 Value::from(town::street_teaser(kind, &name, &bounds)),
@@ -149,6 +243,9 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
             ),
         ];
         streets.push(id(&rows.insert("locations", values)?));
+    }
+    for (neighbour, distance, method) in &taken_in {
+        doorway::move_doorway(rows, location, *neighbour, (distance, method), |_| None)?;
     }
     for edge in &laid.layout.edges {
         doorway::connect_carrying(
@@ -262,7 +359,6 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         }
         lots.push(built);
     }
-    let mut moved = Vec::new();
     if let Some((_, plot_rows)) = &designed {
         for (plot, placed) in plot_rows.iter().zip(&laid.plots) {
             let mut values = vec![(
@@ -290,7 +386,58 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         anchors: fronted,
         lots,
         moved,
+        adopted: adopted_rooms,
     }))
+}
+
+/// Every thing and person the world placed in `room` -- a held room a named
+/// strip just moved into `bounds` -- placed again where the world rolls it
+/// there (`Location::Placement.in_the_world`). A game's own copy is the
+/// post-pull step's, which keeps it where it stands when the box still holds
+/// it; nothing else stands in a room nobody has walked into as a street.
+fn place_again(
+    rows: &mut Rows,
+    story: i64,
+    room: i64,
+    bounds: crate::boxes::Box,
+) -> Result<(), Error> {
+    let placed = |row: &Row| {
+        int(row, "location_id") == Some(room) && int(row, "x").is_some() && int(row, "y").is_some()
+    };
+    let mut items: Vec<i64> = rows
+        .records
+        .select("items", |item| {
+            placed(item) && int(item, "playthrough_id").is_none()
+        })
+        .into_iter()
+        .map(id)
+        .collect();
+    let mut people: Vec<i64> = rows
+        .records
+        .select("characters", placed)
+        .into_iter()
+        .map(id)
+        .collect();
+    items.sort_unstable();
+    people.sort_unstable();
+    let spots = items
+        .into_iter()
+        .map(|item| ("items", crate::spot::Record::Item(item), item))
+        .chain(
+            people
+                .into_iter()
+                .map(|person| ("characters", crate::spot::Record::Character(person), person)),
+        );
+    for (table, record, row) in spots {
+        if let Some(at) = crate::spot::place(story, Some(&bounds), record, None) {
+            rows.update(
+                table,
+                row,
+                vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// A building laid out before its town had a plan, turned to the frontage

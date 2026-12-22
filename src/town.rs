@@ -15,6 +15,14 @@
 //! plan is first given the plan its count draws (the grid above), so a
 //! drawn town and a designed one are laid out the same way.
 //!
+//! A STRIP A DESIGNER NAMED IS ONE ROOM UNDER THAT NAME. The reader cuts
+//! only a strip nobody named into stretches (`LONGEST_STRETCH`), each
+//! under a placeholder the room writer replaces; a named strip is the
+//! designer's room, whole, and a name is one room, so it is never cut.
+//! Where the name is a room the world already holds standing on its own,
+//! that room is the strip (`turn::town`): it is moved into the town's
+//! plane with its words kept, rather than a second room made beside it.
+//!
 //! A street of a laid-out town is a room with a box and a parent, so it is
 //! never asked for its ways out (`turn::told::realize`): the town is closed
 //! before any of it is written.
@@ -99,6 +107,9 @@ pub struct Laid {
     pub lots: Vec<Lot>,
     /// Each plot of the plan, in order, as it was laid out.
     pub plots: Vec<Placed>,
+    /// For each room of `layout`, the index of the strip of the plan it
+    /// was laid out from.
+    pub strips: Vec<usize>,
 }
 
 /// How many rooms a town is drawn with: its streets, at most
@@ -159,6 +170,7 @@ fn grid_plan(place: &Place, town: &Town, builder: &mut Builder) -> TownPlan {
             } else {
                 STREET
             },
+            name: None,
         })
         .collect();
     TownPlan {
@@ -177,6 +189,9 @@ fn grid_plan(place: &Place, town: &Town, builder: &mut Builder) -> TownPlan {
 pub struct Strip {
     pub bounds: Box,
     pub kind: &'static str,
+    /// The name its designer gave it, which its one room is laid out under;
+    /// none for a strip the reader cuts into stretches the room writer names.
+    pub name: Option<String>,
 }
 
 /// A building's ground along a strip: the rectangle it stands on, the side
@@ -212,8 +227,9 @@ pub struct TownPlan {
     /// The most doorways a room of the town is given: `MAX_EXITS` for a
     /// drawn plan, `DESIGNED_MAX_EXITS` for a designed one.
     pub door_cap: usize,
-    /// The longest a stretch of a strip may run before the strip is cut;
-    /// none to keep every strip whole.
+    /// The longest a stretch of a strip nobody named may run before the
+    /// strip is cut; none to keep every strip whole. A named strip is never
+    /// cut.
     pub longest_stretch: Option<i64>,
     /// Whether the plan was drawn from a count rather than designed: the
     /// doorways past the first join of each strip are rolled rather than
@@ -223,7 +239,8 @@ pub struct TownPlan {
 }
 
 /// The longest a stretch of a designed strip runs, in paces: a strip
-/// longer than this is cut into stretches end to end, each a room.
+/// nobody named longer than this is cut into stretches end to end, each a
+/// room. A named strip is one room however long it runs.
 pub const LONGEST_STRETCH: i64 = 40;
 
 /// The most doorways a stretch of a designed town is given: the doors its
@@ -289,7 +306,8 @@ fn stretches(bounds: Box, longest: Option<i64>) -> Vec<Box> {
 }
 
 /// The one reader: lays a plan out. Each strip is cut into stretches, each
-/// a room, in order; each room is joined to the one before when they share
+/// a room, in order, and a named strip is one room under its name; each
+/// room is joined to the one before when they share
 /// a wall, then the other shared walls are rolled or opened as the plan
 /// says, then any room left stranded is joined. The ways in take the first
 /// rooms with a doorway to spare; each anchor stands on its plot's
@@ -309,8 +327,17 @@ fn read(
     let mut strip_of = Vec::new();
     let mut rooms = Vec::new();
     for (index, strip) in plan.strips.iter().enumerate() {
-        for bounds in stretches(strip.bounds, plan.longest_stretch) {
-            rooms.push(builder.create_room(place, bounds, Some(&quiet)));
+        let longest = strip
+            .name
+            .is_none()
+            .then_some(plan.longest_stretch)
+            .flatten();
+        for bounds in stretches(strip.bounds, longest) {
+            let room = builder.create_room(place, bounds, Some(&quiet));
+            if let Some(name) = &strip.name {
+                builder.rooms[room].name.clone_from(name);
+            }
+            rooms.push(room);
             strip_of.push(index);
         }
     }
@@ -470,6 +497,7 @@ fn read(
         frontages,
         lots,
         plots: placed,
+        strips: strip_of,
     }
 }
 
@@ -593,6 +621,7 @@ pub fn designed_plan(
             .map(|row| Strip {
                 bounds: bounds(row),
                 kind: strip_kind(row),
+                name: strip_name(row),
             })
             .collect(),
         plots,
@@ -603,9 +632,18 @@ pub fn designed_plan(
     Some((plan, ids))
 }
 
+/// The name a strip's row gives it (`town_strips.name`); none when it is
+/// blank or the database's table has no such column.
+pub fn strip_name(row: &Row) -> Option<String> {
+    text(row, "name")
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_string)
+}
+
 /// Whether a location is a building: a place (a footprint and no box) that
 /// is neither a floor nor a town.
-fn is_building(records: &Records, row: &Row) -> bool {
+pub(crate) fn is_building(records: &Records, row: &Row) -> bool {
     let here = Some(id(row));
     interior(row)
         && box_of(row).is_none()
@@ -1144,6 +1182,7 @@ mod tests {
                 depth,
             },
             kind,
+            name: None,
         }
     }
 
@@ -1259,6 +1298,40 @@ mod tests {
             laid.lots.is_empty(),
             "a designed plan with no plots deals no lots"
         );
+    }
+
+    /// A strip its designer named is one room under that name, however long
+    /// it runs, and joined as any other; a strip nobody named beside it is
+    /// still cut, under placeholders.
+    #[test]
+    fn a_named_strip_is_one_room_under_its_name() {
+        let mut plan = designed(Vec::new());
+        plan.strips[0].name = Some("the square".to_string());
+        plan.strips[1].name = Some("the long row".to_string());
+        let laid = lay_out_plan(&place(5), &plan, 0, 0);
+        let rooms: Vec<(&str, i64)> = laid
+            .layout
+            .rooms
+            .iter()
+            .map(|room| (room.name.as_str(), room.bounds.width))
+            .collect();
+        assert_eq!(
+            rooms,
+            vec![
+                ("the square", 30),
+                ("the long row", 100),
+                ("Thornwick room 3", 6)
+            ]
+        );
+        let mut joined: Vec<(usize, usize)> = laid
+            .layout
+            .edges
+            .iter()
+            .map(|edge| (edge.from, edge.to))
+            .filter(|(from, to)| from < to)
+            .collect();
+        joined.sort_unstable();
+        assert_eq!(joined, vec![(0, 1), (1, 2)]);
     }
 
     /// A designed stretch holds more than `MAX_EXITS` doorways, up to

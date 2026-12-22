@@ -3,9 +3,12 @@
 //! game's migration declares them, laid out as the world's loader would,
 //! and the rows read back.
 
+use renderedstep_engine::boxes::{Box, Spot};
 use renderedstep_engine::engine::Engine;
 use renderedstep_engine::parity::{open_world, TITLE_SUFFIX};
 use renderedstep_engine::records::{id, int, text, Records};
+use renderedstep_engine::spot::{place, Record};
+use renderedstep_engine::turn::town::LaidTown;
 use std::path::Path;
 
 const THE_SHRINE: i64 = 1_000_000_002;
@@ -58,6 +61,12 @@ fn laid() -> (Engine, Records) {
 /// The world with the plan and `extra` SQL, its town laid out; and the
 /// rooms the layout moved.
 fn laid_with(extra: &str) -> (Engine, Vec<i64>) {
+    let (engine, town) = laid_town(extra);
+    (engine, town.moved)
+}
+
+/// The world with the plan and `extra` SQL, and its one town as laid out.
+fn laid_town(extra: &str) -> (Engine, LaidTown) {
     let world = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("parity/worlds/a-town-of-three-streets.sql"),
     )
@@ -66,10 +75,9 @@ fn laid_with(extra: &str) -> (Engine, Vec<i64>) {
     let story = engine
         .story_titled(&format!("A Town of Three Streets{TITLE_SUFFIX}"))
         .unwrap();
-    let towns = engine.lay_out_towns(story, false).unwrap();
+    let mut towns = engine.lay_out_towns(story, false).unwrap();
     assert_eq!(towns.len(), 1);
-    let moved = towns[0].moved.clone();
-    (engine, moved)
+    (engine, towns.remove(0))
 }
 
 /// The Smithy laid out before its town had a plan with its entry against
@@ -210,6 +218,134 @@ fn each_plot_records_its_stretch_and_the_lot_dealt_onto_it() {
         .filter(|row| ![THE_SMITHY].contains(&id(row)))
         .count();
     assert_eq!(lots, 1);
+}
+
+/// The names a designer gives the strips, in the column the game's later
+/// migration adds: the square under its own, and the street under the name
+/// of the North Road, a room the world holds standing on its own.
+const NAMED: &str = "
+ALTER TABLE town_strips ADD COLUMN name varchar;
+UPDATE town_strips SET name = 'the square' WHERE id = 1;
+UPDATE town_strips SET name = 'the north road' WHERE id = 2;
+INSERT INTO items (id, name, location_id, x, y, created_at, updated_at)
+  VALUES (1000000090, 'a milestone', 1000000001, 0, 0, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+UPDATE characters SET location_id = 1000000001, x = 1, y = 2 WHERE id = 1000000001;
+";
+
+const A_MILESTONE: i64 = 1_000_000_090;
+const WREN: i64 = 1_000_000_001;
+
+const THE_NORTH_ROAD: i64 = 1_000_000_001;
+
+/// A named strip is one room under its name, never cut; and a strip named
+/// for a room the world holds standing on its own is that room, moved into
+/// the town's plane with its words, its doorway to the town place dropped,
+/// joined to the square it touches, said apart from the rooms a turned
+/// building moved, and what the world placed in it placed again inside it.
+#[test]
+fn a_named_strip_is_one_room_and_a_held_room_is_moved_into_the_town() {
+    let before = {
+        let world = std::fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("parity/worlds/a-town-of-three-streets.sql"),
+        )
+        .unwrap();
+        let engine = open_world(&format!("{world}\n{TABLES}\n{PLAN}\n{NAMED}")).unwrap();
+        let records = engine.store().load().unwrap();
+        let road = records.find("locations", THE_NORTH_ROAD).unwrap();
+        (
+            text(road, "description").map(str::to_string),
+            text(road, "danger").map(str::to_string),
+        )
+    };
+    let (engine, town) = laid_town(NAMED);
+    assert!(town.moved.is_empty(), "no building was turned");
+    assert_eq!(town.adopted, [THE_NORTH_ROAD]);
+    let records = engine.store().load().unwrap();
+    let road_box = Box {
+        x: 20,
+        y: 6,
+        z: 0,
+        width: 60,
+        depth: 8,
+    };
+    let story = int(records.find("locations", THORNWICK).unwrap(), "story_id").unwrap();
+    for (row, record) in [
+        (
+            records.find("items", A_MILESTONE).unwrap(),
+            Record::Item(A_MILESTONE),
+        ),
+        (
+            records.find("characters", WREN).unwrap(),
+            Record::Character(WREN),
+        ),
+    ] {
+        let at = Spot {
+            x: int(row, "x").unwrap(),
+            y: int(row, "y").unwrap(),
+        };
+        assert!(road_box.contains(at), "{at:?} is inside the road's new box");
+        assert_eq!(Some(at), place(story, Some(&road_box), record, None));
+    }
+    let streets = streets(&records);
+    assert_eq!(streets.len(), 2, "neither named strip is cut");
+    assert!(streets.contains(&THE_NORTH_ROAD));
+    let square_id = *streets
+        .iter()
+        .find(|street| **street != THE_NORTH_ROAD)
+        .unwrap();
+    let square = records.find("locations", square_id).unwrap();
+    assert_eq!(text(square, "name"), Some("the square"));
+    let road = records.find("locations", THE_NORTH_ROAD).unwrap();
+    assert_eq!(int(road, "parent_location_id"), Some(THORNWICK));
+    assert_eq!(
+        (
+            int(road, "x"),
+            int(road, "y"),
+            int(road, "width"),
+            int(road, "depth")
+        ),
+        (Some(20), Some(6), Some(60), Some(8))
+    );
+    assert_eq!(text(road, "name"), Some("The North Road"));
+    assert_eq!(text(road, "kind"), Some("street"));
+    assert_eq!(
+        (
+            text(road, "description").map(str::to_string),
+            text(road, "danger").map(str::to_string)
+        ),
+        before,
+        "its words and its danger are kept"
+    );
+    let joined = |from: i64, to: i64| {
+        records
+            .first("location_connections", |edge| {
+                int(edge, "location_id") == Some(from)
+                    && int(edge, "connected_location_id") == Some(to)
+            })
+            .is_some()
+    };
+    assert!(!joined(THE_NORTH_ROAD, THORNWICK) && !joined(THORNWICK, THE_NORTH_ROAD));
+    assert!(joined(THE_NORTH_ROAD, square_id) && joined(square_id, THE_NORTH_ROAD));
+    assert_eq!(int(plot(&records, 1), "street_id"), Some(THE_NORTH_ROAD));
+    assert!(joined(THE_NORTH_ROAD, THE_SHRINE));
+}
+
+/// A strip named for a place the story already holds that is not a room
+/// standing on its own -- here a building -- is a street under its
+/// placeholder, and the building is left where it was.
+#[test]
+fn a_strip_named_for_a_building_keeps_its_placeholder() {
+    let (engine, moved) = laid_with(
+        "ALTER TABLE town_strips ADD COLUMN name varchar;
+         UPDATE town_strips SET name = 'The Inn' WHERE id = 1;",
+    );
+    assert!(moved.is_empty());
+    let records = engine.store().load().unwrap();
+    let streets = streets(&records);
+    let square = records.find("locations", streets[0]).unwrap();
+    assert_eq!(text(square, "name"), Some("Thornwick room 1"));
+    let inn = records.find("locations", THE_INN).unwrap();
+    assert_eq!(int(inn, "x"), None);
 }
 
 /// A plotted building's frontage is its plot's: the wall facing the side
