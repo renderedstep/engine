@@ -1,0 +1,89 @@
+---
+story: A Town of Named Strips
+steps:
+- id: into-brindle
+  type: "/move Brindle"
+  browser:
+    token: into-brindle
+    realizes: Brindle
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A square in Brindle, 20 by 20 paces.'
+      - to the east, the long row
+      - to the south, The Mill Yard
+      - a way out to The Low Road, which is outside Brindle. Those are every way out
+        of this square.
+      prompt_excludes:
+      - NAME THIS
+      - wall
+      - storey
+      content:
+        description: A square of beaten earth with a weighing beam at its middle and
+          the row running east.
+        lore: The grain is weighed here before it goes to the mill.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the market square (realized)
+    exits:
+    - The Low Road (realized)
+    - the long row (stub)
+    - The Mill Yard (realized)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: along-the-row
+  type: "/move the long row"
+  browser:
+    token: along-the-row
+    realizes: the long row
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Brindle, 60 by 6 paces.'
+      - 'Its ways out: a house, which fronts it on the north side; a house, which
+        fronts it on the north side; to the west, the market square. Those are every
+        way out of this street.'
+      prompt_excludes:
+      - NAME THIS
+      - wall
+      - storey
+      content:
+        description: A long row of plastered houses running east from the square to
+          the river meadow.
+        lore: The row was built when the mill took on a second wheel.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the long row (realized)
+    exits:
+    - the market square (realized)
+    - the first house (stub)
+    - the second house (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: back-to-the-square
+  type: "/move the market square"
+  expect:
+    location: the market square (realized)
+    changed: true
+    refused: false
+- id: into-the-mill-yard
+  type: "/move The Mill Yard"
+  expect:
+    location: The Mill Yard (realized)
+    exits:
+    - the market square (realized)
+    - The Mill (stub)
+    exits_exclude:
+    - Brindle
+    present:
+    - Hobb
+    changed: true
+    refused: false
