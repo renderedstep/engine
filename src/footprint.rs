@@ -30,8 +30,11 @@
 //! and no model is asked.
 //!
 //! THE DOCTOR ([`findings`]) reports, as warnings with a manual remedy, a
-//! footprint that reaches past its room's floor and two footprints that
-//! overlap, among the world's own rows and among each game's own copies.
+//! footprint that reaches past its room's floor, among the world's own rows
+//! and among each game's own copies, and two of the world's own footprints
+//! that overlap. Overlap is the world's alone because placement by footprint
+//! is the world's: a game sets a thing down where the single-cell roll puts
+//! it (`Placement.in_a_game`), and a stamp dropped on a book lies on it.
 //! No model is told a footprint or a rectangle.
 
 use crate::boxes::Spot;
@@ -260,8 +263,9 @@ pub fn backfill(records: &Records, story: i64) -> Vec<Backfilled> {
 }
 
 /// What the game's doctor reports about footprints in `story`'s laid-out
-/// rooms: each one that reaches past its room's floor, and each pair that
-/// overlaps, among the world's own rows and among each game's own copies.
+/// rooms: each one that reaches past its room's floor, among the world's own
+/// rows and each game's own copies, and each pair of the world's own that
+/// overlaps.
 pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
     let mut found = Vec::new();
     for room in records.select("locations", |row| int(row, "story_id") == Some(story)) {
@@ -285,7 +289,7 @@ pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
         for person in records.select("characters", |person| standing_person(person, here)) {
             layers[0].1.push(("characters", person));
         }
-        for (_, rows) in &layers {
+        for (game, rows) in &layers {
             let standing: Vec<(&'static str, &Row, Rect)> = rows
                 .iter()
                 .filter_map(|(table, row)| Some((*table, *row, standing(table, row)?)))
@@ -307,6 +311,9 @@ pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
                         remedy: "manual",
                         subject: (table, id(row)),
                     });
+                }
+                if game.is_some() {
+                    continue;
                 }
                 for (other_table, other, other_rect) in &standing[..index] {
                     if rect.overlaps(other_rect) {

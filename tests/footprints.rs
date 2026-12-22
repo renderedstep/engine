@@ -85,6 +85,64 @@ fn footprints_fit_inside_the_walls_clear_of_each_other_and_the_same_every_time()
     assert_eq!(taken, lay());
 }
 
+/// What a kit stands in a room of a kind -- its pieces as they come up, for
+/// a hundred room names -- packs clear of each other into the smallest room
+/// of that kind's size band whenever the pieces' floor leaves a third of the
+/// room to stand in, so the table never asks a room written to its sort to
+/// stand one piece on another while there is floor to spare.
+#[test]
+fn what_a_kit_stands_packs_into_the_smallest_room_of_its_kind() {
+    let sizes = renderedstep_engine::data::location_size();
+    for (kind, _) in &renderedstep_engine::data::kits().kinds {
+        let sides = sizes
+            .kinds
+            .iter()
+            .find(|(sort, _)| sort == kind)
+            .map_or(sizes.default, |(_, sides)| *sides);
+        let room = Box {
+            x: 0,
+            y: 0,
+            z: 0,
+            width: sides.width.0,
+            depth: sides.depth.0,
+        };
+        let region = Region::new(room, None).unwrap();
+        for name in 0..100 {
+            let pieces: Vec<Footprint> =
+                renderedstep_engine::kit::roll(&format!("room {name}"), Some(kind), None)
+                    .into_iter()
+                    .filter(|thing| thing.within.is_none() && thing.tier == "fixture")
+                    .map(|thing| footprint::of_name(&thing.name))
+                    .collect();
+            let floor: i64 = pieces.iter().map(|f| f.width * f.depth).sum();
+            if floor * 3 > room.width * room.depth * 2 {
+                continue;
+            }
+            let mut taken: Vec<Rect> = Vec::new();
+            for (row, footprint) in pieces.into_iter().enumerate() {
+                let at = spot::fit(
+                    1,
+                    &region,
+                    Record::Item(row as i64 + 1),
+                    None,
+                    footprint,
+                    &taken,
+                );
+                let rect = Rect::at(at, footprint);
+                assert!(
+                    rect.inside(&region) && taken.iter().all(|other| !rect.overlaps(other)),
+                    "{kind}, room {name}: a {} by {} piece does not fit in {} by {}",
+                    footprint.width,
+                    footprint.depth,
+                    room.width,
+                    room.depth
+                );
+                taken.push(rect);
+            }
+        }
+    }
+}
+
 #[test]
 fn a_room_with_no_floor_left_still_answers_a_spot_inside_it() {
     let region = Region::new(kitchen(), None).unwrap();
