@@ -72,6 +72,25 @@ fn laid_with(extra: &str) -> (Engine, Vec<i64>) {
     (engine, moved)
 }
 
+/// The Smithy laid out before its town had a plan with its entry against
+/// its north wall's opposite, the south: its plot fronts the street north of
+/// it, so the entry is mirrored onto the north wall, and the rooms that
+/// moved are said.
+#[test]
+fn an_entry_against_the_far_wall_is_mirrored_onto_the_frontage() {
+    let rooms = "
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000090, 1000000001, 'The Forge', 1000000005, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 5, 0, 8, 3);
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000091, 1000000001, 'The Smithy Store', 1000000005, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 0, 0, 8, 5);
+";
+    let (engine, moved) = laid_with(rooms);
+    assert_eq!(moved, [1_000_000_090, 1_000_000_091]);
+    let records = engine.store().load().unwrap();
+    let y = |room: i64| int(records.find("locations", room).unwrap(), "y").unwrap();
+    assert_eq!((y(1_000_000_090), y(1_000_000_091)), (0, 3));
+}
+
 /// The Shrine laid out before its town had a plan, its entry along its
 /// north wall: laid out with the plan, it is turned to the street its plot
 /// fronts, south of it, so its entry stands on its south wall; both rooms

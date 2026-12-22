@@ -475,18 +475,30 @@ pub fn face(layout: &mut Layout, wall: &str, door: Spot) -> Spot {
 /// [`face`] on the rooms' boxes alone, the entry first, in a building of
 /// `footprint`: what turns a building laid out before its town had a plan
 /// to the frontage its plot gives it (`turn::town`).
+///
+/// Each flip is read from where the entry stands, so an inside laid out
+/// before its frontage was known is turned as one laid out after: the
+/// entry is mirrored onto the frontage wall when it stands against the
+/// opposite one, and along the wall to the door's half when it stands in
+/// the other. A fresh inside's entry stands in the north-west corner, where
+/// this is the mirror `face` has always made. An entry against neither
+/// wall is not moved across.
 pub fn face_boxes(boxes: &mut [Box], footprint: (i64, i64), wall: &str, door: Spot) -> Spot {
     let (width, depth) = footprint;
-    let along_x = wall == NORTH || wall == SOUTH;
-    let flip_x = if along_x {
-        2 * door.x >= width
-    } else {
-        wall == EAST
+    let Some(entry) = boxes.first().copied() else {
+        return door;
     };
-    let flip_y = if along_x {
-        wall == SOUTH
-    } else {
-        2 * door.y >= depth
+    let (west, east) = (entry.x == 0, entry.x + entry.width == width);
+    let (north, south) = (entry.y == 0, entry.y + entry.depth == depth);
+    let flip_x = match wall {
+        WEST => east && !west,
+        EAST => west && !east,
+        _ => (2 * entry.x + entry.width > width) != (2 * door.x >= width),
+    };
+    let flip_y = match wall {
+        NORTH => south && !north,
+        SOUTH => north && !south,
+        _ => (2 * entry.y + entry.depth > depth) != (2 * door.y >= depth),
     };
     for bounds in boxes.iter_mut() {
         if flip_x {
