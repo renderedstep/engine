@@ -435,7 +435,7 @@ fn a_street_is_told_its_shape_out_of_doors() {
     let square = records.find("locations", streets(&records)[0]).unwrap();
     assert_eq!(
         Plan::of(&records, square).unwrap().to_prompt(),
-        "This square is 22 by 22 paces -- about 33 by 33 metres. It is part of Thornwick, \
+        "This square is 22 by 22 paces -- about 17 by 17 metres. It is part of Thornwick, \
          which is 40 by 40 paces across. Its ways out: The Shrine, which fronts it on the north \
          side; a street to the east; a street to the south; a way out to The North Road, which \
          is outside Thornwick. Those are every way out of this square."

@@ -9,7 +9,7 @@
 # A room outdoors is the stretch of ground you can act in, not the whole of
 # the place: a field's is the part of the field around you, and walking off
 # across it is a way out. Each side is a band of whole paces (one pace is
-# about 1.5 m), lowest first, both ends included, and every sort in
+# about 0.75 m), lowest first, both ends included, and every sort in
 # `location/kind.yml` has one. `default` is for a room with no sort, or one
 # this table does not know. A building's rooms are never sized here: the
 # building is divided into them (`src/interior.rs`).

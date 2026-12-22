@@ -643,7 +643,7 @@ fn kept_requests_on_the_live_path() {
 
 /// `rake eval:realization_digest`'s branch requests, built here: every
 /// staged case of the realization bench, digested as the bench names them.
-/// The Ruby engine prints `1e6bb79d01b10d4a` at the commit `parity/README.md`
+/// The Ruby engine prints `7cf34d065fe7b1c2` at the commit `parity/README.md`
 /// names, and the stored branch baseline carries the same identity.
 #[test]
 fn realization_branch_requests_digest_as_the_bench_names_them() {
@@ -669,6 +669,6 @@ fn realization_branch_requests_digest_as_the_bench_names_them() {
     );
     assert_eq!(
         identity,
-        json!({ "version": 1, "digest": "1e6bb79d01b10d4a" })
+        json!({ "version": 1, "digest": "7cf34d065fe7b1c2" })
     );
 }

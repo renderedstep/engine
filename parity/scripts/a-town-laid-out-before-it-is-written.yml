@@ -10,7 +10,7 @@ steps:
     - purpose: location
       prompt_includes:
       - 'teaser: A square in Thornwick, 22 by 22 paces.'
-      - This square is 22 by 22 paces -- about 33 by 33 metres.
+      - This square is 22 by 22 paces -- about 17 by 17 metres.
       - It is part of Thornwick, which is 40 by 40 paces across.
       - 'Its ways out: The Shrine, which fronts it on the north side; a street to
         the east; a street to the south; a way out to The North Road, which is outside

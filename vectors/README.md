@@ -8,7 +8,7 @@ documents the format (version 1).
 **Two owners.** Most portions are rules the game's Ruby code still runs (world
 creation, seeding, repair, the doctor, the benches), so the game exports them
 from that code, and these are verbatim copies of its `test/engine_vectors/` at
-commit `dfc1e1db75198730f848c45ecce1407c48a238e7`, the last to change any of
+commit `f09e30793200501249565eaa18119474e1b1a19c`, the last to change any of
 them. The portions named in `ENGINE_OWNED` are this crate's: no Ruby code runs
 them any more but the game's Ruby turn loop, which no player plays, so the game
 no longer exports them. The five line-reading portions (`grammar`,
