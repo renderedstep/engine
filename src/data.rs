@@ -831,6 +831,9 @@ pub struct Kits {
     /// The place on a body each wearable thing is worn on
     /// (`data/item/wear.yml`).
     pub wear: Vec<(String, String)>,
+    /// The floor each piece takes up that is not one pace by one, as
+    /// `(width, depth)` in paces, in file order (`footprint`).
+    pub footprints: Vec<(String, (i64, i64))>,
 }
 
 /// One material: whether a thing of it always or never burns (`None` where
@@ -897,6 +900,7 @@ const KITS_KEYS: &[&str] = &[
     "combustible",
     "materials",
     "wear",
+    "footprints",
 ];
 
 /// A material's keys: `names` always, the others where they are settled.
@@ -1072,6 +1076,13 @@ fn read_kits(source: &str) -> Kits {
             })
             .collect(),
         wear: pairs(&file["wear"], "wear"),
+        footprints: entries(&file["footprints"], "footprints")
+            .into_iter()
+            .map(|(name, sides)| match integers(sides, "a footprint")[..] {
+                [width, depth] => (name, (width, depth)),
+                _ => panic!("item/kits.yml: {name}'s footprint is not [width, depth]"),
+            })
+            .collect(),
     };
     check_kits(&kits);
     kits
@@ -1087,6 +1098,22 @@ fn check_kits(kits: &Kits) {
         assert!(
             words.contains(&word.as_str()),
             "item/kits.yml: {name} is {word:?}"
+        );
+    }
+    for (index, (name, (width, depth))) in kits.footprints.iter().enumerate() {
+        assert!(
+            piece(name).is_some(),
+            "item/kits.yml: {name} has a footprint and is no piece"
+        );
+        assert!(
+            *width >= 1 && *depth >= 1 && (*width, *depth) != (1, 1),
+            "item/kits.yml: {name}'s footprint {width} by {depth} is not past one pace by one"
+        );
+        assert!(
+            kits.footprints[..index]
+                .iter()
+                .all(|(other, _)| other != name),
+            "item/kits.yml: {name} has two footprints"
         );
     }
     for (kind, kit) in &kits.kinds {

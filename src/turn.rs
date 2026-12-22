@@ -4702,11 +4702,13 @@ const WITHIN: [&str; 2] = ["within_id", "how"];
 
 /// A column name as a `'static` string, for the columns an item copies.
 fn column_name(column: &str) -> &'static str {
-    const COLUMNS: [&str; 20] = [
+    const COLUMNS: [&str; 22] = [
         "bulk",
         "combustible",
         "description",
         "disposition",
+        "footprint_depth",
+        "footprint_width",
         "fragility",
         "hold",
         "holds",

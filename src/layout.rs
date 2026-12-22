@@ -31,6 +31,7 @@
 
 use crate::boxes::{Box, Spot, EAST, NORTH, SOUTH, WALLS, WEST};
 use crate::data::{self, Sides};
+use crate::footprint::{self, Footprint, Rect};
 use crate::plan::interior;
 use crate::records::{flag, id, int, string, text, Records, Row};
 use crate::roll::{self, Seed};
@@ -169,6 +170,13 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
         .map(|room| {
             let here = id(room);
             let r#box = own_box(story, here, text(room, "kind"));
+            let region = crate::region::Region::new(r#box, None).expect("a box is a region");
+            let mut taken: Vec<Rect> = Vec::new();
+            let mut place = |record: spot::Record, footprint: Footprint| {
+                let at = spot::fit(story, &region, record, None, footprint, &taken);
+                taken.push(Rect::at(at, footprint));
+                at
+            };
             let items = records
                 .select("items", |item| {
                     int(item, "location_id") == Some(here)
@@ -178,9 +186,9 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
                         && unplaced(item)
                 })
                 .into_iter()
-                .filter_map(|item| {
-                    spot::place(story, Some(&r#box), spot::Record::Item(id(item)), None)
-                        .map(|at| (id(item), at))
+                .map(|item| {
+                    let at = place(spot::Record::Item(id(item)), footprint::of_item(item));
+                    (id(item), at)
                 })
                 .collect();
             let people = records
@@ -190,14 +198,9 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
                         && unplaced(person)
                 })
                 .into_iter()
-                .filter_map(|person| {
-                    spot::place(
-                        story,
-                        Some(&r#box),
-                        spot::Record::Character(id(person)),
-                        None,
-                    )
-                    .map(|at| (id(person), at))
+                .map(|person| {
+                    let at = place(spot::Record::Character(id(person)), footprint::PERSON);
+                    (id(person), at)
                 })
                 .collect();
             LaidOut {

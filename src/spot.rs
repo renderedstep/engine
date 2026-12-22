@@ -56,6 +56,82 @@ pub fn on_floor(
     Some(region.sample(&mut generator(story_id, record, game)))
 }
 
+/// How many spots [`fit`] draws before it looks for room cell by cell.
+pub const FIT_DRAWS: usize = 16;
+
+/// `Placement` by footprint: where the north-west cell of `footprint` goes
+/// in `room`, clear of everything in `taken`, on the same generator as
+/// [`place`] and [`on_floor`].
+///
+/// Each draw is a spot whose whole footprint lies on the floor: in a plain
+/// room x then y among the spots that leave the footprint inside the walls,
+/// in a shaped one a cell of the floor sampled as [`on_floor`] samples it,
+/// kept only when the rest of the footprint is floor too. The first draw
+/// clear of `taken` is the answer, so a thing of one pace by one in a room
+/// where nothing stands lands exactly where [`place`] puts it. After
+/// [`FIT_DRAWS`] draws with none clear, the first spot, north to south and
+/// west to east, where the footprint is clear and on the floor; with none
+/// anywhere, the first draw that was on the floor, or the room's first
+/// cell, overlapping, for the doctor to report. A footprint wider or deeper
+/// than a plain room is cut to the room.
+pub fn fit(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+) -> Spot {
+    use crate::footprint::Rect;
+    let bounds = room.bounds();
+    let plain = room.shape_words().is_none();
+    let footprint = if plain {
+        crate::footprint::Footprint {
+            width: footprint.width.clamp(1, bounds.width.max(1)),
+            depth: footprint.depth.clamp(1, bounds.depth.max(1)),
+        }
+    } else {
+        footprint
+    };
+    let clear = |at: Spot| {
+        let rect = Rect::at(at, footprint);
+        !taken.iter().any(|other| rect.overlaps(other))
+    };
+    let mut rng = generator(story_id, record, game);
+    let mut first: Option<Spot> = None;
+    for _ in 0..FIT_DRAWS {
+        let at = if plain {
+            let x = bounds.x
+                + roll::one_of((bounds.width - footprint.width + 1) as usize, &mut rng) as i64;
+            let y = bounds.y
+                + roll::one_of((bounds.depth - footprint.depth + 1) as usize, &mut rng) as i64;
+            Spot { x, y }
+        } else {
+            room.sample(&mut rng)
+        };
+        if !Rect::at(at, footprint).inside(room) {
+            continue;
+        }
+        first.get_or_insert(at);
+        if clear(at) {
+            return at;
+        }
+    }
+    let cells = Rect {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        depth: bounds.depth,
+    };
+    let scanned = cells
+        .cells()
+        .find(|&at| Rect::at(at, footprint).inside(room) && clear(at));
+    scanned.or(first).unwrap_or(Spot {
+        x: bounds.x,
+        y: bounds.y,
+    })
+}
+
 fn generator(story_id: i64, record: Record, game: Option<Game>) -> Random {
     let (kind, id) = match record {
         Record::Item(id) => (roll::ITEM_POSITION, id),

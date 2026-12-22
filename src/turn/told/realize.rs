@@ -821,13 +821,23 @@ impl Turn<'_, '_> {
             .any(|l| ruby_downcase(string(l, "name")) == lowered)
     }
 
-    /// `Location::Placement.in_the_world`.
+    /// `Location::Placement.in_the_world`, by footprint: clear of every
+    /// other thing and person the world stands in the room.
     fn placement(&self, location: i64, record: spot::Record) -> Vec<(&'static str, Value)> {
-        let placed = self
-            .m
-            .records
+        let records = &self.m.records;
+        let footprint = match record {
+            spot::Record::Item(item) => records
+                .find("items", item)
+                .map_or(crate::footprint::ONE, crate::footprint::of_item),
+            spot::Record::Character(_) => crate::footprint::PERSON,
+        };
+        let placed = records
             .find("locations", location)
-            .and_then(|room| spot::on_floor(self.m.story_id(), room, record, None));
+            .and_then(|room| crate::region::Region::of(room).expect("validated floor shape"))
+            .map(|region| {
+                let taken = crate::footprint::taken(records, location, Some(record));
+                spot::fit(self.m.story_id(), &region, record, None, footprint, &taken)
+            });
         match placed {
             Some(at) => vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],
             None => Vec::new(),
