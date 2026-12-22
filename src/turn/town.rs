@@ -12,7 +12,7 @@ use crate::engine::Error;
 use crate::interior::{Place, WALKING};
 use crate::plan::box_of;
 use crate::records::{flag, id, int, string, text, Records, Row};
-use crate::store::TOWNS;
+use crate::store::{PLOTS as TOWN_PLOTS, TOWNS};
 use crate::text::natural_key;
 use crate::town;
 use serde_json::Value;
@@ -34,6 +34,9 @@ pub struct LaidTown {
     pub anchors: Vec<(i64, Option<i64>)>,
     /// The lots dealt onto the frontages left.
     pub lots: Vec<i64>,
+    /// The rooms of a building laid out before its town had a plan whose
+    /// box moved when the building was turned to its plot's frontage.
+    pub moved: Vec<i64>,
 }
 
 /// The town row of a place, if it is a town.
@@ -100,11 +103,18 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         kind: None,
         density: text(&row, "density"),
     };
-    let plan = town::Town {
-        streets: int(&town_row, "streets").unwrap_or_default(),
-        square: flag(&town_row, "square"),
+    let anchor_ids: Vec<i64> = anchors.iter().map(|(building, ..)| *building).collect();
+    let designed = town::designed_plan(rows.records, &town_row, place.footprint, &anchor_ids);
+    let laid = match &designed {
+        Some((plan, _)) => town::lay_out_plan(&place, plan, ways_in.len(), anchors.len()),
+        None => {
+            let plan = town::Town {
+                streets: int(&town_row, "streets").unwrap_or_default(),
+                square: flag(&town_row, "square"),
+            };
+            town::lay_out(&place, &plan, ways_in.len(), anchors.len())
+        }
     };
-    let laid = town::lay_out(&place, &plan, ways_in.len(), anchors.len());
     rows.update(
         "locations",
         location,
@@ -252,6 +262,26 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         }
         lots.push(built);
     }
+    let mut moved = Vec::new();
+    if let Some((_, plot_rows)) = &designed {
+        for (plot, placed) in plot_rows.iter().zip(&laid.plots) {
+            let mut values = vec![(
+                "street_id",
+                placed
+                    .room
+                    .map_or(Value::Null, |room| Value::from(streets[room])),
+            )];
+            if let Some(lot) = placed.lot {
+                values.push(("building_id", Value::from(lots[lot])));
+            }
+            rows.update(TOWN_PLOTS, *plot, values)?;
+        }
+        for (building, street) in &fronted {
+            if street.is_some() {
+                moved.extend(face_laid_out(rows, *building)?);
+            }
+        }
+    }
     Ok(Some(LaidTown {
         location,
         name,
@@ -259,7 +289,55 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         ways_in: arrived,
         anchors: fronted,
         lots,
+        moved,
     }))
+}
+
+/// A building laid out before its town had a plan, turned to the frontage
+/// its plot gives it (`interior::face_boxes`) as one laid out after is:
+/// its rooms mirrored in its own plane, the entry against the frontage
+/// wall. Returns the rooms whose box moved, so whoever placed things and
+/// people in them can place them again (the game's post-pull step). A
+/// building with no plot, not laid out, or with a room of a drawn floor
+/// shape (which a mirror of its box alone would leave behind) is left as
+/// it is.
+fn face_laid_out(rows: &mut Rows, building: i64) -> Result<Vec<i64>, Error> {
+    let Some((wall, door)) = town::frontage_of(rows.records, building) else {
+        return Ok(Vec::new());
+    };
+    let Some(row) = rows.records.find("locations", building) else {
+        return Ok(Vec::new());
+    };
+    let Some(footprint) = int(row, "width").zip(int(row, "depth")) else {
+        return Ok(Vec::new());
+    };
+    let mut rooms: Vec<&Row> = rows.records.select("locations", |room| {
+        int(room, "parent_location_id") == Some(building) && box_of(room).is_some()
+    });
+    if rooms.is_empty()
+        || rooms
+            .iter()
+            .any(|room| !room.get("floor_shape").is_none_or(Value::is_null))
+    {
+        return Ok(Vec::new());
+    }
+    rooms.sort_by_key(|room| id(room));
+    let ids: Vec<i64> = rooms.iter().map(|room| id(room)).collect();
+    let before: Vec<_> = rooms.iter().filter_map(|room| box_of(room)).collect();
+    let mut after = before.clone();
+    crate::interior::face_boxes(&mut after, footprint, wall, door);
+    let mut moved = Vec::new();
+    for ((room, was), now) in ids.into_iter().zip(before).zip(after) {
+        if was != now {
+            rows.update(
+                "locations",
+                room,
+                vec![("x", Value::from(now.x)), ("y", Value::from(now.y))],
+            )?;
+            moved.push(room);
+        }
+    }
+    Ok(moved)
 }
 
 /// Every town of `story` with no streets yet, laid out and written, in id

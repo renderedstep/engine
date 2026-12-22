@@ -464,7 +464,19 @@ fn offsets(sizes: &[i64]) -> Vec<i64> {
 /// then flipped along the wall to the end nearer the door. A mirror keeps
 /// every shared wall, every stair and every distance, and draws nothing.
 pub fn face(layout: &mut Layout, wall: &str, door: Spot) -> Spot {
-    let (width, depth) = layout.footprint;
+    let mut boxes: Vec<Box> = layout.rooms.iter().map(|room| room.bounds).collect();
+    let opened = face_boxes(&mut boxes, layout.footprint, wall, door);
+    for (room, bounds) in layout.rooms.iter_mut().zip(boxes) {
+        room.bounds = bounds;
+    }
+    opened
+}
+
+/// [`face`] on the rooms' boxes alone, the entry first, in a building of
+/// `footprint`: what turns a building laid out before its town had a plan
+/// to the frontage its plot gives it (`turn::town`).
+pub fn face_boxes(boxes: &mut [Box], footprint: (i64, i64), wall: &str, door: Spot) -> Spot {
+    let (width, depth) = footprint;
     let along_x = wall == NORTH || wall == SOUTH;
     let flip_x = if along_x {
         2 * door.x >= width
@@ -476,15 +488,15 @@ pub fn face(layout: &mut Layout, wall: &str, door: Spot) -> Spot {
     } else {
         2 * door.y >= depth
     };
-    for room in &mut layout.rooms {
+    for bounds in boxes.iter_mut() {
         if flip_x {
-            room.bounds.x = width - room.bounds.x - room.bounds.width;
+            bounds.x = width - bounds.x - bounds.width;
         }
         if flip_y {
-            room.bounds.y = depth - room.bounds.y - room.bounds.depth;
+            bounds.y = depth - bounds.y - bounds.depth;
         }
     }
-    let Some(entry) = layout.rooms.first().map(|room| room.bounds) else {
+    let Some(entry) = boxes.first().copied() else {
         return door;
     };
     let clamp = |at: i64, start: i64, extent: i64| at.clamp(start, start + extent - 1);

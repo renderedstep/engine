@@ -38,7 +38,7 @@ use crate::plan::{box_of, interior};
 use crate::realization::placeholder_name;
 use crate::records::{id, int, string, text, Records, Row};
 use crate::roll::{self, Seed};
-use crate::store::{FLOORS, TOWNS};
+use crate::store::{FLOORS, PLOTS, TOWNS, TOWN_STRIPS};
 use crate::text::natural_key;
 
 /// The paces a side of a town's street or square is given on average when
@@ -478,6 +478,129 @@ pub fn is_town(records: &Records, location: i64) -> bool {
     records
         .first(TOWNS, |town| int(town, "location_id") == Some(location))
         .is_some()
+}
+
+/// The plot a building stands on, by the building's row id, when its
+/// town's designed plan gives it one (`plots.building_id`).
+pub fn plot_of(records: &Records, building: i64) -> Option<&Row> {
+    records.first(PLOTS, |plot| int(plot, "building_id") == Some(building))
+}
+
+/// The side a plot stands on as one of `boxes::WALLS`; none for a word that
+/// is not one, which nothing then reads.
+pub fn plot_side(plot: &Row) -> Option<&'static str> {
+    let side = text(plot, "side")?;
+    WALLS.iter().copied().find(|wall| *wall == side)
+}
+
+/// Where a building stands on its plot: the wall of it that fronts the
+/// street (`facing` the plot's side) and the door cell in the building's
+/// own plane; none for a building with no plot.
+pub fn frontage_of(records: &Records, building: i64) -> Option<(&'static str, Spot)> {
+    let plot = plot_of(records, building)?;
+    let side = plot_side(plot)?;
+    let at = |column: &str| int(plot, column).unwrap_or_default();
+    Some((
+        facing(side),
+        Spot {
+            x: at("door_x") - at("x"),
+            y: at("door_y") - at("y"),
+        },
+    ))
+}
+
+/// A town's designed plan, read from its `town_strips` and `plots` rows in
+/// position order, for the town row `town` and its place's `footprint`;
+/// none when the town has no strip, and is laid out from its count. A plot
+/// on a strip the plan does not hold, or on a side that is not a wall, is
+/// left out (`rake game:doctor` names it). With no `footprint` the town is
+/// as large as its strips and plots reach from its origin. `anchors` are the buildings the
+/// town anchors, in the order `lay_out_plan` is given them: a plot whose
+/// building is one of them is that anchor's. Beside the plan, the id of
+/// each plot's row, in the plan's order.
+pub fn designed_plan(
+    records: &Records,
+    town: &Row,
+    footprint: Option<(i64, i64)>,
+    anchors: &[i64],
+) -> Option<(TownPlan, Vec<i64>)> {
+    let town_id = Some(id(town));
+    let mut strips: Vec<&Row> =
+        records.select(TOWN_STRIPS, |strip| int(strip, "town_id") == town_id);
+    if strips.is_empty() {
+        return None;
+    }
+    strips.sort_by_key(|strip| int(strip, "position"));
+    let bounds = |row: &Row| Box {
+        x: int(row, "x").unwrap_or_default(),
+        y: int(row, "y").unwrap_or_default(),
+        z: 0,
+        width: int(row, "width").unwrap_or_default(),
+        depth: int(row, "depth").unwrap_or_default(),
+    };
+    let kinds = crate::kind::kinds();
+    let strip_kind = |row: &Row| -> &'static str {
+        let word = string(row, "kind");
+        kinds
+            .iter()
+            .find(|kind| kind.as_str() == word)
+            .map_or(STREET, String::as_str)
+    };
+    let mut plots: Vec<&Row> = records.select(PLOTS, |plot| int(plot, "town_id") == town_id);
+    plots.sort_by_key(|plot| int(plot, "position"));
+    let buildings = crate::kind::buildings();
+    // A plot naming a building the town does not anchor is left out rather
+    // than dealt a lot: its ground is that building's, wherever it stands.
+    let (plots, ids): (Vec<Plot>, Vec<i64>) = plots
+        .into_iter()
+        .filter_map(|plot| {
+            let strip = strips
+                .iter()
+                .position(|strip| int(strip, "position") == int(plot, "strip"))?;
+            let anchor = match int(plot, "building_id") {
+                Some(building) => Some(anchors.iter().position(|anchor| *anchor == building)?),
+                None => None,
+            };
+            let placed = Plot {
+                strip,
+                side: plot_side(plot)?,
+                bounds: bounds(plot),
+                door: Spot {
+                    x: int(plot, "door_x").unwrap_or_default(),
+                    y: int(plot, "door_y").unwrap_or_default(),
+                },
+                anchor,
+                kind: text(plot, "kind")
+                    .and_then(|kind| buildings.iter().copied().find(|word| *word == kind)),
+            };
+            Some((placed, id(plot)))
+        })
+        .unzip();
+    let extent = strips
+        .iter()
+        .map(|strip| bounds(strip))
+        .chain(plots.iter().map(|plot| plot.bounds))
+        .fold((0, 0), |(width, depth), strip| {
+            (
+                width.max(strip.x + strip.width),
+                depth.max(strip.y + strip.depth),
+            )
+        });
+    let plan = TownPlan {
+        footprint: footprint.unwrap_or(extent),
+        strips: strips
+            .iter()
+            .map(|row| Strip {
+                bounds: bounds(row),
+                kind: strip_kind(row),
+            })
+            .collect(),
+        plots,
+        door_cap: DESIGNED_MAX_EXITS,
+        longest_stretch: Some(LONGEST_STRETCH),
+        drawn: false,
+    };
+    Some((plan, ids))
 }
 
 /// Whether a location is a building: a place (a footprint and no box) that

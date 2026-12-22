@@ -1394,6 +1394,14 @@ impl Turn<'_, '_> {
             safe,
             healing: stocked,
         } = laid;
+        // A building on a plot of its town's plan stands its entry against
+        // the wall that fronts the street (`interior::face`), before any
+        // shape is drawn from the rooms' boxes. A mirror draws nothing.
+        if floor_row.is_none() {
+            if let Some((wall, door)) = crate::town::frontage_of(&self.m.records, location) {
+                interior::face(&mut layout, wall, door);
+            }
+        }
         // Capability-gated: a database from before the companion migration
         // follows the legacy path and writes no new column.
         if self.m.store.has_column("locations", "floor_shape") {
