@@ -105,7 +105,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// column), which reads as none; and nullable floor shapes plus the story's
 /// opt-in layout profile (`region`, `shape_layout`), which read as legacy
 /// rectangles when absent; and the name a designer gave a strip of a town's
-/// plan (`town_strips.name`), which reads as none, so a strip nobody named.
+/// plan (`town_strips.name`), which reads as none, so a strip nobody named;
+/// and the street such a strip is a stretch of (`town_strips.street`),
+/// which reads as none, so its lots are counted on its name.
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -133,6 +135,7 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column playthroughs.perception_profile varchar pk=0",
     "column playthroughs.perception_state json pk=0",
     "column town_strips.name varchar pk=0",
+    "column town_strips.street varchar pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor

@@ -23,6 +23,15 @@
 //! that room is the strip (`turn::town`): it is moved into the town's
 //! plane with its words kept, rather than a second room made beside it.
 //!
+//! A LOT ON A NAMED STRIP IS NAMED BY ITS STREET. A designer who cuts one
+//! street into several named strips gives each the street it is a stretch
+//! of (`Strip::street`); a named strip with none is its own street. Its
+//! lots are counted along the whole street, in the order the plan lists
+//! its plots ("the third house on Low Row"), so no two lots of one street
+//! share a name. A lot of a strip with neither a name nor a street, and
+//! every lot of a town with no designed plan, is named by the town's count
+//! of its kind, as before.
+//!
 //! A street of a laid-out town is a room with a box and a parent, so it is
 //! never asked for its ways out (`turn::told::realize`): the town is closed
 //! before any of it is written.
@@ -171,6 +180,7 @@ fn grid_plan(place: &Place, town: &Town, builder: &mut Builder) -> TownPlan {
                 STREET
             },
             name: None,
+            street: None,
         })
         .collect();
     TownPlan {
@@ -192,6 +202,19 @@ pub struct Strip {
     /// The name its designer gave it, which its one room is laid out under;
     /// none for a strip the reader cuts into stretches the room writer names.
     pub name: Option<String>,
+    /// The street it is a stretch of, when its designer cut one street into
+    /// several named strips ("Low Row" for "Low Row, by the fields"): the
+    /// name the lots along it are counted on. None to count them on `name`.
+    pub street: Option<String>,
+}
+
+impl Strip {
+    /// The street the lots fronting this strip are named on: the street its
+    /// designer gave it, or else its own name; none for a strip with
+    /// neither, whose lots are named by the town's count of their kind.
+    pub fn lot_street(&self) -> Option<&str> {
+        self.street.as_deref().or(self.name.as_deref())
+    }
 }
 
 /// A building's ground along a strip: the rectangle it stands on, the side
@@ -622,6 +645,7 @@ pub fn designed_plan(
                 bounds: bounds(row),
                 kind: strip_kind(row),
                 name: strip_name(row),
+                street: strip_street(row),
             })
             .collect(),
         plots,
@@ -635,9 +659,21 @@ pub fn designed_plan(
 /// The name a strip's row gives it (`town_strips.name`); none when it is
 /// blank or the database's table has no such column.
 pub fn strip_name(row: &Row) -> Option<String> {
-    text(row, "name")
+    present(row, "name")
+}
+
+/// The street a strip's row says it is a stretch of
+/// (`town_strips.street`); none when it is blank or the database's table
+/// has no such column.
+pub fn strip_street(row: &Row) -> Option<String> {
+    present(row, "street")
+}
+
+/// A text column of `row`, trimmed; none when it is blank or absent.
+fn present(row: &Row, column: &str) -> Option<String> {
+    text(row, column)
         .map(str::trim)
-        .filter(|name| !name.is_empty())
+        .filter(|value| !value.is_empty())
         .map(str::to_string)
 }
 
@@ -741,14 +777,68 @@ pub fn lot_names(kind: &str, alone: bool, from: usize) -> Vec<String> {
         .collect()
 }
 
+/// How far a lot's name counts along one street: "the first {kind} on
+/// {street}" to "the ninety-ninth". A drawn street is one of several rooms
+/// cut along it, each with `DESIGNED_MAX_EXITS` doorways, so a long row of
+/// cottages passes the town's own table of twelve.
+const STREET_ORDINALS: usize = 99;
+
+/// The ordinal word for `number`, "first" to "ninety-ninth"; none for
+/// nought or past `STREET_ORDINALS`.
+pub fn ordinal(number: usize) -> Option<String> {
+    const TENS: [&str; 8] = [
+        "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+    ];
+    match number {
+        1..=25 => Some(ORDINALS[number - 1].to_string()),
+        26..=STREET_ORDINALS => {
+            let tens = TENS[number / 10 - 2];
+            Some(match number % 10 {
+                0 => format!("{}ieth", &tens[..tens.len() - 1]),
+                unit => format!("{tens}-{}", ORDINALS[unit - 1]),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The names a lot of `kind` fronting the street `street` of a designed
+/// plan may be given, in the order they are tried: "the {kind} on
+/// {street}" first when the street has one lot of that kind, then "the
+/// first {kind} on {street}" to "the ninety-ninth" from the `from`th
+/// (counting from zero). The count is the street's, across every strip
+/// that is a stretch of it, so a lot is told apart from every other on its
+/// street by its name alone. No model names a lot.
+pub fn street_lot_names(kind: &str, street: &str, alone: bool, from: usize) -> Vec<String> {
+    let only = alone.then(|| format!("the {kind} on {street}"));
+    only.into_iter()
+        .chain(
+            (from + 1..=STREET_ORDINALS)
+                .filter_map(ordinal)
+                .map(|ordinal| format!("the {ordinal} {kind} on {street}")),
+        )
+        .collect()
+}
+
 /// Whether `name` is one the town `town` deals a lot of `kind` under: one of
-/// [`lot_names`], or the shape lots were dealt under before them
-/// ([`lot_name`]).
+/// [`lot_names`], one of [`street_lot_names`] on any street, or the shape
+/// lots were dealt under before them ([`lot_name`]).
 fn dealt_name(town: &str, kind: &str, name: &str) -> bool {
     let key = natural_key(name);
     if lot_names(kind, true, 0)
         .iter()
         .any(|dealt| natural_key(dealt) == key)
+    {
+        return true;
+    }
+    let on_a_street = |words: String| {
+        key.strip_prefix(&format!("{} ", natural_key(&words)))
+            .is_some_and(|street| !street.trim().is_empty())
+    };
+    if on_a_street(format!("the {kind} on"))
+        || (1..=STREET_ORDINALS)
+            .filter_map(ordinal)
+            .any(|ordinal| on_a_street(format!("the {ordinal} {kind} on")))
     {
         return true;
     }
@@ -1118,6 +1208,61 @@ mod tests {
         assert!(!dealt_name("Thornwick", "house", "the first shop"));
     }
 
+    /// The ordinal words run "first" to "ninety-ninth" and stop there, and
+    /// agree with the closed table where it runs.
+    #[test]
+    fn ordinals_run_to_the_ninety_ninth() {
+        for (at, word) in ORDINALS.iter().enumerate() {
+            assert_eq!(ordinal(at + 1).as_deref(), Some(*word));
+        }
+        assert_eq!(ordinal(26).as_deref(), Some("twenty-sixth"));
+        assert_eq!(ordinal(30).as_deref(), Some("thirtieth"));
+        assert_eq!(ordinal(42).as_deref(), Some("forty-second"));
+        assert_eq!(ordinal(50).as_deref(), Some("fiftieth"));
+        assert_eq!(ordinal(99).as_deref(), Some("ninety-ninth"));
+        assert_eq!(ordinal(0), None);
+        assert_eq!(ordinal(100), None);
+    }
+
+    /// A lot of a designed plan is named on its street: "the {kind} on
+    /// {street}" when it is the only one, then "the first {kind} on
+    /// {street}" on; every such name, on any street, is still read as a
+    /// lot's, and the shape the town's own table deals is not mistaken for
+    /// another kind's.
+    #[test]
+    fn a_lot_is_named_on_its_street() {
+        let alone = street_lot_names("shop", "the square", true, 0);
+        assert_eq!(
+            alone[..3],
+            [
+                "the shop on the square",
+                "the first shop on the square",
+                "the second shop on the square"
+            ]
+        );
+        assert_eq!(alone.len(), 1 + STREET_ORDINALS);
+        assert_eq!(alone.last().unwrap(), "the ninety-ninth shop on the square");
+        let several = street_lot_names("house", "Low Row", false, 32);
+        assert_eq!(several[0], "the thirty-third house on Low Row");
+        assert!(dealt_name(
+            "Pitmouth",
+            "house",
+            "the thirty-third house on Low Row"
+        ));
+        assert!(dealt_name("Pitmouth", "shop", "The shop on the square"));
+        assert!(!dealt_name(
+            "Pitmouth",
+            "shop",
+            "the first house on Low Row"
+        ));
+        assert!(!dealt_name("Pitmouth", "house", "the house on"));
+        assert!(!dealt_name(
+            "Pitmouth",
+            "house",
+            "the hundredth house on Low Row"
+        ));
+    }
+
     /// A street's closed names run by its side of the town, six sorts then
     /// "the second {side} street" to "the twenty-fifth"; the square's are
     /// three. None has a digit, and each is "the" and 2 to 4 words.
@@ -1183,6 +1328,7 @@ mod tests {
             },
             kind,
             name: None,
+            street: None,
         }
     }
 
