@@ -392,6 +392,40 @@ fn a_lot_on_a_named_strip_is_named_on_its_street() {
     }
 }
 
+/// A stretch of a designed street is told where on its street it lies and
+/// how the street runs: from the square it meets at its west end, east to
+/// an end nothing meets. The square, and a street nobody cut by name, are
+/// told nothing more than their town.
+#[test]
+fn a_stretch_is_told_its_place_on_its_street() {
+    let (engine, _) = laid_with(ONE_STREET);
+    let records = engine.store().load().unwrap();
+    let said = |name: &str| {
+        let room = records
+            .first("locations", |row| text(row, "name") == Some(name))
+            .unwrap_or_else(|| panic!("{name} laid out"));
+        renderedstep_engine::plan::Plan::of(&records, room)
+            .unwrap()
+            .to_narrator_prompt()
+    };
+    assert!(said("the long row, by the square").contains(
+        "It is part of Thornwick, which is 110 by 28 paces across. \
+         It is the west end of the long row, which runs east from the square. Its ways out:"
+    ));
+    assert!(said("the long row, by the fields")
+        .contains("It is the east end of the long row, which runs east from the square."));
+    assert!(!said("the square").contains("It is the"));
+
+    let (_engine, records) = laid();
+    for street in streets(&records) {
+        let room = records.find("locations", street).unwrap();
+        let prompt = renderedstep_engine::plan::Plan::of(&records, room)
+            .unwrap()
+            .to_narrator_prompt();
+        assert!(!prompt.contains("which runs"), "{prompt}");
+    }
+}
+
 /// A lot on a strip nobody named is named by the town's count of its kind,
 /// as every lot was before a street could be named.
 #[test]

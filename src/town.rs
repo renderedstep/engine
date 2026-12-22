@@ -957,6 +957,111 @@ pub fn street_teaser(kind: &str, town: &str, bounds: &Box) -> String {
     )
 }
 
+/// Where a stretch of a designed street lies on its street, and how that
+/// street runs, said to a model that narrates the stretch: "It is the west
+/// end of Shrine Lane, which runs west from the square to the shrine
+/// yard." Every word is read from the town's `town_strips` rows: the strip
+/// whose box is the room's, the strips that name the same `street`, and
+/// the strips that share a wall with that street's two ends. None for a
+/// room that is no strip of a designed plan, or a strip that names no
+/// street.
+pub fn street_sentence(records: &Records, room: &Row) -> Option<String> {
+    let here = box_of(room)?;
+    let place = int(room, "parent_location_id")?;
+    let town = records.first(TOWNS, |town| int(town, "location_id") == Some(place))?;
+    let mut strips: Vec<(&Row, Box)> = records
+        .select(TOWN_STRIPS, |strip| int(strip, "town_id") == Some(id(town)))
+        .into_iter()
+        .map(|row| {
+            let at = |column: &str| int(row, column).unwrap_or_default();
+            (
+                row,
+                Box {
+                    x: at("x"),
+                    y: at("y"),
+                    z: here.z,
+                    width: at("width"),
+                    depth: at("depth"),
+                },
+            )
+        })
+        .collect();
+    strips.sort_by_key(|(row, _)| int(row, "position"));
+    let (strip, _) = strips.iter().find(|(_, bounds)| *bounds == here)?;
+    let street = strip_street(strip)?;
+    let on_street = |row: &Row| strip_street(row).as_deref() == Some(street.as_str());
+    let mut stretches: Vec<&(&Row, Box)> =
+        strips.iter().filter(|(row, _)| on_street(row)).collect();
+    let (west, north, east, south) = stretches.iter().fold(
+        (i64::MAX, i64::MAX, i64::MIN, i64::MIN),
+        |(w, n, e, s), (_, b)| {
+            (
+                w.min(b.x),
+                n.min(b.y),
+                e.max(b.x + b.width),
+                s.max(b.y + b.depth),
+            )
+        },
+    );
+    let across = east - west >= south - north;
+    let (low, high) = if across { (WEST, EAST) } else { (NORTH, SOUTH) };
+    stretches.sort_by_key(|(_, b)| if across { b.x } else { b.y });
+    let count = stretches.len();
+    let index = stretches
+        .iter()
+        .position(|(_, bounds)| *bounds == here)
+        .expect("the room's own strip");
+    let place_on = match (index, count) {
+        (_, 1) => format!("all of {street}"),
+        (0, _) => format!("the {low} end of {street}"),
+        (i, n) if i + 1 == n => format!("the {high} end of {street}"),
+        (_, 3) => format!("the middle of {street}"),
+        (i, _) => format!(
+            "the {} stretch from the {low} along {street}",
+            ordinal(i + 1).expect("a street of under a hundred stretches")
+        ),
+    };
+    // What meets the street at one end: each other strip sharing a wall
+    // with its end stretch on that side, by the street it is a stretch of
+    // or else its own name, with the earliest position it is met at.
+    let joined = |end: &(&Row, Box), side: &str| -> Vec<(i64, String)> {
+        let mut met: Vec<(i64, String)> = Vec::new();
+        for (row, bounds) in &strips {
+            if on_street(row) || end.1.wall_towards(bounds) != Some(side) {
+                continue;
+            }
+            let name = strip_street(row)
+                .or_else(|| strip_name(row))
+                .unwrap_or_else(|| by_kind(string(row, "kind")));
+            let position = int(row, "position").unwrap_or_default();
+            if !met.iter().any(|(_, known)| *known == name) {
+                met.push((position, name));
+            }
+        }
+        met
+    };
+    let low_end = joined(stretches[0], low);
+    let high_end = joined(stretches[count - 1], high);
+    let names = |met: &[(i64, String)]| {
+        met.iter()
+            .map(|(_, name)| name.as_str())
+            .collect::<Vec<_>>()
+            .join(" and ")
+    };
+    let first = |met: &[(i64, String)]| met.iter().map(|(position, _)| *position).min();
+    // The street runs from the end met nearest the town's way in.
+    let runs = match (first(&low_end), first(&high_end)) {
+        (None, None) => format!("{low} to {high}"),
+        (Some(_), None) => format!("{high} from {}", names(&low_end)),
+        (None, Some(_)) => format!("{low} from {}", names(&high_end)),
+        (Some(a), Some(b)) if b < a => {
+            format!("{low} from {} to {}", names(&high_end), names(&low_end))
+        }
+        _ => format!("{high} from {} to {}", names(&low_end), names(&high_end)),
+    };
+    Some(format!("It is {place_on}, which runs {runs}."))
+}
+
 /// A lot's teaser: its building and the town. The room writer reads it.
 pub fn lot_teaser(kind: &str, town: &str) -> String {
     format!("{} {kind} in {town}.", capital_article(kind))

@@ -333,7 +333,13 @@ impl<'a> Plan<'a> {
             (Some(width), Some(depth)) => format!(", which is {width} by {depth} paces across"),
             _ => String::new(),
         };
-        format!("It is part of {}{footprint}.", string(self.place, "name"))
+        let street = crate::town::street_sentence(self.records, self.room)
+            .map(|sentence| format!(" {sentence}"))
+            .unwrap_or_default();
+        format!(
+            "It is part of {}{footprint}.{street}",
+            string(self.place, "name")
+        )
     }
 
     /// A town's street or square: which way each other street lies, which
