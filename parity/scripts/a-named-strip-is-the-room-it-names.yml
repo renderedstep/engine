@@ -63,8 +63,8 @@ steps:
     location: the long row (realized)
     exits:
     - the market square (realized)
-    - the first house (stub)
-    - the second house (stub)
+    - the first house on the long row (stub)
+    - the second house on the long row (stub)
     elapsed_minutes: 1
     changed: true
     refused: false
