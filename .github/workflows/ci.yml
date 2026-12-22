@@ -39,7 +39,7 @@ jobs:
     env:
       # The game commit whose runner, scripts and judges this checkout is
       # held to (parity/README.md, "Changing a rule").
-      SERVER_COMMIT: f09e30793200501249565eaa18119474e1b1a19c
+      SERVER_COMMIT: ddafb7467608b883b8c13ee1df093da63f21b07d
     steps:
       # Side by side, not one inside the other: the game's extension is a
       # crate of its own, and inside this checkout cargo would read it as a

@@ -403,7 +403,8 @@ impl<'a> Plan<'a> {
 
 /// Marks each way out of a town's street that leads into a building
 /// (`town::building_of`) with the building and the side of the street it
-/// fronts it on, drawn from the sides no other street opens onto
+/// fronts it on: its plot's side when its town's plan gives it one, never
+/// rolled; otherwise drawn from the sides no other street opens onto
 /// (`town::frontage_side`).
 fn front<'a>(records: &'a Records, room: &Row, ways: &mut [Way<'a>]) {
     let story = int(room, "story_id").unwrap_or_default();
@@ -416,10 +417,10 @@ fn front<'a>(records: &'a Records, room: &Row, ways: &mut [Way<'a>]) {
         way.fronts = crate::town::building_of(records, id(way.to))
             .and_then(|building| records.find("locations", building))
             .map(|building| {
-                (
-                    building,
-                    crate::town::frontage_side(story, id(building), &open),
-                )
+                let side = crate::town::plot_of(records, id(building))
+                    .and_then(crate::town::plot_side)
+                    .unwrap_or_else(|| crate::town::frontage_side(story, id(building), &open));
+                (building, side)
             });
     }
 }

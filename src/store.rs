@@ -153,11 +153,31 @@ pub const PLAYTHROUGH_RESTS: &str = "playthrough_rests";
 /// The game's migration adds it; a database from before it holds no town.
 pub const TOWNS: &str = "towns";
 
+/// A town's designed strips, one row per street, square or yard of its plan
+/// (`town::Strip`), in the town's own plane: its order, its kind and its
+/// rectangle. A town with none is laid out from its count.
+pub const TOWN_STRIPS: &str = "town_strips";
+
+/// A town's designed plots, one row per piece of ground a building stands on
+/// along a strip (`town::Plot`): the strip by its position, the side, the
+/// rectangle and the door cell in the town's plane, the building the world
+/// stands on it or the kind of lot it is dealt; and, once the town is laid
+/// out, the stretch it fronts (`street_id`) and the lot dealt onto it
+/// (`building_id`).
+pub const PLOTS: &str = "plots";
+
 /// Tables the engine loads only where the database has them: a database
 /// from before one was added reads as holding no rows of it. The engine
 /// writes only [`PLAYTHROUGH_FLOORS`] and [`PLAYTHROUGH_RESTS`] of them, and
 /// only where they are there.
-pub const OPTIONAL_LOADED: &[&str] = &[FLOORS, PLAYTHROUGH_FLOORS, PLAYTHROUGH_RESTS, TOWNS];
+pub const OPTIONAL_LOADED: &[&str] = &[
+    FLOORS,
+    PLAYTHROUGH_FLOORS,
+    PLAYTHROUGH_RESTS,
+    TOWNS,
+    TOWN_STRIPS,
+    PLOTS,
+];
 
 /// The shape of each table of [`OPTIONAL_LOADED`], as [`shape`] would state
 /// it, foreign keys included. [`shape`] leaves these facts out when every
@@ -232,6 +252,50 @@ pub const OPTIONAL_SHAPES: &[(&str, &[&str])] = &[
             "column towns.updated_at datetime(6) not null pk=0",
             "foreign key towns.location_id -> locations.id on update NO ACTION on delete CASCADE",
             "index towns (location_id) unique",
+        ],
+    ),
+    (
+        TOWN_STRIPS,
+        &[
+            "column town_strips.created_at datetime(6) not null pk=0",
+            "column town_strips.depth integer not null pk=0",
+            "column town_strips.id integer not null pk=1",
+            "column town_strips.kind varchar not null pk=0",
+            "column town_strips.position integer not null pk=0",
+            "column town_strips.town_id integer not null pk=0",
+            "column town_strips.updated_at datetime(6) not null pk=0",
+            "column town_strips.width integer not null pk=0",
+            "column town_strips.x integer not null pk=0",
+            "column town_strips.y integer not null pk=0",
+            "foreign key town_strips.town_id -> towns.id on update NO ACTION on delete CASCADE",
+            "index town_strips (town_id, position) unique",
+        ],
+    ),
+    (
+        PLOTS,
+        &[
+            "column plots.building_id integer pk=0",
+            "column plots.created_at datetime(6) not null pk=0",
+            "column plots.depth integer not null pk=0",
+            "column plots.door_x integer not null pk=0",
+            "column plots.door_y integer not null pk=0",
+            "column plots.id integer not null pk=1",
+            "column plots.kind varchar pk=0",
+            "column plots.position integer not null pk=0",
+            "column plots.side varchar not null pk=0",
+            "column plots.street_id integer pk=0",
+            "column plots.strip integer not null pk=0",
+            "column plots.town_id integer not null pk=0",
+            "column plots.updated_at datetime(6) not null pk=0",
+            "column plots.width integer not null pk=0",
+            "column plots.x integer not null pk=0",
+            "column plots.y integer not null pk=0",
+            "foreign key plots.building_id -> locations.id on update NO ACTION on delete SET NULL",
+            "foreign key plots.street_id -> locations.id on update NO ACTION on delete SET NULL",
+            "foreign key plots.town_id -> towns.id on update NO ACTION on delete CASCADE",
+            "index plots (building_id) unique",
+            "index plots (street_id)",
+            "index plots (town_id, position) unique",
         ],
     ),
 ];

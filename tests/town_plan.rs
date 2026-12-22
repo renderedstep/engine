@@ -1,0 +1,235 @@
+//! A town laid out from a designed plan read from the database: A Town of
+//! Three Streets (Thornwick) given `town_strips` and `plots` rows as the
+//! game's migration declares them, laid out as the world's loader would,
+//! and the rows read back.
+
+use renderedstep_engine::engine::Engine;
+use renderedstep_engine::parity::{open_world, TITLE_SUFFIX};
+use renderedstep_engine::records::{id, int, text, Records};
+use std::path::Path;
+
+const THE_SHRINE: i64 = 1_000_000_002;
+const THORNWICK: i64 = 1_000_000_003;
+const THE_INN: i64 = 1_000_000_004;
+const THE_SMITHY: i64 = 1_000_000_005;
+const TOWN_ROW: i64 = 1_000_000_001;
+
+/// The two tables exactly as the game's migration leaves them in SQLite.
+const TABLES: &str = r#"
+CREATE TABLE "town_strips" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "town_id" integer NOT NULL, "position" integer NOT NULL, "kind" varchar NOT NULL, "x" integer NOT NULL, "y" integer NOT NULL, "width" integer NOT NULL, "depth" integer NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_2a0fa1971f"
+FOREIGN KEY ("town_id")
+  REFERENCES "towns" ("id")
+ ON DELETE CASCADE);
+CREATE UNIQUE INDEX "index_town_strips_on_town_id_and_position" ON "town_strips" ("town_id", "position");
+CREATE TABLE "plots" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "town_id" integer NOT NULL, "position" integer NOT NULL, "strip" integer NOT NULL, "side" varchar NOT NULL, "x" integer NOT NULL, "y" integer NOT NULL, "width" integer NOT NULL, "depth" integer NOT NULL, "door_x" integer NOT NULL, "door_y" integer NOT NULL, "kind" varchar, "building_id" integer, "street_id" integer, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_9f212bc7d2"
+FOREIGN KEY ("town_id")
+  REFERENCES "towns" ("id")
+ ON DELETE CASCADE, CONSTRAINT "fk_rails_cc75e0acb7"
+FOREIGN KEY ("building_id")
+  REFERENCES "locations" ("id")
+ ON DELETE SET NULL, CONSTRAINT "fk_rails_f5ec623466"
+FOREIGN KEY ("street_id")
+  REFERENCES "locations" ("id")
+ ON DELETE SET NULL);
+CREATE UNIQUE INDEX "index_plots_on_building_id" ON "plots" ("building_id");
+CREATE INDEX "index_plots_on_street_id" ON "plots" ("street_id");
+CREATE UNIQUE INDEX "index_plots_on_town_id_and_position" ON "plots" ("town_id", "position");
+"#;
+
+/// A square, then a street running east from it 60 paces long, which the
+/// reader cuts into two stretches. The Shrine stands north of the street's
+/// west end, the Smithy south of it, and a plot with no building and no
+/// kind south of its east end. The Inn has no plot.
+const PLAN: &str = "
+INSERT INTO town_strips VALUES(1, 1000000001, 0, 'square', 0, 0, 20, 20, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO town_strips VALUES(2, 1000000001, 1, 'street', 20, 6, 60, 8, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO plots VALUES(1, 1000000001, 0, 1, 'north', 24, 0, 12, 6, 27, 5, NULL, 1000000002, NULL, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO plots VALUES(2, 1000000001, 1, 1, 'south', 24, 14, 8, 8, 29, 14, NULL, 1000000005, NULL, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO plots VALUES(3, 1000000001, 2, 1, 'south', 64, 14, 8, 8, 66, 14, NULL, NULL, NULL, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+";
+
+fn laid() -> (Engine, Records) {
+    let (engine, moved) = laid_with("");
+    assert!(moved.is_empty(), "nothing was laid out before");
+    let records = engine.store().load().unwrap();
+    (engine, records)
+}
+
+/// The world with the plan and `extra` SQL, its town laid out; and the
+/// rooms the layout moved.
+fn laid_with(extra: &str) -> (Engine, Vec<i64>) {
+    let world = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("parity/worlds/a-town-of-three-streets.sql"),
+    )
+    .expect("a world fixture");
+    let mut engine = open_world(&format!("{world}\n{TABLES}\n{PLAN}\n{extra}")).unwrap();
+    let story = engine
+        .story_titled(&format!("A Town of Three Streets{TITLE_SUFFIX}"))
+        .unwrap();
+    let towns = engine.lay_out_towns(story, false).unwrap();
+    assert_eq!(towns.len(), 1);
+    let moved = towns[0].moved.clone();
+    (engine, moved)
+}
+
+/// The Smithy laid out before its town had a plan with its entry against
+/// its north wall's opposite, the south: its plot fronts the street north of
+/// it, so the entry is mirrored onto the north wall, and the rooms that
+/// moved are said.
+#[test]
+fn an_entry_against_the_far_wall_is_mirrored_onto_the_frontage() {
+    let rooms = "
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000090, 1000000001, 'The Forge', 1000000005, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 5, 0, 8, 3);
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000091, 1000000001, 'The Smithy Store', 1000000005, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 0, 0, 8, 5);
+";
+    let (engine, moved) = laid_with(rooms);
+    assert_eq!(moved, [1_000_000_090, 1_000_000_091]);
+    let records = engine.store().load().unwrap();
+    let y = |room: i64| int(records.find("locations", room).unwrap(), "y").unwrap();
+    assert_eq!((y(1_000_000_090), y(1_000_000_091)), (0, 3));
+}
+
+/// The Shrine laid out before its town had a plan, its entry along its
+/// north wall: laid out with the plan, it is turned to the street its plot
+/// fronts, south of it, so its entry stands on its south wall; both rooms
+/// moved, and said so, and their sizes kept.
+#[test]
+fn a_building_laid_out_before_its_plan_is_turned_to_its_frontage() {
+    let rooms = "
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000090, 1000000001, 'The Shrine Porch', 1000000002, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 0, 0, 12, 4);
+INSERT INTO locations (id, story_id, name, parent_location_id, created_at, updated_at, x, y, z, width, depth)
+  VALUES (1000000091, 1000000001, 'The Shrine Sanctum', 1000000002, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 0, 4, 0, 12, 6);
+";
+    let (engine, moved) = laid_with(rooms);
+    assert_eq!(moved, [1_000_000_090, 1_000_000_091]);
+    let records = engine.store().load().unwrap();
+    let at = |room: i64| {
+        let row = records.find("locations", room).unwrap();
+        (int(row, "y").unwrap(), int(row, "depth").unwrap())
+    };
+    assert_eq!(
+        at(1_000_000_090),
+        (6, 4),
+        "the entry against the south wall"
+    );
+    assert_eq!(at(1_000_000_091), (0, 6));
+}
+
+fn streets(records: &Records) -> Vec<i64> {
+    let mut streets: Vec<i64> = records
+        .select("locations", |row| {
+            int(row, "parent_location_id") == Some(THORNWICK) && int(row, "x").is_some()
+        })
+        .into_iter()
+        .map(id)
+        .collect();
+    streets.sort_unstable();
+    streets
+}
+
+fn plot(records: &Records, row: i64) -> &renderedstep_engine::records::Row {
+    records.find("plots", row).unwrap()
+}
+
+/// The square and the street cut into two stretches of 30 paces, with the
+/// plan's own kinds; the town's footprint the plan's extent.
+#[test]
+fn the_strips_are_the_rooms_and_a_long_one_is_cut_into_stretches() {
+    let (_engine, records) = laid();
+    let streets = streets(&records);
+    assert_eq!(streets.len(), 3);
+    let boxes: Vec<(Option<&str>, i64, i64, i64)> = streets
+        .iter()
+        .map(|room| {
+            let row = records.find("locations", *room).unwrap();
+            (
+                text(row, "kind"),
+                int(row, "x").unwrap(),
+                int(row, "width").unwrap(),
+                int(row, "depth").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        boxes,
+        [
+            (Some("square"), 0, 20, 20),
+            (Some("street"), 20, 30, 8),
+            (Some("street"), 50, 30, 8)
+        ]
+    );
+    let town = records.find("locations", THORNWICK).unwrap();
+    assert_eq!(
+        (int(town, "width"), int(town, "depth")),
+        (Some(80), Some(22))
+    );
+}
+
+/// Each plot is written back with the stretch it fronts, nearest its door:
+/// the Shrine's and the Smithy's the west stretch, the empty plot's the
+/// east one, dealt a lot that the plot now names. Each building the plan
+/// stands is joined to its stretch, and the Inn, with no plot, to some
+/// street of the town.
+#[test]
+fn each_plot_records_its_stretch_and_the_lot_dealt_onto_it() {
+    let (_engine, records) = laid();
+    let streets = streets(&records);
+    assert_eq!(int(plot(&records, 1), "street_id"), Some(streets[1]));
+    assert_eq!(int(plot(&records, 2), "street_id"), Some(streets[1]));
+    assert_eq!(int(plot(&records, 3), "street_id"), Some(streets[2]));
+    assert_eq!(int(plot(&records, 1), "building_id"), Some(THE_SHRINE));
+    assert_eq!(int(plot(&records, 2), "building_id"), Some(THE_SMITHY));
+    let lot = int(plot(&records, 3), "building_id").expect("the empty plot is dealt a lot");
+    let lot_row = records.find("locations", lot).unwrap();
+    assert_eq!(int(lot_row, "parent_location_id"), Some(THORNWICK));
+    assert_eq!(
+        (int(lot_row, "width"), int(lot_row, "depth")),
+        (Some(8), Some(8))
+    );
+    let joined = |from: i64, to: i64| {
+        records
+            .first("location_connections", |edge| {
+                int(edge, "location_id") == Some(from)
+                    && int(edge, "connected_location_id") == Some(to)
+            })
+            .is_some()
+    };
+    assert!(joined(streets[1], THE_SHRINE) && joined(THE_SHRINE, streets[1]));
+    assert!(joined(streets[1], THE_SMITHY) && joined(THE_SMITHY, streets[1]));
+    assert!(joined(streets[2], lot) && joined(lot, streets[2]));
+    assert!(streets.iter().any(|street| joined(*street, THE_INN)));
+    // A designed plan deals lots only onto its plots.
+    let lots = records
+        .select("locations", |row| {
+            int(row, "parent_location_id") == Some(THORNWICK) && int(row, "x").is_none()
+        })
+        .into_iter()
+        .filter(|row| ![THE_SMITHY].contains(&id(row)))
+        .count();
+    assert_eq!(lots, 1);
+}
+
+/// A plotted building's frontage is its plot's: the wall facing the side
+/// it stands on, and its door cell in its own plane; a building with no
+/// plot has none.
+#[test]
+fn a_plotted_building_fronts_on_its_plot() {
+    let (_engine, records) = laid();
+    use renderedstep_engine::boxes::Spot;
+    assert_eq!(
+        renderedstep_engine::town::frontage_of(&records, THE_SHRINE),
+        Some(("south", Spot { x: 3, y: 5 }))
+    );
+    assert_eq!(
+        renderedstep_engine::town::frontage_of(&records, THE_SMITHY),
+        Some(("north", Spot { x: 5, y: 0 }))
+    );
+    assert_eq!(
+        renderedstep_engine::town::frontage_of(&records, THE_INN),
+        None
+    );
+    let _ = TOWN_ROW;
+}
