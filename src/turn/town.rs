@@ -285,28 +285,47 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
         fronted.push((*building, street));
     }
     let mut lots = Vec::new();
-    // Each lot is named once every lot is dealt, when the town's count of
-    // its kind is known: "the {kind}" for the only one, "the first {kind}"
-    // on for several, the next along when the name is refused; past the
-    // table, the town's own count, as lots were named before.
-    let alone = |kind: &str| laid.lots.iter().filter(|lot| lot.kind == kind).count() == 1;
-    let mut ordinal: Vec<(&str, usize)> = Vec::new();
+    // Each lot is named once every lot is dealt, when the count of its kind
+    // is known: on a strip of a designed plan with a street or a name, the
+    // street's count ("the third house on Low Row", in the order the plan
+    // lists its plots); anywhere else, the town's. "The {kind}" for the
+    // only one, "the first {kind}" on for several, the next along when the
+    // name is refused; past the table, the town's own number, as lots were
+    // named before.
+    let street_of = |lot: &town::Lot| {
+        designed
+            .as_ref()
+            .and_then(|(plan, _)| plan.strips.get(laid.strips[lot.room]))
+            .and_then(town::Strip::lot_street)
+    };
+    let alone = |lot: &town::Lot| {
+        let street = street_of(lot);
+        laid.lots
+            .iter()
+            .filter(|other| other.kind == lot.kind && street_of(other) == street)
+            .count()
+            == 1
+    };
+    let mut ordinal: Vec<((Option<&str>, &str), usize)> = Vec::new();
     let mut dealt: Vec<(&str, usize)> = Vec::new();
     for lot in &laid.lots {
-        let next = match ordinal.iter_mut().find(|(kind, _)| *kind == lot.kind) {
+        let street = street_of(lot);
+        let counted = (street, lot.kind);
+        let next = match ordinal.iter_mut().find(|(key, _)| *key == counted) {
             Some((_, next)) => next,
             None => {
-                ordinal.push((lot.kind, 0));
+                ordinal.push((counted, 0));
                 &mut ordinal.last_mut().expect("just pushed").1
             }
         };
-        let first_time = *next == 0 && alone(lot.kind);
-        let tabled = town::lot_names(lot.kind, first_time, *next)
-            .into_iter()
-            .enumerate()
-            .find(|(_, candidate)| {
-                !crate::realization::name_refused(rows.records, &row, None, candidate)
-            });
+        let first_time = *next == 0 && alone(lot);
+        let names = match street {
+            Some(street) => town::street_lot_names(lot.kind, street, first_time, *next),
+            None => town::lot_names(lot.kind, first_time, *next),
+        };
+        let tabled = names.into_iter().enumerate().find(|(_, candidate)| {
+            !crate::realization::name_refused(rows.records, &row, None, candidate)
+        });
         let offset = usize::from(first_time);
         let tabled = tabled.map(|(at, candidate)| {
             if at >= offset {

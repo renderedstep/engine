@@ -1,0 +1,295 @@
+{
+  "script": "a-lot-is-named-on-its-street",
+  "story": "A Town of One Street in Stretches",
+  "steps": [
+    {
+      "step": "step 1 onto-the-green",
+      "player": "first",
+      "typed": "/move Wickham",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "the green",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "Mill Lane, by the green",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000001,
+            "name": "The Ford Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the shop on the green",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000008,
+            "name": "bench"
+          },
+          {
+            "id": 1000000009,
+            "name": "fountain"
+          },
+          {
+            "id": 1000000011,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000014,
+            "name": "notice"
+          },
+          {
+            "id": 1000000012,
+            "name": "notice board"
+          },
+          {
+            "id": 1000000010,
+            "name": "statue"
+          },
+          {
+            "id": 1000000013,
+            "name": "timetable"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [
+          {
+            "id": 1000000014,
+            "name": "notice",
+            "text": null
+          },
+          {
+            "id": 1000000013,
+            "name": "timetable",
+            "text": null
+          }
+        ],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 13,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Wickham",
+        "resolved_by": "grammar",
+        "note": "onto-the-green: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 down-the-lane",
+      "player": "first",
+      "typed": "/move Mill Lane, by the green",
+      "dump": {
+        "location": {
+          "id": 1000000004,
+          "name": "Mill Lane, by the green",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000005,
+            "name": "Mill Lane, by the ford",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000007,
+            "name": "the first house on Mill Lane",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000003,
+            "name": "the green",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000008,
+            "name": "the second house on Mill Lane",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000023,
+            "name": "bench"
+          },
+          {
+            "id": 1000000022,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000021,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000020,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000024,
+            "name": "water trough"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 13,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Mill Lane, by the green",
+        "resolved_by": "grammar",
+        "note": "down-the-lane: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 on-to-the-ford",
+      "player": "first",
+      "typed": "/move Mill Lane, by the ford",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "Mill Lane, by the ford",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "Mill Lane, by the green",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000009,
+            "name": "the third house on Mill Lane",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000010,
+            "name": "the workshop on Mill Lane",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000039,
+            "name": "bent nail"
+          },
+          {
+            "id": 1000000037,
+            "name": "cart"
+          },
+          {
+            "id": 1000000036,
+            "name": "doorstep"
+          },
+          {
+            "id": 1000000035,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000040,
+            "name": "jug"
+          },
+          {
+            "id": 1000000034,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000038,
+            "name": "rag"
+          },
+          {
+            "id": 1000000041,
+            "name": "sack of grain"
+          },
+          {
+            "id": 1000000042,
+            "name": "wooden box"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 13,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Mill Lane, by the ford",
+        "resolved_by": "grammar",
+        "note": "on-to-the-ford: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    }
+  ]
+}

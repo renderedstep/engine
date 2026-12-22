@@ -91,7 +91,7 @@
         "exits": [
           {
             "id": 1000000007,
-            "name": "the first house",
+            "name": "the first house on the long row",
             "detail": "stub"
           },
           {
@@ -101,7 +101,7 @@
           },
           {
             "id": 1000000008,
-            "name": "the second house",
+            "name": "the second house on the long row",
             "detail": "stub"
           }
         ],

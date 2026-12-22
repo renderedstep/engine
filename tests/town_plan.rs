@@ -348,6 +348,60 @@ fn a_strip_named_for_a_building_keeps_its_placeholder() {
     assert_eq!(int(inn, "x"), None);
 }
 
+/// The long street cut by its designer into two named strips that are one
+/// street, "the long row", running on east of where the plan stops it; a
+/// house plot on each strip and a shop plot on the square's south side.
+const ONE_STREET: &str = "
+ALTER TABLE town_strips ADD COLUMN name varchar;
+ALTER TABLE town_strips ADD COLUMN street varchar;
+UPDATE town_strips SET name = 'the square' WHERE id = 1;
+UPDATE town_strips SET name = 'the long row, by the square', street = 'the long row' WHERE id = 2;
+INSERT INTO town_strips VALUES(3, 1000000001, 2, 'street', 80, 6, 30, 8, '2026-12-22 00:00:00', '2026-12-22 00:00:00', 'the long row, by the fields', 'the long row');
+UPDATE plots SET kind = 'house' WHERE id = 3;
+INSERT INTO plots VALUES(4, 1000000001, 3, 2, 'north', 90, 0, 8, 6, 93, 5, 'house', NULL, NULL, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO plots VALUES(5, 1000000001, 4, 0, 'south', 2, 20, 8, 8, 5, 20, 'shop', NULL, NULL, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+";
+
+/// A lot on a named strip is named on its street, counted along the whole
+/// street in the order the plan lists its plots, not strip by strip: the
+/// two houses of the long row are its first and second though each stands
+/// on a strip of its own, and the square's one shop is "the shop on the
+/// square". Each is still a lot to the prompts, which call it by its kind.
+#[test]
+fn a_lot_on_a_named_strip_is_named_on_its_street() {
+    let (engine, _) = laid_with(ONE_STREET);
+    let records = engine.store().load().unwrap();
+    let lot = |plot_row: i64| {
+        let built = int(plot(&records, plot_row), "building_id").expect("a lot is dealt");
+        records.find("locations", built).unwrap()
+    };
+    assert_eq!(
+        text(lot(3), "name"),
+        Some("the first house on the long row")
+    );
+    assert_eq!(
+        text(lot(4), "name"),
+        Some("the second house on the long row")
+    );
+    assert_eq!(text(lot(5), "name"), Some("the shop on the square"));
+    for (row, kind) in [(3, "house"), (4, "house"), (5, "shop")] {
+        assert_eq!(
+            renderedstep_engine::town::lot_kind(&records, lot(row)),
+            Some(kind)
+        );
+    }
+}
+
+/// A lot on a strip nobody named is named by the town's count of its kind,
+/// as every lot was before a street could be named.
+#[test]
+fn a_lot_on_a_strip_nobody_named_keeps_the_towns_count() {
+    let (_engine, records) = laid();
+    let built = int(plot(&records, 3), "building_id").expect("a lot is dealt");
+    let name = text(records.find("locations", built).unwrap(), "name").unwrap();
+    assert!(name.starts_with("the ") && !name.contains(" on "), "{name}");
+}
+
 /// A plotted building's frontage is its plot's: the wall facing the side
 /// it stands on, and its door cell in its own plane; a building with no
 /// plot has none.

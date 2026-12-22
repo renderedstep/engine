@@ -1,0 +1,95 @@
+---
+story: A Town of One Street in Stretches
+steps:
+- id: onto-the-green
+  type: "/move Wickham"
+  browser:
+    token: onto-the-green
+    realizes: Wickham
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A square in Wickham, 20 by 20 paces.'
+      - a shop, which fronts it on the south side
+      prompt_excludes:
+      - NAME THIS
+      - the shop on the green
+      content:
+        description: A trodden green with a pump at its middle and the lane running
+          east.
+        lore: The green was common grazing before the lane was laid.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: the green (realized)
+    exits:
+    - The Ford Road (realized)
+    - Mill Lane, by the green (stub)
+    - the shop on the green (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: down-the-lane
+  type: "/move Mill Lane, by the green"
+  browser:
+    token: down-the-lane
+    realizes: Mill Lane, by the green
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Wickham, 40 by 6 paces.'
+      - a house, which fronts it on the north side; a house, which fronts it on the
+        north side
+      prompt_excludes:
+      - NAME THIS
+      - house on Mill Lane
+      content:
+        description: A lane of whitewashed cottages running east from the green.
+        lore: The cottages were built for the mill's hands.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: Mill Lane, by the green (realized)
+    exits:
+    - the green (realized)
+    - Mill Lane, by the ford (stub)
+    - the first house on Mill Lane (stub)
+    - the second house on Mill Lane (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
+- id: on-to-the-ford
+  type: "/move Mill Lane, by the ford"
+  browser:
+    token: on-to-the-ford
+    realizes: Mill Lane, by the ford
+    replies:
+    - purpose: location
+      prompt_includes:
+      - 'teaser: A street in Wickham, 40 by 6 paces.'
+      - a house, which fronts it on the north side
+      - a workshop, which fronts it on the south side
+      prompt_excludes:
+      - NAME THIS
+      - on Mill Lane
+      content:
+        description: The lane runs on down to the ford between a cottage and a cooper's
+          shed.
+        lore: The ford is shallow enough for a cart in summer.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    location: Mill Lane, by the ford (realized)
+    exits:
+    - Mill Lane, by the green (realized)
+    - the third house on Mill Lane (stub)
+    - the workshop on Mill Lane (stub)
+    elapsed_minutes: 1
+    changed: true
+    refused: false
