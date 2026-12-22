@@ -1,0 +1,413 @@
+//! How much floor a thing or a person takes up, where it stands as a whole,
+//! what the game's doctor reports about one that does not fit, and the
+//! spots a room laid out before footprints never gave its own things.
+//!
+//! A FOOTPRINT is a width (west to east) and a depth (north to south) in
+//! paces. A person takes one pace by one. A thing takes what its world file
+//! set on it (`items.footprint_width`, `items.footprint_depth`, both or
+//! neither), or else what `data/item/kits.yml`'s closed `footprints` table
+//! gives its piece, read off its kit row (`kind/piece`) or, for a thing a
+//! world file wrote by hand, its name; anything else takes one pace by one.
+//! A footprint is never rotated.
+//!
+//! WHERE IT STANDS. A placed row's `x` and `y` are the north-west cell of
+//! its footprint, so a one-by-one thing stands exactly where its spot says,
+//! as it always has. The rectangle it covers is [`Rect`].
+//!
+//! WHAT STANDS IN A ROOM, for placing one more there ([`taken`]): the
+//! world's own things lying loose on its floor (no game's copy, nothing held
+//! and nothing on or in a piece) and every person standing in it but the
+//! protagonist, whose spot is never kept, each where its row says.
+//!
+//! THE BACKFILL ([`backfill`]) gives a spot to every world thing loose on a
+//! laid-out room's floor and every person in it that has none, by
+//! footprint, things first and then people, each in id order and each clear
+//! of everything placed before it, as `Placement` would have placed it in
+//! the world ([`crate::spot::fit`]). A game's own copy of such a thing that
+//! has no spot either takes the spot its world row now has, since a copy
+//! stands where the thing it copies stands until the game moves it. Nothing
+//! that already has a spot is moved. No die is thrown but placement's own,
+//! and no model is asked.
+//!
+//! THE DOCTOR ([`findings`]) reports, as warnings with a manual remedy, a
+//! footprint that reaches past its room's floor and two footprints that
+//! overlap, among the world's own rows and among each game's own copies.
+//! No model is told a footprint or a rectangle.
+
+use crate::boxes::Spot;
+use crate::noticed::Finding;
+use crate::records::{flag, id, int, string, text, Records, Row};
+use crate::region::Region;
+
+/// The doctor's code for a footprint that reaches past its room's floor.
+pub const OUT_OF_BOUNDS: &str = "footprint_out_of_bounds";
+
+/// The doctor's code for two footprints that overlap.
+pub const OVERLAP: &str = "footprints_overlap";
+
+/// A width and a depth in paces.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Footprint {
+    pub width: i64,
+    pub depth: i64,
+}
+
+/// One pace by one: a person, and anything the table does not name.
+pub const ONE: Footprint = Footprint { width: 1, depth: 1 };
+
+/// What a person takes up.
+pub const PERSON: Footprint = ONE;
+
+/// The floor a footprint covers, standing at a spot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rect {
+    pub x: i64,
+    pub y: i64,
+    pub width: i64,
+    pub depth: i64,
+}
+
+impl Rect {
+    pub fn at(spot: Spot, footprint: Footprint) -> Self {
+        Rect {
+            x: spot.x,
+            y: spot.y,
+            width: footprint.width,
+            depth: footprint.depth,
+        }
+    }
+
+    pub fn spot(&self) -> Spot {
+        Spot {
+            x: self.x,
+            y: self.y,
+        }
+    }
+
+    pub fn overlaps(&self, other: &Rect) -> bool {
+        self.x < other.x + other.width
+            && other.x < self.x + self.width
+            && self.y < other.y + other.depth
+            && other.y < self.y + self.depth
+    }
+
+    /// Every cell it covers, north to south and west to east within a row.
+    pub fn cells(&self) -> impl Iterator<Item = Spot> + '_ {
+        (self.y..self.y + self.depth)
+            .flat_map(move |y| (self.x..self.x + self.width).map(move |x| Spot { x, y }))
+    }
+
+    /// Whether every cell it covers is floor of the room.
+    pub fn inside(&self, room: &Region) -> bool {
+        self.cells().all(|cell| room.contains(cell))
+    }
+}
+
+/// What `data/item/kits.yml`'s table gives a piece of this name.
+pub fn of_name(name: &str) -> Footprint {
+    crate::data::kits()
+        .footprints
+        .iter()
+        .find(|(piece, _)| piece == name)
+        .map_or(ONE, |(_, (width, depth))| Footprint {
+            width: *width,
+            depth: *depth,
+        })
+}
+
+/// What a thing takes up: its own footprint where its world file set one,
+/// else its kit piece's, else its name's, else one pace by one.
+pub fn of_item(item: &Row) -> Footprint {
+    if let (Some(width), Some(depth)) = (int(item, "footprint_width"), int(item, "footprint_depth"))
+    {
+        if width >= 1 && depth >= 1 {
+            return Footprint { width, depth };
+        }
+    }
+    let piece = text(item, "kit_key")
+        .and_then(|key| match key.split('/').collect::<Vec<_>>()[..] {
+            [_, piece] => Some(piece),
+            _ => None,
+        })
+        .unwrap_or_else(|| string(item, "name"));
+    of_name(piece)
+}
+
+/// Where a row stands, as the floor it covers; `None` for a row with no
+/// spot.
+pub fn standing(table: &str, row: &Row) -> Option<Rect> {
+    let spot = Spot {
+        x: int(row, "x")?,
+        y: int(row, "y")?,
+    };
+    let footprint = if table == "items" {
+        of_item(row)
+    } else {
+        PERSON
+    };
+    Some(Rect::at(spot, footprint))
+}
+
+fn loose_in_the_world(item: &Row, room: i64) -> bool {
+    int(item, "location_id") == Some(room)
+        && int(item, "playthrough_id").is_none()
+        && int(item, "character_id").is_none()
+        && int(item, "within_id").is_none()
+}
+
+fn standing_person(person: &Row, room: i64) -> bool {
+    int(person, "location_id") == Some(room) && !flag(person, "is_protagonist")
+}
+
+/// Everything the world stands in a room, but `except`, where each stands.
+pub fn taken(records: &Records, room: i64, except: Option<crate::spot::Record>) -> Vec<Rect> {
+    use crate::spot::Record;
+    let items = records
+        .select("items", |item| {
+            loose_in_the_world(item, room) && except != Some(Record::Item(id(item)))
+        })
+        .into_iter()
+        .filter_map(|item| standing("items", item));
+    let people = records
+        .select("characters", |person| {
+            standing_person(person, room) && except != Some(Record::Character(id(person)))
+        })
+        .into_iter()
+        .filter_map(|person| standing("characters", person));
+    items.chain(people).collect()
+}
+
+/// What the backfill would write in one room.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Backfilled {
+    pub location: i64,
+    pub name: String,
+    /// World things, then people, each with the spot it is given.
+    pub items: Vec<(i64, Spot)>,
+    pub people: Vec<(i64, Spot)>,
+    /// Games' own copies, each with its world row's spot.
+    pub copies: Vec<(i64, Spot)>,
+}
+
+/// Every laid-out room of `story` with a world thing or person and no spot
+/// for it, in id order, and the spots the backfill gives them; a room with
+/// nothing to place is left out, so asking again after it is written finds
+/// nothing.
+pub fn backfill(records: &Records, story: i64) -> Vec<Backfilled> {
+    let unplaced = |row: &Row| int(row, "x").is_none() || int(row, "y").is_none();
+    records
+        .select("locations", |row| int(row, "story_id") == Some(story))
+        .into_iter()
+        .filter_map(|room| {
+            let here = id(room);
+            let region = Region::of(room).ok().flatten()?;
+            let mut placed = taken(records, here, None);
+            let mut place = |record: crate::spot::Record, footprint: Footprint| {
+                let at = crate::spot::fit(story, &region, record, None, footprint, &placed);
+                placed.push(Rect::at(at, footprint));
+                at
+            };
+            let mut items = Vec::new();
+            for item in records.select("items", |item| {
+                loose_in_the_world(item, here) && unplaced(item)
+            }) {
+                let at = place(crate::spot::Record::Item(id(item)), of_item(item));
+                items.push((id(item), at));
+            }
+            let mut people = Vec::new();
+            for person in records.select("characters", |person| {
+                standing_person(person, here) && unplaced(person)
+            }) {
+                let at = place(crate::spot::Record::Character(id(person)), PERSON);
+                people.push((id(person), at));
+            }
+            let world_spot = |template: i64| {
+                items
+                    .iter()
+                    .find(|(item, _)| *item == template)
+                    .map(|(_, at)| *at)
+                    .or_else(|| {
+                        let row = records.find("items", template)?;
+                        if !loose_in_the_world(row, here) {
+                            return None;
+                        }
+                        Some(Spot {
+                            x: int(row, "x")?,
+                            y: int(row, "y")?,
+                        })
+                    })
+            };
+            let copies: Vec<(i64, Spot)> = records
+                .select("items", |item| {
+                    int(item, "location_id") == Some(here)
+                        && int(item, "playthrough_id").is_some()
+                        && int(item, "character_id").is_none()
+                        && int(item, "within_id").is_none()
+                        && unplaced(item)
+                })
+                .into_iter()
+                .filter_map(|copy| Some((id(copy), world_spot(int(copy, "template_id")?)?)))
+                .collect();
+            (!items.is_empty() || !people.is_empty() || !copies.is_empty()).then(|| Backfilled {
+                location: here,
+                name: string(room, "name").to_string(),
+                items,
+                people,
+                copies,
+            })
+        })
+        .collect()
+}
+
+/// What the game's doctor reports about footprints in `story`'s laid-out
+/// rooms: each one that reaches past its room's floor, and each pair that
+/// overlaps, among the world's own rows and among each game's own copies.
+pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
+    let mut found = Vec::new();
+    for room in records.select("locations", |row| int(row, "story_id") == Some(story)) {
+        let Some(region) = Region::of(room).ok().flatten() else {
+            continue;
+        };
+        let here = id(room);
+        let room_name = string(room, "name");
+        let mut layers: Vec<Layer> = vec![(None, Vec::new())];
+        for item in records.select("items", |item| {
+            int(item, "location_id") == Some(here)
+                && int(item, "character_id").is_none()
+                && int(item, "within_id").is_none()
+        }) {
+            let game = int(item, "playthrough_id");
+            match layers.iter_mut().find(|(layer, _)| *layer == game) {
+                Some((_, rows)) => rows.push(("items", item)),
+                None => layers.push((game, vec![("items", item)])),
+            }
+        }
+        for person in records.select("characters", |person| standing_person(person, here)) {
+            layers[0].1.push(("characters", person));
+        }
+        for (_, rows) in &layers {
+            let standing: Vec<(&'static str, &Row, Rect)> = rows
+                .iter()
+                .filter_map(|(table, row)| Some((*table, *row, standing(table, row)?)))
+                .collect();
+            for (index, (table, row, rect)) in standing.iter().enumerate() {
+                if !rect.inside(&region) {
+                    found.push(Finding {
+                        code: OUT_OF_BOUNDS,
+                        severity: "warning",
+                        message: format!(
+                            "{} stands {} by {} paces at ({}, {}), past the floor of {:?}",
+                            named(table, row),
+                            rect.width,
+                            rect.depth,
+                            rect.x,
+                            rect.y,
+                            room_name
+                        ),
+                        remedy: "manual",
+                        subject: (table, id(row)),
+                    });
+                }
+                for (other_table, other, other_rect) in &standing[..index] {
+                    if rect.overlaps(other_rect) {
+                        found.push(Finding {
+                            code: OVERLAP,
+                            severity: "warning",
+                            message: format!(
+                                "{} and {} stand on the same floor in {:?}",
+                                named(other_table, other),
+                                named(table, row),
+                                room_name
+                            ),
+                            remedy: "manual",
+                            subject: (table, id(row)),
+                        });
+                    }
+                }
+            }
+        }
+    }
+    found
+}
+
+/// The rows standing on one layer of a room: the world's (`None`) or one
+/// game's own copies, each with its table.
+type Layer<'a> = (Option<i64>, Vec<(&'static str, &'a Row)>);
+
+fn named(table: &str, row: &Row) -> String {
+    let name = if table == "items" {
+        string(row, "name")
+    } else {
+        string(row, "fullname")
+    };
+    format!("{name:?} ({table} #{})", id(row))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_table_names_only_pieces_and_a_table_is_two_paces_by_one() {
+        assert_eq!(of_name("table"), Footprint { width: 2, depth: 1 });
+        assert_eq!(of_name("stove"), ONE);
+        assert_eq!(of_name("no such piece"), ONE);
+    }
+
+    #[test]
+    fn two_rectangles_overlap_only_when_they_share_a_cell() {
+        let table = Rect {
+            x: 0,
+            y: 0,
+            width: 2,
+            depth: 1,
+        };
+        assert!(table.overlaps(&Rect {
+            x: 1,
+            y: 0,
+            width: 1,
+            depth: 1
+        }));
+        assert!(!table.overlaps(&Rect {
+            x: 2,
+            y: 0,
+            width: 1,
+            depth: 1
+        }));
+        assert!(!table.overlaps(&Rect {
+            x: 0,
+            y: 1,
+            width: 1,
+            depth: 1
+        }));
+        assert_eq!(table.cells().count(), 2);
+    }
+
+    #[test]
+    fn a_world_file_footprint_wins_over_the_table_and_a_kit_row_reads_its_piece() {
+        let row = |pairs: &[(&str, serde_json::Value)]| -> Row {
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.clone()))
+                .collect()
+        };
+        let by_hand = row(&[("name", "box bed".into())]);
+        assert_eq!(of_item(&by_hand), ONE);
+        let set = row(&[
+            ("name", "box bed".into()),
+            ("footprint_width", 2.into()),
+            ("footprint_depth", 1.into()),
+        ]);
+        assert_eq!(of_item(&set), Footprint { width: 2, depth: 1 });
+        let kit = row(&[
+            ("name", "oak table".into()),
+            ("kit_key", "kitchen/table".into()),
+        ]);
+        assert_eq!(of_item(&kit), Footprint { width: 2, depth: 1 });
+        let on_it = row(&[
+            ("name", "cup".into()),
+            ("kit_key", "kitchen/table/cup".into()),
+        ]);
+        assert_eq!(of_item(&on_it), ONE);
+    }
+}

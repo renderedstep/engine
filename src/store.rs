@@ -107,7 +107,10 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// rectangles when absent; and the name a designer gave a strip of a town's
 /// plan (`town_strips.name`), which reads as none, so a strip nobody named;
 /// and the street such a strip is a stretch of (`town_strips.street`),
-/// which reads as none, so its lots are counted on its name.
+/// which reads as none, so its lots are counted on its name; and the
+/// footprint a world file set on one of its things
+/// (`items.footprint_width`, `items.footprint_depth`), which reads as none,
+/// so the kits table's or one pace by one (`footprint`).
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -136,6 +139,8 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column playthroughs.perception_state json pk=0",
     "column town_strips.name varchar pk=0",
     "column town_strips.street varchar pk=0",
+    "column items.footprint_width integer pk=0",
+    "column items.footprint_depth integer pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor

@@ -447,14 +447,23 @@ fn place_again(
                 .into_iter()
                 .map(|person| ("characters", crate::spot::Record::Character(person), person)),
         );
+    let region = crate::region::Region::new(bounds, None).expect("a box is a region");
+    let mut taken: Vec<crate::footprint::Rect> = Vec::new();
     for (table, record, row) in spots {
-        if let Some(at) = crate::spot::place(story, Some(&bounds), record, None) {
-            rows.update(
-                table,
-                row,
-                vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],
-            )?;
-        }
+        let footprint = match record {
+            crate::spot::Record::Item(_) => rows
+                .records
+                .find("items", row)
+                .map_or(crate::footprint::ONE, crate::footprint::of_item),
+            crate::spot::Record::Character(_) => crate::footprint::PERSON,
+        };
+        let at = crate::spot::fit(story, &region, record, None, footprint, &taken);
+        taken.push(crate::footprint::Rect::at(at, footprint));
+        rows.update(
+            table,
+            row,
+            vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],
+        )?;
     }
     Ok(())
 }

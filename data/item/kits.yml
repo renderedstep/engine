@@ -69,6 +69,16 @@
 # `wear` gives a thing that can be worn the place on a body it is worn on, one
 # of `item/wear.yml`'s places; a kit row is written with it, and nothing here
 # is worn until somebody puts it on.
+#
+# `footprints` is the floor each piece takes up, `[width, depth]` in paces
+# (a pace is a single step, 0.75 m): west to east, then north to south. It
+# is a closed table: every name in it is a piece above, and a piece it does
+# not name takes one pace by one, as a person does. A world file may set a
+# footprint on one of its own things (`items.footprint_width`, `.depth`),
+# which wins over this table. Placement rolls the whole footprint into the
+# room clear of what already stands there (`spot::fit`), the doctor reports
+# one out of bounds or overlapping (`footprint::findings`), and the map draws
+# each as a shape of this size. No model is told a footprint.
 ---
 kit_die: 6
 visible: 21
@@ -640,3 +650,73 @@ wear:
   apron: waist
   belt: waist
   bag: back
+footprints:
+  cupboard: [2, 1]
+  wardrobe: [2, 1]
+  display case: [2, 1]
+  pantry: [2, 1]
+  cold store: [2, 1]
+  table: [2, 1]
+  long table: [3, 1]
+  reading table: [2, 1]
+  chart table: [2, 1]
+  workbench: [2, 1]
+  lab bench: [2, 1]
+  counter: [3, 1]
+  market stall: [2, 2]
+  bed: [2, 1]
+  cot: [2, 1]
+  sickbed: [2, 1]
+  shelves: [2, 1]
+  rack: [2, 1]
+  bookcase: [2, 1]
+  tool rack: [2, 1]
+  equipment rack: [2, 1]
+  saddle rack: [2, 1]
+  hearth: [2, 1]
+  school desks: [3, 2]
+  console: [2, 1]
+  altar: [2, 1]
+  stage: [3, 2]
+  haystack: [2, 2]
+  fallen log: [3, 1]
+  driftwood log: [2, 1]
+  upturned boat: [3, 1]
+  rock outcrop: [2, 2]
+  manger: [2, 1]
+  hay rack: [2, 1]
+  cart: [2, 1]
+  flower bed: [2, 1]
+  planters: [2, 1]
+  rubble: [2, 2]
+  scree: [2, 2]
+  bench: [2, 1]
+  benches: [3, 1]
+  rows of seats: [3, 2]
+  dais: [2, 2]
+  bath: [2, 1]
+  blackboard: [2, 1]
+  screens: [2, 1]
+  signal board: [2, 1]
+  boiler: [2, 2]
+  forge: [2, 1]
+  lathe: [2, 1]
+  crane: [2, 2]
+  loading ramp: [2, 2]
+  stalls: [3, 2]
+  water trough: [2, 1]
+  fountain: [2, 2]
+  old tree: [2, 2]
+  hedge: [3, 1]
+  fence: [3, 1]
+  railing: [3, 1]
+  parapet: [3, 1]
+  broken wall: [3, 1]
+  fallen statue: [2, 1]
+  stream: [3, 1]
+  pool: [2, 2]
+  tide pool: [2, 1]
+  ditch: [3, 1]
+  strandline: [3, 1]
+  water tank: [2, 2]
+  stretcher: [2, 1]

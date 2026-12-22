@@ -26,7 +26,8 @@ rule rewrites them here, and the game vendors them at the commit it pins.
 | `random` | Ruby's `Random` | MT19937 seeded as `Random.new` seeds it; bounded draws and `Array#shuffle` |
 | `roll` | `Roll` | the five-part seed, a die, a pool, one of a list, a weighted pick |
 | `stat_block` | `Character::StatBlock` | a body's level, hit die and abilities |
-| `spot` | `Location::Spot`, `Location::Placement` | where in a room a thing or a person stands |
+| `spot` | `Location::Spot`, `Location::Placement` | where in a room a thing or a person stands; in the world, by footprint, clear of what already stands there (`spot::fit`), which lands a thing of one pace by one where the single-cell roll always did when nothing is in its way |
+| `footprint` | none: it was written here | how much floor a thing or a person takes up: a person one pace by one, a thing what its world file set (`items.footprint_width`, `.depth`) or else what `data/item/kits.yml`'s closed `footprints` table gives its piece; the backfill that gives a spot to every world thing and person a laid-out room holds with none, and a game's copy its world row's spot (`Engine::place_unplaced`); and the doctor's warnings for a footprint past its room's floor or two on the same floor (`Engine::footprint_findings`). No model is told a footprint |
 | `population` | `Location::Population`, `WorldSeed.natural_key` | how many people a room holds, seeded from a CRC32 of its name |
 | `text` | Ruby string behaviour | `downcase` without the final-sigma rule, ASCII `strip` and `\s`, `inspect`, CRC32 |
 | `danger` | `Location::Danger` (the pure half) | a new room's danger, monstrous throws, a building's danger and hazards |

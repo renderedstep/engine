@@ -453,6 +453,62 @@ impl Engine {
         })
     }
 
+    /// What the game's doctor reports about footprints in a story's
+    /// laid-out rooms ([`crate::footprint::findings`]): one past its
+    /// room's floor, or two on the same floor, as warnings with a manual
+    /// remedy. Writes nothing.
+    pub fn footprint_findings(&self, story: i64) -> Result<Vec<crate::noticed::Finding>, Error> {
+        let store = &self.store;
+        guarded(|| {
+            let records = store.load()?;
+            if records.find("stories", story).is_none() {
+                return Err(Error::NoSuchStory(format!("#{story}")));
+            }
+            Ok(crate::footprint::findings(&records, story))
+        })
+    }
+
+    /// Gives a spot, by footprint, to every world thing loose on a laid-out
+    /// room's floor and every person in it that has none, and to each
+    /// game's own copy of such a thing the spot its world row then has
+    /// ([`crate::footprint::backfill`]), in one transaction; with
+    /// `dry_run`, says what it would place and writes nothing. Moves
+    /// nothing that has a spot, and asks no model. Run again, it finds
+    /// nothing to do.
+    pub fn place_unplaced(
+        &mut self,
+        story: i64,
+        dry_run: bool,
+    ) -> Result<Vec<crate::footprint::Backfilled>, Error> {
+        let store = &self.store;
+        transaction(store, || {
+            let records = store.load()?;
+            if records.find("stories", story).is_none() {
+                return Err(Error::NoSuchStory(format!("#{story}")));
+            }
+            let placed = crate::footprint::backfill(&records, story);
+            if dry_run {
+                return Ok(placed);
+            }
+            for room in &placed {
+                for (table, rows) in [
+                    ("items", &room.items),
+                    ("characters", &room.people),
+                    ("items", &room.copies),
+                ] {
+                    for (row, at) in rows {
+                        store.update(
+                            table,
+                            *row,
+                            &[("x", Value::from(at.x)), ("y", Value::from(at.y))],
+                        )?;
+                    }
+                }
+            }
+            Ok(placed)
+        })
+    }
+
     /// Gives every room of a story that stands on its own and has no
     /// layout yet its own box, and a spot to each of the world's own things
     /// and people in it that has none ([`crate::layout::lay_out`]), in one
