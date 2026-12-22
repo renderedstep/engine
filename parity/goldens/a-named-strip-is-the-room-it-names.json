@@ -1,0 +1,307 @@
+{
+  "script": "a-named-strip-is-the-room-it-names",
+  "story": "A Town of Named Strips",
+  "steps": [
+    {
+      "step": "step 1 into-brindle",
+      "player": "first",
+      "typed": "/move Brindle",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "the market square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000001,
+            "name": "The Low Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000003,
+            "name": "The Mill Yard",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the long row",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "bench"
+          },
+          {
+            "id": 1000000005,
+            "name": "fountain"
+          },
+          {
+            "id": 1000000006,
+            "name": "statue"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> Brindle",
+        "resolved_by": "grammar",
+        "note": "into-brindle: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 along-the-row",
+      "player": "first",
+      "typed": "/move the long row",
+      "dump": {
+        "location": {
+          "id": 1000000006,
+          "name": "the long row",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000007,
+            "name": "the first house",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000005,
+            "name": "the market square",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000008,
+            "name": "the second house",
+            "detail": "stub"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000015,
+            "name": "bench"
+          },
+          {
+            "id": 1000000016,
+            "name": "cart"
+          },
+          {
+            "id": 1000000017,
+            "name": "coin"
+          },
+          {
+            "id": 1000000014,
+            "name": "gutter"
+          },
+          {
+            "id": 1000000013,
+            "name": "lamp post"
+          },
+          {
+            "id": 1000000018,
+            "name": "straw"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the long row",
+        "resolved_by": "grammar",
+        "note": "along-the-row: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 3 back-to-the-square",
+      "player": "first",
+      "typed": "/move the market square",
+      "dump": {
+        "location": {
+          "id": 1000000005,
+          "name": "the market square",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000001,
+            "name": "The Low Road",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000003,
+            "name": "The Mill Yard",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000006,
+            "name": "the long row",
+            "detail": "realized"
+          }
+        ],
+        "here": [
+          {
+            "id": 1000000004,
+            "name": "bench"
+          },
+          {
+            "id": 1000000005,
+            "name": "fountain"
+          },
+          {
+            "id": 1000000006,
+            "name": "statue"
+          }
+        ],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {},
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the long row -> the market square",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> the market square",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 4 into-the-mill-yard",
+      "player": "first",
+      "typed": "/move The Mill Yard",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Mill Yard",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000004,
+            "name": "The Mill",
+            "detail": "stub"
+          },
+          {
+            "id": 1000000005,
+            "name": "the market square",
+            "detail": "realized"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [
+          {
+            "id": 1000000002,
+            "name": "Hobb"
+          }
+        ],
+        "foes": [],
+        "inscription": [],
+        "hp": 18,
+        "hp_of": {
+          "Hobb": 18
+        },
+        "abilities": {
+          "strength": 12,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "moved: the market square -> The Mill Yard",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Mill Yard",
+        "resolved_by": "grammar",
+        "note": null,
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 0.0,
+        "shown": null
+      }
+    }
+  ]
+}
