@@ -40,7 +40,10 @@
 //! north yard", "the square". A street is its own street (`Strip::street`),
 //! so its lots are counted on it and a stretch is told where it runs; the
 //! square and a yard are not. A name the story already holds is passed
-//! over. No model names or places any of it.
+//! over. No model places any of it. Where the host's models name towns,
+//! the map creator (`map_creator`) then names every strip in one call
+//! before a room is laid out, and a strip whose answered name fails the
+//! engine's check keeps the closed list's.
 //!
 //! DRAWN ONCE AND KEPT. The plan is drawn as the town is laid out and
 //! written beside it as the town's `town_strips` and `plots` rows
@@ -682,6 +685,7 @@ mod tests {
                             ways_in,
                             &anchor_sizes[..anchors],
                             &nothing_taken,
+                            &mut |_| {},
                         );
                         let count = room_count(&town);
                         assert_eq!(plan.strips.len(), count, "{what}");
@@ -838,7 +842,16 @@ mod tests {
             streets: 9,
             square: true,
         };
-        let draw = |id| lay_out(&place(id), &town, 1, &[(12, 10)], &nothing_taken);
+        let draw = |id| {
+            lay_out(
+                &place(id),
+                &town,
+                1,
+                &[(12, 10)],
+                &nothing_taken,
+                &mut |_| {},
+            )
+        };
         assert_eq!(draw(42), draw(42));
         assert_ne!(draw(42).0, draw(43).0, "another town draws another plan");
     }
@@ -852,7 +865,7 @@ mod tests {
             streets: 6,
             square: true,
         };
-        let (plan, laid) = lay_out(&place(5), &town, 1, &[], &nothing_taken);
+        let (plan, laid) = lay_out(&place(5), &town, 1, &[], &nothing_taken, &mut |_| {});
         assert_eq!(laid.ways_in, vec![Some(0)]);
         let boxes: Vec<Box> = plan.strips.iter().map(|strip| strip.bounds).collect();
         assert_eq!(plan.strips[0].kind, SQUARE);
@@ -878,7 +891,7 @@ mod tests {
             square: true,
         };
         let taken = |name: &str| name == "the square";
-        let (plan, _) = lay_out(&place(8), &town, 0, &[], &taken);
+        let (plan, _) = lay_out(&place(8), &town, 0, &[], &taken, &mut |_| {});
         assert!(
             matches!(
                 plan.strips[0].name.as_deref(),
@@ -901,7 +914,7 @@ mod tests {
             assert!(sorts.iter().any(|sort| name.ends_with(sort)), "{name}");
         }
         let every_name_taken = |_: &str| true;
-        let (plan, _) = lay_out(&place(8), &town, 0, &[], &every_name_taken);
+        let (plan, _) = lay_out(&place(8), &town, 0, &[], &every_name_taken, &mut |_| {});
         assert!(
             plan.strips.iter().all(|strip| strip.name.is_none()),
             "left to its placeholder"
@@ -920,7 +933,7 @@ mod tests {
             // The square is stretched to the widest, so two stand on its
             // two sides and the other two fit no run of the high street.
             let wide = [(90, 9), (90, 9), (90, 9), (90, 9), (8, 8)];
-            let (plan, laid) = lay_out(&place(3), &town, 2, &wide, &nothing_taken);
+            let (plan, laid) = lay_out(&place(3), &town, 2, &wide, &nothing_taken, &mut |_| {});
             let plotted: Vec<usize> = plan.plots.iter().filter_map(|plot| plot.anchor).collect();
             assert_eq!(&plotted[..2], [0, 1], "{streets} streets");
             assert!(
@@ -946,16 +959,18 @@ mod tests {
             streets: 3,
             square: true,
         };
-        let (drawn, _) = lay_out(&place(5), &town, 0, &[], &nothing_taken);
+        let (drawn, _) = lay_out(&place(5), &town, 0, &[], &nothing_taken, &mut |_| {});
         let mut kept = place(5);
         kept.footprint = Some((drawn.footprint.0 + 40, drawn.footprint.1 + 20));
-        let (wide, _) = lay_out(&kept, &town, 0, &[], &nothing_taken);
+        let (wide, _) = lay_out(&kept, &town, 0, &[], &nothing_taken, &mut |_| {});
         assert_eq!(wide.footprint, kept.footprint.unwrap());
         assert_eq!(wide.strips[0].bounds.x, drawn.strips[0].bounds.x + 20);
         assert_eq!(wide.strips[0].bounds.y, drawn.strips[0].bounds.y + 10);
         kept.footprint = Some((4, 4));
         assert_eq!(
-            lay_out(&kept, &town, 0, &[], &nothing_taken).0.footprint,
+            lay_out(&kept, &town, 0, &[], &nothing_taken, &mut |_| {})
+                .0
+                .footprint,
             drawn.footprint
         );
     }

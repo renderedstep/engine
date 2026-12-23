@@ -217,6 +217,14 @@ pub trait Models {
         questions: &Value,
     ) -> Result<Value, Unavailable>;
 
+    /// Whether a town the engine draws a plan for is named by the map
+    /// creator ([`crate::map_creator`]) before a room of it is written. Off
+    /// unless a host's models ask real models: the engine sweep's replayed
+    /// ones keep the closed list's names.
+    fn names_towns(&self) -> bool {
+        false
+    }
+
     /// Whether the classifier is read through the local reader, set up or
     /// not: its readings are played as the reader gave them, and nothing it
     /// reads goes on to the model call.

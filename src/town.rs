@@ -41,7 +41,8 @@
 //! as a building whose picks are all left out), the street each anchor with
 //! no plot fronts, then each lot's kind where its plot gives none, and its
 //! danger, plot by plot. The same town in the same story is laid out the
-//! same every time. Nothing a model answers is read.
+//! same every time. Nothing a model answers is read but the names the map
+//! creator gives a drawn plan's strips (`map_creator`), which draw nothing.
 
 use crate::boxes::{Box, Spot, EAST, NORTH, SOUTH, WALLS, WEST};
 use crate::danger;
@@ -127,17 +128,21 @@ pub fn room_count(town: &Town) -> usize {
 /// streets: draws its plan on the town's own generator
 /// (`town_generator::draw`) and lays that out with the one reader, the
 /// reader's draws following the drawing's. `taken` says whether the story
-/// already holds a place of a name, which no strip is given. Returns the
-/// plan drawn, which is kept as the town's, and the layout.
+/// already holds a place of a name, which no strip is given. `name` is
+/// handed the plan as drawn, before a room of it is laid out, and may
+/// rename its strips (`map_creator`); it draws nothing from the town's
+/// generator. Returns the plan, which is kept as the town's, and the
+/// layout.
 pub fn lay_out(
     place: &Place,
     town: &Town,
     ways_in: usize,
     anchors: &[(i64, i64)],
     taken: &dyn Fn(&str) -> bool,
+    name: &mut dyn FnMut(&mut TownPlan),
 ) -> (TownPlan, Laid) {
     let mut builder = Builder::new(place);
-    let plan = crate::town_generator::draw(
+    let mut plan = crate::town_generator::draw(
         town,
         place.footprint,
         ways_in,
@@ -145,6 +150,7 @@ pub fn lay_out(
         taken,
         &mut builder.rng,
     );
+    name(&mut plan);
     let laid = read(builder, place, &plan, ways_in, anchors.len());
     (plan, laid)
 }

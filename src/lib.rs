@@ -51,6 +51,7 @@ pub mod kind;
 pub mod kit;
 pub mod layout;
 pub mod ledger;
+pub mod map_creator;
 pub mod material;
 pub mod memory;
 pub mod model;
