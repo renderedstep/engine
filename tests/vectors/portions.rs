@@ -251,7 +251,10 @@ fn population() {
     });
     check("population", constants, |input| {
         let name = input["name"].as_str().expect("a name");
-        let (label, count) = population::for_room(name, input["population"].as_str());
+        // A case that names no story is the title "", whose checksum is the
+        // seed the roll had before it took the story in.
+        let title = input["story_title"].as_str().unwrap_or("");
+        let (label, count) = population::for_room(title, name, input["population"].as_str());
         json!({
             "natural_key": renderedstep_engine::text::natural_key(name),
             "key": population::key_for(name),
@@ -593,6 +596,7 @@ fn cast() {
         }
         let room = cast::Room {
             story_id: int(&input["story_id"]),
+            story_title: input["story_title"].as_str().unwrap_or(""),
             location_id: int(&input["location_id"]),
             name: input["name"].as_str().expect("a room name"),
             danger: input["danger"].as_str().expect("a danger"),

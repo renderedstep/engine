@@ -94,6 +94,17 @@ fn started(kind: Option<&str>) -> (Engine, i64) {
             [kind],
         )
         .unwrap();
+    // Nobody more may be born, so the room's answer names nobody whatever
+    // the population roll says: this file is about the building's kind.
+    engine
+        .store()
+        .connection()
+        .execute(
+            "UPDATE stories SET people_limit = \
+             (SELECT COUNT(*) FROM characters WHERE story_id = stories.id)",
+            [],
+        )
+        .unwrap();
     let game = engine.start(story).unwrap();
     (engine, game)
 }
