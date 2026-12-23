@@ -60,6 +60,8 @@ pub struct Slot<'a> {
 #[derive(Clone, Copy, Debug)]
 pub struct Room<'a> {
     pub story_id: i64,
+    /// The story's title, which the population roll is seeded on.
+    pub story_title: &'a str,
     pub location_id: i64,
     pub name: &'a str,
     pub danger: &'a str,
@@ -92,7 +94,7 @@ fn race_from<'a>(races: &[Race<'a>], monstrous: bool, rng: &mut Random) -> &'a s
 /// `Character::Registry#slots`: every monstrous throw first, then each
 /// person's race, age and sex, all from the room's danger generator.
 pub fn slots<'a>(room: &Room, races: &[Race<'a>]) -> Vec<Slot<'a>> {
-    let (_, count) = population::for_room(room.name, room.population);
+    let (_, count) = population::for_room(room.story_title, room.name, room.population);
     let drawn = count
         .min((MAX_PER_ROOM - room.present).max(0))
         .min((room.story_limit - room.in_story).max(0));
@@ -162,6 +164,7 @@ mod tests {
     fn crowd(in_story: i64, story_limit: i64) -> Room<'static> {
         Room {
             story_id: 1,
+            story_title: "",
             location_id: 5,
             name: "Cellar",
             danger: "safe",

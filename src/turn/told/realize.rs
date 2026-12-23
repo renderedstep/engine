@@ -256,6 +256,7 @@ impl Turn<'_, '_> {
         let here = Some(id(row));
         let room = cast::Room {
             story_id: self.m.story_id(),
+            story_title: string(story, "title"),
             location_id: id(row),
             name: string(row, "name"),
             danger: text(row, "danger").unwrap_or("safe"),

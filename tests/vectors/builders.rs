@@ -469,6 +469,7 @@ fn staged_cast(
         .expect("the room's story");
     let world = story["title"].as_str().expect("a title");
     let (_, count) = population::for_room(
+        world,
         location["name"].as_str().unwrap(),
         location["population"].as_str(),
     );
