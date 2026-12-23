@@ -1,8 +1,8 @@
 //! A town laid out before a word of it is written: A Town of Three Streets
 //! (Thornwick: three streets and a square; the North Road its way in; the
 //! Shrine and the Inn joined to it by a doorway, the Smithy a building of
-//! it with none) laid out as the world's loader would and on the turn
-//! somebody first walks in, and the rows read back.
+//! it with none) drawn a plan, kept, and laid out as the world's loader
+//! would and on the turn somebody first walks in, and the rows read back.
 
 use renderedstep_engine::engine::Engine;
 use renderedstep_engine::parity::{self, open_world, DEFAULT_PLAYER, TITLE_SUFFIX};
@@ -48,11 +48,20 @@ fn laid() -> (Engine, Records) {
 }
 
 /// Every location row and every doorway row the town's layout decides,
-/// less what writing a room changes (its name, words and checkpoint) and
-/// the timestamps, as text, in id order.
+/// and every row of the plan drawn for it, less what writing a room
+/// changes (its name, words and checkpoint) and the timestamps, as text,
+/// in id order.
 fn layout_rows(conn: &Connection) -> Vec<String> {
     let mut found = Vec::new();
     for (table, columns) in [
+        (
+            "town_strips",
+            "id, town_id, position, kind, x, y, width, depth, name, street",
+        ),
+        (
+            "plots",
+            "id, town_id, position, strip, side, x, y, width, depth, door_x, door_y, kind, building_id, street_id",
+        ),
         (
             "locations",
             "id, teaser, danger, parent_location_id, x, y, z, width, depth, kind, density",
@@ -117,30 +126,46 @@ fn doorways_into(records: &Records, location: i64) -> Vec<i64> {
         .collect()
 }
 
-/// Three streets and a square, the square first, each a room of the town
-/// with a box inside its footprint; every one reachable from the square
-/// over the town's own doorways; every one at four doorways out and four
-/// in, every doorway both ways; and nothing left leading to the town place
-/// itself.
+/// Three streets and a square, drawn as the square, a street of the high
+/// street, a yard and a side street, each a room of the town with a box
+/// inside its footprint, under the name the plan gave it; every one
+/// reachable from the square over the town's own doorways; none past the
+/// plan's doorway cap, every doorway both ways; and nothing left leading to
+/// the town place itself.
 #[test]
-fn every_street_is_reachable_and_none_passes_four_doorways() {
+fn every_strip_is_reachable_and_none_passes_its_cap() {
     let (_engine, records) = laid();
     let streets = streets(&records);
     assert_eq!(streets.len(), 4);
     let town = records.find("locations", THORNWICK).unwrap();
     let (width, depth) = (int(town, "width").unwrap(), int(town, "depth").unwrap());
-    let kinds: Vec<&str> = streets
+    let rooms: Vec<(&str, &str)> = streets
         .iter()
-        .map(|room| text(records.find("locations", *room).unwrap(), "kind").unwrap())
+        .map(|room| {
+            let row = records.find("locations", *room).unwrap();
+            (string(row, "name"), text(row, "kind").unwrap())
+        })
         .collect();
-    assert_eq!(kinds, ["square", "street", "street", "street"]);
+    assert_eq!(
+        rooms,
+        [
+            ("the square", "square"),
+            ("the east way", "street"),
+            ("the east yard", "courtyard"),
+            ("the east alley", "street")
+        ]
+    );
     for room in &streets {
         let row = records.find("locations", *room).unwrap();
         assert_eq!(text(row, "detail_level"), Some("stub"));
         assert_eq!(int(row, "z"), Some(0));
         assert!(int(row, "x").unwrap() + int(row, "width").unwrap() <= width);
         assert!(int(row, "y").unwrap() + int(row, "depth").unwrap() <= depth);
-        assert_eq!(doorways_from(&records, *room).len(), 4, "room {room}");
+        let out = doorways_from(&records, *room).len();
+        assert!(
+            out <= renderedstep_engine::town::DESIGNED_MAX_EXITS,
+            "room {room}: {out}"
+        );
         let mut out = doorways_from(&records, *room);
         let mut back = doorways_into(&records, *room);
         out.sort_unstable();
@@ -166,11 +191,62 @@ fn every_street_is_reachable_and_none_passes_four_doorways() {
     assert!(doorways_into(&records, THORNWICK).is_empty());
 }
 
+/// The plan the town was drawn is kept as its own rows, as a designed
+/// plan's are: a strip for each room, in order, with the room's box, kind
+/// and name, a street its own street and the square and the yard none; and
+/// a plot for every building on it, each with the stretch it fronts and
+/// the building on it -- an anchor's its own, every other one the lot dealt
+/// onto it -- and the side it stands on and its door from the plot.
+#[test]
+fn the_plan_drawn_is_kept_as_the_towns_strips_and_plots() {
+    let (_engine, records) = laid();
+    let streets = streets(&records);
+    let mut strips: Vec<_> = records.table("town_strips").iter().collect();
+    strips.sort_by_key(|row| int(row, "position"));
+    assert_eq!(strips.len(), streets.len());
+    for (strip, room) in strips.iter().zip(&streets) {
+        let room = records.find("locations", *room).unwrap();
+        for column in ["x", "y", "width", "depth"] {
+            assert_eq!(int(strip, column), int(room, column), "{column}");
+        }
+        assert_eq!(text(strip, "kind"), text(room, "kind"));
+        assert_eq!(text(strip, "name"), Some(string(room, "name")));
+        let street = (text(strip, "kind") == Some("street")).then(|| string(room, "name"));
+        assert_eq!(text(strip, "street"), street);
+    }
+    let plots = records.table("plots");
+    assert_eq!(plots.len(), 16);
+    let mut standing: Vec<i64> = Vec::new();
+    for plot in plots {
+        let street = int(plot, "street_id").expect("every plot is stood on");
+        let building = int(plot, "building_id").expect("every plot holds a building");
+        assert!(streets.contains(&street));
+        assert!(
+            doorways_from(&records, street).contains(&building),
+            "the building opens off the stretch its plot fronts"
+        );
+        let (wall, door) = renderedstep_engine::town::frontage_of(&records, building).unwrap();
+        let side = text(plot, "side").unwrap();
+        assert_eq!(wall, renderedstep_engine::town::facing(side));
+        assert!(door.x >= 0 && door.y >= 0);
+        standing.push(building);
+    }
+    for anchor in [THE_SHRINE, THE_INN, THE_SMITHY] {
+        assert!(standing.contains(&anchor), "{anchor} has a plot");
+        let plot = renderedstep_engine::town::plot_of(&records, anchor).unwrap();
+        let row = records.find("locations", anchor).unwrap();
+        assert_eq!(int(plot, "width"), int(row, "width"));
+        assert_eq!(int(plot, "depth"), int(row, "depth"));
+        assert_eq!(text(plot, "kind"), None);
+    }
+}
+
 /// The way in arrives on the square; each building the file joined to the
-/// town, and the one it made a building of the town, stands on one street
-/// of it by one doorway each way, with its own kind and words; and every
-/// other frontage is a lot: a building stub of the town, of a kind of the
-/// table, with a footprint and one doorway to the street it fronts.
+/// town, and the one it made a building of the town, stands on a plot of
+/// the square by one doorway each way, with its own kind and words; and
+/// every other plot is a lot: a building stub of the town, of a kind of the
+/// table, with its plot's footprint and one doorway to the street it
+/// fronts, named on that street.
 #[test]
 fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
     let (_engine, records) = laid();
@@ -183,10 +259,7 @@ fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
     ] {
         let out = doorways_from(&records, anchor);
         assert_eq!(out.len(), 1, "{anchor}");
-        assert!(
-            streets.contains(&out[0]),
-            "{anchor} fronts a street of the town"
-        );
+        assert_eq!(out[0], streets[0], "{anchor} fronts the square");
         assert_eq!(doorways_into(&records, anchor), out, "{anchor}");
         let row = records.find("locations", anchor).unwrap();
         assert_eq!(text(row, "kind"), Some(kind));
@@ -209,7 +282,7 @@ fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
         assert!(table.contains(&kind), "{kind}");
         let name = string(row, "name");
         assert!(
-            name.starts_with("the ") && name.ends_with(&format!(" {kind}")),
+            name.starts_with("the ") && name.contains(&format!(" {kind} on the ")),
             "{name}"
         );
         assert!(!name.contains("Thornwick") && !name.contains(|c: char| c.is_ascii_digit()));
@@ -231,44 +304,72 @@ fn the_anchors_stand_where_the_file_put_them_and_the_lots_fill_the_rest() {
         assert_eq!(out.len(), 1);
         assert!(streets.contains(&out[0]));
     }
-    // One shop and one house are each "the" one; two smithies are counted,
-    // and neither is "the smithy", which The Smithy already is.
-    names.sort();
+    // Each lot is named on the street it fronts, counted along it: "the"
+    // one of its kind there, or the first, second and on.
     assert_eq!(
         names,
         [
-            "the first smithy",
-            "the house",
-            "the second smithy",
-            "the shop"
+            "the first house on the square",
+            "the second house on the square",
+            "the first house on the east way",
+            "the second house on the east way",
+            "the workshop on the east way",
+            "the third house on the east way",
+            "the fourth house on the east way",
+            "the house on the east yard",
+            "the workshop on the east alley",
+            "the first house on the east alley",
+            "the second house on the east alley",
+            "the third house on the east alley",
+            "the smithy on the east alley"
         ]
     );
 }
 
-/// A name the story already gives moves a lot to the next name of the
-/// table: with a place called "the house" in the story, the town's only
-/// house is the first house.
+/// A name the story already gives is never given again: with a place
+/// called "the square" in the story, the town's square takes another name
+/// of its closed list; and with one called "the first house on the
+/// square", the square's two houses are its second and third.
 #[test]
-fn a_lot_whose_name_is_taken_is_given_the_next_one() {
-    let (mut engine, story) = opened();
-    engine
-        .store()
-        .connection()
-        .execute(
-            "INSERT INTO locations (story_id, name, detail_level, created_at, updated_at) \
-             VALUES (?1, 'The House', 'stub', '2026-01-01', '2026-01-01')",
-            [story],
-        )
-        .unwrap();
-    engine.lay_out_towns(story, false).unwrap();
-    let records = engine.store().load().unwrap();
+fn a_name_the_story_holds_is_passed_over() {
+    let laid_beside = |name: &str| {
+        let (mut engine, story) = opened();
+        engine
+            .store()
+            .connection()
+            .execute(
+                "INSERT INTO locations (story_id, name, detail_level, created_at, updated_at) \
+                 VALUES (?1, ?2, 'stub', '2026-01-01', '2026-01-01')",
+                rusqlite::params![story, name],
+            )
+            .unwrap();
+        engine.lay_out_towns(story, false).unwrap();
+        engine.store().load().unwrap()
+    };
+    let records = laid_beside("The Square");
+    let square = string(
+        records.find("locations", streets(&records)[0]).unwrap(),
+        "name",
+    );
+    assert!(
+        ["the town square", "the open square"].contains(&square),
+        "{square}"
+    );
+    let records = laid_beside("The First House On The Square");
     let houses: Vec<&str> = children(&records, THORNWICK)
         .into_iter()
         .map(|room| records.find("locations", room).unwrap())
         .filter(|row| text(row, "kind") == Some("house"))
         .map(|row| string(row, "name"))
+        .filter(|name| name.ends_with(" on the square"))
         .collect();
-    assert_eq!(houses, ["the first house"]);
+    assert_eq!(
+        houses,
+        [
+            "the second house on the square",
+            "the third house on the square"
+        ]
+    );
 }
 
 /// Laid out twice from the same world, the town is the same row for row;
@@ -298,13 +399,13 @@ fn the_same_seed_draws_the_same_town() {
     let script = parity::load_script(&parity_dir().join(format!("scripts/{SCRIPT}.yml"))).unwrap();
     let mut walked = open_world(&world()).unwrap();
     let dump = parity::play_one(&mut walked, &script, 1, DEFAULT_PLAYER).unwrap();
-    assert_eq!(dump["location"]["name"], "the well square");
+    assert_eq!(dump["location"]["name"], "the square");
     // The first entry also writes the square it stands on, which changes
     // none of the columns the layout decides.
     assert_eq!(layout_rows(walked.store().connection()), rows);
 }
 
-/// No street of a laid-out town is asked for its ways out: walking into
+/// No strip of a laid-out town is asked for its ways out: walking into
 /// each of the four writes it with one call, and the walk's recorded
 /// requests hold no exits request at all.
 #[test]
@@ -314,7 +415,7 @@ fn no_street_gets_an_exits_call() {
     )
     .unwrap();
     let steps = records["steps"].as_array().unwrap();
-    for step in &steps[..4] {
+    for step in [&steps[0], &steps[1], &steps[2], &steps[4]] {
         let asked: Vec<&Value> = step["requests"]
             .as_array()
             .unwrap()
@@ -341,11 +442,11 @@ fn no_street_gets_an_exits_call() {
     }
 }
 
-/// The writer of a street or square is told where it is and asked for its
-/// name out of doors, and the writer of a room of a building in the same
-/// town is asked as every room is.
+/// The writer of a street, the square or a yard is told where it is out of
+/// doors and never asked its name, which the plan gave it, and the writer
+/// of a room of a building in the same town is asked as every room is.
 #[test]
-fn a_street_is_written_and_named_out_of_doors() {
+fn a_strip_is_written_out_of_doors_and_never_asked_its_name() {
     let records: Value = serde_json::from_str(
         &std::fs::read_to_string(parity_dir().join(format!("records/{SCRIPT}.json"))).unwrap(),
     )
@@ -360,11 +461,11 @@ fn a_street_is_written_and_named_out_of_doors() {
         .collect();
     let outdoor_name = |kind: &str| {
         format!(
-            "What this {kind} is called, as the instructions above ask. A short noun phrase a \
-             player would type to walk into it, carrying the article English wants on it: \"the \
-             long street\" -- this shows the form only; never use it. Never the name of the town \
-             it is in, never a name this story has already given to a place, a person or a \
-             thing, and never a comma."
+            "What this {kind} is called -- ONLY when the instructions above ask you to name it. \
+             Leave this out entirely otherwise. A short noun phrase a player would type to walk \
+             into it, carrying the article English wants on it: \"the long street\". Never the \
+             name of the town it is in, never a name this story has already given to a place, a \
+             person or a thing, and never a comma."
         )
     };
     let mut kinds = Vec::new();
@@ -373,7 +474,7 @@ fn a_street_is_written_and_named_out_of_doors() {
         let name = request["schema"]["schema"]["properties"]["name"]["description"]
             .as_str()
             .unwrap();
-        let kind = ["square", "street", "room"]
+        let kind = ["square", "street", "courtyard", "room"]
             .into_iter()
             .find(|kind| user.contains(&format!("## Where This {} Is", upcase_first(kind))))
             .unwrap();
@@ -389,18 +490,15 @@ fn a_street_is_written_and_named_out_of_doors() {
             assert!(name.starts_with("What this room is called"), "{name}");
             assert!(name.contains("\"the counting room\""), "{name}");
         } else {
-            // Every street of the walk is asked its name, so the name is
-            // required.
+            // Every strip of the walk has the plan's name, so the name is
+            // the optional field and never asked for.
             assert_eq!(name, outdoor_name(kind));
             let required = &request["schema"]["schema"]["required"];
-            assert!(required.as_array().unwrap().contains(&Value::from("name")));
-            assert!(user.contains(
-                "\"the well square\" -- these show the form only; never use one. Name\n  it for \
-                 what the plan above says this"
-            ));
+            assert!(!required.as_array().unwrap().contains(&Value::from("name")));
+            assert!(!user.contains("NAME THIS"), "{user}");
         }
     }
-    assert_eq!(kinds, ["square", "street", "street", "street", "room"]);
+    assert_eq!(kinds, ["square", "street", "courtyard", "street", "room"]);
 }
 
 fn upcase_first(word: &str) -> String {
@@ -411,10 +509,10 @@ fn upcase_first(word: &str) -> String {
         .unwrap_or_default()
 }
 
-/// A street is told its size, its town, which way the other streets lie
-/// and which side each building fronts it on, and never a wall, a door, a
-/// stair or a storey; a room of a building in the same town is told the
-/// indoor sentences as before.
+/// A street is told its size, its town, where it runs, which way the other
+/// strips lie and which side each building fronts it on, and never a wall,
+/// a door, a stair or a storey; a room of a building in the same town is
+/// told the indoor sentences as before.
 #[test]
 fn a_street_is_told_its_shape_out_of_doors() {
     let (_engine, records) = laid();
@@ -426,19 +524,33 @@ fn a_street_is_told_its_shape_out_of_doors() {
         }
         let kind = text(row, "kind").unwrap();
         assert!(said.starts_with(&format!("This {kind} is ")), "{said}");
-        assert!(said.contains("It is part of Thornwick, which is 40 by 40 paces across."));
+        assert!(said.contains("It is part of Thornwick, which is 66 by 57 paces across."));
         assert!(
             said.ends_with(&format!("Those are every way out of this {kind}.")),
             "{said}"
         );
     }
-    let square = records.find("locations", streets(&records)[0]).unwrap();
+    let told = |room: usize| {
+        let row = records.find("locations", streets(&records)[room]).unwrap();
+        Plan::of(&records, row).unwrap().to_prompt()
+    };
     assert_eq!(
-        Plan::of(&records, square).unwrap().to_prompt(),
-        "This square is 22 by 22 paces -- about 17 by 17 metres. It is part of Thornwick, \
-         which is 40 by 40 paces across. Its ways out: The Shrine, which fronts it on the north \
-         side; a street to the east; a street to the south; a way out to The North Road, which \
-         is outside Thornwick. Those are every way out of this square."
+        told(0),
+        "This square is 26 by 28 paces -- about 20 by 21 metres. It is part of Thornwick, \
+         which is 66 by 57 paces across. Its ways out: The Inn, which fronts it on the north \
+         side; The Shrine, which fronts it on the north side; to the east, the east way; The \
+         Smithy, which fronts it on the south side; a house, which fronts it on the south side; \
+         a house, which fronts it on the south side; a way out to The North Road, which is \
+         outside Thornwick. Those are every way out of this square."
+    );
+    assert_eq!(
+        told(3),
+        "This street is 6 by 31 paces -- about 5 by 23 metres. It is part of Thornwick, which \
+         is 66 by 57 paces across. It is all of the east alley, which runs south from the east \
+         way. Its ways out: to the north, the east way; a smithy, which fronts it on the east \
+         side; a house, which fronts it on the east side; a house, which fronts it on the west \
+         side; a house, which fronts it on the west side; a workshop, which fronts it on the \
+         west side. Those are every way out of this street."
     );
 }
 
@@ -467,54 +579,58 @@ fn naming_step(id: &str, typed: &str, answers: &[Option<&str>]) -> String {
 /// What [`naming_step`] reads as a call that fails.
 const UNANSWERED: &str = "<unanswered>";
 
-/// Whether `text` holds a placeholder: a street's ("Thornwick room 2") or
-/// a lot's as lots were once named ("Thornwick house 1").
+/// Whether `text` holds a placeholder of `town`: a street's ("Ashby room
+/// 2") or a lot's as lots were once named ("Ashby house 1").
 fn placeholder_in(text: &str) -> Option<String> {
+    let town = "Ashby";
     let mut words = text
         .split(|c: char| c.is_whitespace() || c == '"' || c == '\\')
         .filter(|word| !word.is_empty())
         .peekable();
     while let Some(word) = words.next() {
-        if word != "Thornwick" {
+        if word != town {
             continue;
         }
         let mut ahead = words.clone();
         if let (Some(sort), Some(number)) = (ahead.next(), ahead.next()) {
             if !number.is_empty() && number.chars().all(|c| c.is_ascii_digit()) {
-                return Some(format!("Thornwick {sort} {number}"));
+                return Some(format!("{town} {sort} {number}"));
             }
         }
     }
     None
 }
 
-/// A street or square whose answer names it with nothing the engine keeps
-/// (no name, a name with the town's in it, a name already taken) is asked
-/// the very same request once more, and takes that answer's name when it
-/// is kept; failing that, or when the second call fails, it takes the
-/// first free name of its closed list by the side of the town it lies on.
-/// No room of the walk is left under its placeholder, the facts paragraph
-/// says the name it took, and no request names another room by a
-/// placeholder.
+/// A street or square nobody named -- a strip of a designed plan with no
+/// name (A Planned Town's Ashby) -- whose answer names it with nothing the
+/// engine keeps (no name, a name with the town's in it, a name already
+/// taken) is asked the very same request once more, and takes that
+/// answer's name when it is kept; failing that, or when the second call
+/// fails, it takes the first free name of its closed list by the side of
+/// the town it lies on. No room of the walk is left under its placeholder,
+/// the facts paragraph says the name it took, and no request names another
+/// room by a placeholder.
 #[test]
 fn a_town_room_with_no_usable_name_is_asked_again_then_takes_a_closed_name() {
     let source = format!(
-        "story: A Town of Three Streets\nsteps:\n{}{}{}{}",
-        naming_step("square", "Thornwick", &[None, Some("the Thornwick square")]),
+        "story: A Planned Town\nsteps:\n{}{}{}",
+        naming_step("square", "Ashby", &[None, Some(UNANSWERED)]),
         naming_step(
             "street-a",
-            "Thornwick room 2",
-            &[Some("the square"), Some("The Square")]
+            "Ashby room 2",
+            &[Some("the Ashby row"), Some("The Square")]
         ),
-        naming_step("street-b", "Thornwick room 3", &[None, Some(UNANSWERED)]),
         naming_step(
-            "street-c",
-            "Thornwick room 4",
-            &[Some("the square"), Some("the inn street")]
+            "street-b",
+            "Ashby room 3",
+            &[Some("the square"), Some("the barrel walk")]
         ),
     );
     let script = parity::Script::parse("names", &source).unwrap();
-    let mut engine = open_world(&world()).unwrap();
+    let mut engine = open_world(
+        &std::fs::read_to_string(parity_dir().join("worlds/a-planned-town.sql")).unwrap(),
+    )
+    .unwrap();
     let recorded = parity::play_recording(&mut engine, &script)
         .map_err(|(_, step, error)| format!("{step}: {error:?}"))
         .unwrap();
@@ -522,15 +638,7 @@ fn a_town_room_with_no_usable_name_is_asked_again_then_takes_a_closed_name() {
         .iter()
         .map(|step| step.dump["location"]["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        named,
-        [
-            "the square",
-            "the east street",
-            "the south street",
-            "the inn street"
-        ]
-    );
+    assert_eq!(named, ["the square", "the north street", "the barrel walk"]);
     for (step, name) in recorded.iter().zip(&named) {
         let asked: Vec<&Value> = step
             .requests
@@ -549,9 +657,13 @@ fn a_town_room_with_no_usable_name_is_asked_again_then_takes_a_closed_name() {
         assert_eq!(placeholder_in(told), None, "{told}");
     }
     let records = engine.store().load().unwrap();
-    for room in streets(&records) {
-        let name = string(records.find("locations", room).unwrap(), "name");
-        assert!(placeholder_in(name).is_none(), "{name}");
+    for name in named {
+        assert!(
+            records
+                .first("locations", |row| string(row, "name") == name)
+                .is_some(),
+            "{name}"
+        );
     }
     for (step, typed) in recorded.iter().zip(script.steps.iter()) {
         for request in &step.requests {
@@ -575,10 +687,10 @@ fn a_town_room_with_no_usable_name_is_asked_again_then_takes_a_closed_name() {
     }
 }
 
-/// A narrator is told a street nobody has named by its kind and the side it
-/// opens off, a lot by its kind, and anything else by its name.
+/// A narrator is told a strip of a drawn town by the name its plan gave
+/// it, a lot by its kind, and anything else by its name.
 #[test]
-fn a_narrator_is_told_unnamed_streets_and_lots_by_kind() {
+fn a_narrator_is_told_strips_by_name_and_lots_by_kind() {
     let (_engine, records) = laid();
     let told = |here: i64| -> Vec<String> {
         let here = records.find("locations", here).unwrap();
@@ -600,19 +712,14 @@ fn a_narrator_is_told_unnamed_streets_and_lots_by_kind() {
         [
             "The North Road",
             "The Shrine",
-            "a street to the east",
-            "a street to the south"
-        ]
-    );
-    assert_eq!(
-        told(streets[1]),
-        [
+            "The Inn",
             "The Smithy",
-            "a square to the west",
-            "a street to the south",
-            "a shop"
+            "the east way",
+            "a house",
+            "a house"
         ]
     );
+    assert_eq!(told(streets[2]), ["the east way", "a house"]);
 }
 
 /// A street the world file named is not asked for a name, and its schema's

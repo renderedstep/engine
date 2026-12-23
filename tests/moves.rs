@@ -88,7 +88,7 @@ fn walk(id: &str, typed: &str) -> String {
 }
 
 /// A step typing `typed` that walks into a street nobody has written, which
-/// is written once and named `name`, and then arrived in.
+/// is written once, offered the name `name`, and then arrived in.
 fn into_street(id: &str, typed: &str, name: &str) -> String {
     format!(
         "- id: {id}\n  type: \"{typed}\"\n  browser:\n    token: {id}\n    replies:\n    \
@@ -158,7 +158,9 @@ fn the_first_walk_into_a_town_stands_where_the_door_leads() {
         door,
         "the first walk stands where the taproom's door leads: {dump}"
     );
-    assert_eq!(dump["location"]["name"], "the bell lane");
+    // A drawn town's streets are named as its plan is drawn, so the name
+    // the writer offers is not taken.
+    assert_eq!(dump["location"]["name"], "the square");
 }
 
 #[test]
