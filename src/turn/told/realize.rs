@@ -589,10 +589,13 @@ impl Turn<'_, '_> {
         if Self::is_place(&row) || furnished {
             return Ok(());
         }
-        let things = kit::furnish(
+        let universe = int(self.m.game().story(), "universe_id")
+            .and_then(|universe| self.m.records.find("universes", universe));
+        let things = kit::furnish_at(
             string(&row, "name"),
             text(&row, "kind"),
             text(&row, "density"),
+            universe.and_then(|universe| text(universe, "technology_level")),
         );
         if things.is_empty() {
             return Ok(());

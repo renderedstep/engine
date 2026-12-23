@@ -79,6 +79,18 @@
 # room clear of what already stands there (`spot::fit`), the doctor reports
 # one out of bounds or overlapping (`footprint::findings`), and the map draws
 # each as a shape of this size. No model is told a footprint.
+#
+# `technologies` is the closed list of how far a world's making has come,
+# lowest first: `hand` (muscle and fire), `print` (presses, clocks, coaches
+# kept to a timetable, water piped to a town), `power` (engines and wires)
+# and `space` (ships between planets). A world names one as a parameter
+# (`universes.technology_level`); a world with none is furnished from the
+# whole table, as every world always was. `needs` names the least a thing
+# takes -- a printed handbill, a timetable or a map, a lamp post lit for the
+# town, a fountain fed by pipes -- and a world below it never has it: its
+# die is still thrown and its name still drawn, then it is left out, so
+# the room holds what it always would, less that. A name it does not list fits any
+# world. What a kit holds stays this table's; a world lists no things.
 ---
 kit_die: 6
 visible: 21
@@ -720,3 +732,10 @@ footprints:
   strandline: [3, 1]
   water tank: [2, 2]
   stretcher: [2, 1]
+technologies: [hand, print, power, space]
+needs:
+  lamp post: print
+  fountain: print
+  handbill: print
+  timetable: print
+  map: print

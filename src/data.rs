@@ -834,6 +834,11 @@ pub struct Kits {
     /// The floor each piece takes up that is not one pace by one, as
     /// `(width, depth)` in paces, in file order (`footprint`).
     pub footprints: Vec<(String, (i64, i64))>,
+    /// How far a world's making may have come, the closed list, lowest
+    /// first (`universes.technology_level`).
+    pub technologies: Vec<String>,
+    /// The least technology each name that needs one takes (`kit::fits`).
+    pub needs: Vec<(String, String)>,
 }
 
 /// One material: whether a thing of it always or never burns (`None` where
@@ -901,6 +906,8 @@ const KITS_KEYS: &[&str] = &[
     "materials",
     "wear",
     "footprints",
+    "technologies",
+    "needs",
 ];
 
 /// A material's keys: `names` always, the others where they are settled.
@@ -1083,6 +1090,8 @@ fn read_kits(source: &str) -> Kits {
                 _ => panic!("item/kits.yml: {name}'s footprint is not [width, depth]"),
             })
             .collect(),
+        technologies: strings(&file["technologies"], "technologies"),
+        needs: pairs(&file["needs"], "needs"),
     };
     check_kits(&kits);
     kits
@@ -1114,6 +1123,23 @@ fn check_kits(kits: &Kits) {
                 .iter()
                 .all(|(other, _)| other != name),
             "item/kits.yml: {name} has two footprints"
+        );
+    }
+    for (index, (name, technology)) in kits.needs.iter().enumerate() {
+        assert!(
+            kits.technologies.contains(technology),
+            "item/kits.yml: {name} needs {technology:?}, which is no technology"
+        );
+        assert!(
+            kits.needs[..index].iter().all(|(other, _)| other != name),
+            "item/kits.yml: {name} has two needs"
+        );
+        let named = kits.pieces.iter().any(|(piece, _)| piece == name)
+            || kits.pools.iter().any(|(_, pool)| pool.from.contains(name))
+            || kits.kinds.iter().any(|(_, kit)| kit.loose.contains(name));
+        assert!(
+            named,
+            "item/kits.yml: {name} has a need and no kit names it"
         );
     }
     for (kind, kit) in &kits.kinds {
