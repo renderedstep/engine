@@ -63,7 +63,7 @@ pub const SYSTEM: &str = "You draw the maps of a text adventure. The game has al
 town: every street, square and yard, where each one lies and what stands
 along it. You give each of them the name the people who live there call it
 by. They are one town's names, so make them belong together and to the
-town: its trade, its people, its land and its weather.
+town: its trade, its people and its land.
 
 DO NOT INCLUDE EMOJIS IN YOUR RESPONSE.
 ";
@@ -177,7 +177,7 @@ pub fn prompt(
     out.push_str(&format!(
         "\n## Instructions\nName every part of the plan above: {}.\n\
 - Give each the name the people of {name} call it by, for what the plan says it is and what stands along it\n\
-- Make the names belong together, as one town's streets do, and to the town above: its trade, its people, its land and its weather\n\
+- Make the names belong together, as one town's streets do, and to the town above: its trade, its people and its land\n\
 - A short noun phrase carrying the article English wants on it, 2 to 4 words: \"the tanners' row\", \"the well square\", \"the long yard\" -- these show the form only; never use one\n\
 - A street's name says it is a street (a row, a lane, a way, a walk...), the square's a square, a yard's a yard or a court\n\
 - Never put the town's own name into a name, never a comma, and never give two parts the same name\n\
