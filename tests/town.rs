@@ -752,3 +752,55 @@ fn a_named_street_is_not_asked_its_name() {
          or a thing, and never a comma."
     );
 }
+
+/// The square, walked into first, in Thornwick as it is and in the same
+/// world naming `hand` as its technology: the kit rows written, by name, in
+/// the order written.
+fn square_kit(technology: Option<&str>) -> Vec<String> {
+    let script = parity::load_script(&parity_dir().join(format!("scripts/{SCRIPT}.yml"))).unwrap();
+    let mut sql = world();
+    if let Some(technology) = technology {
+        sql.push_str(&format!(
+            "\nALTER TABLE universes ADD COLUMN technology_level varchar;\n\
+             UPDATE universes SET technology_level = '{technology}';\n"
+        ));
+    }
+    let mut walked = open_world(&sql).unwrap();
+    let dump = parity::play_one(&mut walked, &script, 1, DEFAULT_PLAYER).unwrap();
+    assert_eq!(dump["location"]["name"], "the square");
+    let conn = walked.store().connection();
+    let mut statement = conn
+        .prepare(
+            "SELECT items.name FROM items JOIN locations ON locations.id = items.location_id \
+             WHERE locations.name = 'the square' AND items.kit_key IS NOT NULL \
+             AND items.playthrough_id IS NULL ORDER BY items.id",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| row.get::<_, String>(0))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect()
+}
+
+/// A world that names `hand` stocks its square with what one of muscle and
+/// fire can make: the fountain, the lamp post, the timetable go, and what
+/// else stands and lies there is what the same square holds in a world that
+/// names nothing. A world naming `print`, or none, is stocked as always.
+#[test]
+fn a_square_in_a_world_of_hand_tools_holds_nothing_it_could_not_make() {
+    let always = square_kit(None);
+    assert!(
+        always.iter().any(|name| name == "fountain"),
+        "the square comes up with a fountain: {always:?}"
+    );
+    let hand = square_kit(Some("hand"));
+    let kept: Vec<String> = always
+        .iter()
+        .filter(|name| renderedstep_engine::kit::fits(name, Some("hand")))
+        .cloned()
+        .collect();
+    assert_eq!(hand, kept);
+    assert!(hand.len() < always.len());
+    assert_eq!(square_kit(Some("print")), always);
+}
