@@ -41,7 +41,9 @@
 //! as a building whose picks are all left out), the street each anchor with
 //! no plot fronts, then each lot's kind where its plot gives none, and its
 //! danger, plot by plot. The same town in the same story is laid out the
-//! same every time. Nothing a model answers is read.
+//! same every time. Nothing a model answers is read but the map creator's
+//! picks (`map_creator`), which choose rows of the closed lists the drawing
+//! rolls from (`town_map`) and set no number.
 
 use crate::boxes::{Box, Spot, EAST, NORTH, SOUTH, WALLS, WEST};
 use crate::danger;
@@ -127,26 +129,52 @@ pub fn room_count(town: &Town) -> usize {
 /// streets: draws its plan on the town's own generator
 /// (`town_generator::draw`) and lays that out with the one reader, the
 /// reader's draws following the drawing's. `taken` says whether the story
-/// already holds a place of a name, which no strip is given. Returns the
-/// plan drawn, which is kept as the town's, and the layout.
+/// already holds a place of a name, which no strip is given. With
+/// `picked`, what the map creator decided, the plan is drawn from it
+/// (`town_map::draw`) rather than in the one shape. Returns the plan, which
+/// is kept as the town's, and the layout.
 pub fn lay_out(
     place: &Place,
     town: &Town,
     ways_in: usize,
     anchors: &[(i64, i64)],
     taken: &dyn Fn(&str) -> bool,
+    picked: Option<Picked>,
 ) -> (TownPlan, Laid) {
     let mut builder = Builder::new(place);
-    let plan = crate::town_generator::draw(
-        town,
-        place.footprint,
-        ways_in,
-        anchors,
-        taken,
-        &mut builder.rng,
-    );
+    let plan = match picked {
+        Some(picked) => crate::town_map::draw(
+            town,
+            place.footprint,
+            ways_in,
+            anchors,
+            picked.anchor_kinds,
+            picked.picks,
+            taken,
+            picked.admit,
+            &mut builder.rng,
+        ),
+        None => crate::town_generator::draw(
+            town,
+            place.footprint,
+            ways_in,
+            anchors,
+            taken,
+            &mut builder.rng,
+        ),
+    };
     let laid = read(builder, place, &plan, ways_in, anchors.len());
     (plan, laid)
+}
+
+/// What the map creator decided for a town (`map_creator::Picks`), the
+/// sorts of the buildings the world already stands in it, and the engine's
+/// check on a name a model gave.
+#[derive(Clone, Copy)]
+pub struct Picked<'p> {
+    pub picks: &'p crate::map_creator::Picks,
+    pub anchor_kinds: &'p [String],
+    pub admit: &'p dyn Fn(&str) -> bool,
 }
 
 /// Lays a town out from a designed plan, with `ways_in` ways into it and
@@ -218,6 +246,13 @@ pub struct TownPlan {
     /// strip is cut; none to keep every strip whole. A named strip is never
     /// cut.
     pub longest_stretch: Option<i64>,
+    /// The quarter each strip lies in, by strip, where the map creator drew
+    /// the plan (`town_map`); empty for any other plan.
+    pub quarters: Vec<Option<String>>,
+    /// The name each plot's lot is given in place of one counted on its
+    /// street, by plot: a landmark building the map creator named; empty,
+    /// or none, for every other lot.
+    pub lot_names: Vec<Option<String>>,
 }
 
 /// The longest a stretch of a designed strip runs, in paces: a strip
@@ -583,6 +618,8 @@ pub fn designed_plan(
         plots,
         door_cap: DESIGNED_MAX_EXITS,
         longest_stretch: Some(LONGEST_STRETCH),
+        quarters: Vec::new(),
+        lot_names: Vec::new(),
     };
     Some((plan, ids))
 }
@@ -1259,6 +1296,8 @@ mod tests {
             plots,
             door_cap: DESIGNED_MAX_EXITS,
             longest_stretch: Some(LONGEST_STRETCH),
+            quarters: Vec::new(),
+            lot_names: Vec::new(),
         }
     }
 

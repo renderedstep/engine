@@ -713,10 +713,41 @@ const LOCATION_TOWN: &str = include_str!("../data/location/town.yml");
 #[derive(Debug)]
 pub struct LocationTown {
     pub lots: Vec<(String, i64)>,
+    /// The map creator's closed list of sizes, in file order.
+    pub sizes: Vec<TownSize>,
+    /// The shapes a town's streets take.
+    pub patterns: Vec<String>,
+    /// Each trade a quarter lives by, and the lots dealt in it by weight.
+    pub trades: Vec<(String, Vec<(String, i64)>)>,
+    /// The parts of a town a quarter or a landmark lies in.
+    pub wheres: Vec<String>,
+    /// What a town is known by, and what the engine draws for it.
+    pub landmarks: Vec<(String, Landmark)>,
+}
+
+/// One size the map creator may pick: the bands the engine rolls in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TownSize {
+    pub name: String,
+    /// The street count, where the world gives none.
+    pub streets: Band,
+    /// A spine's length, in paces.
+    pub spine: Band,
+    /// The band of `parameters::INSIDE` a lot is sized from.
+    pub lot: String,
+}
+
+/// What the engine draws for a landmark: a strip of a sort of
+/// `location/kind.yml`, a building of it, or a strip with the building on
+/// its far side.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Landmark {
+    pub strip: Option<String>,
+    pub building: Option<String>,
 }
 
 /// The file's shape: every top-level key, and nothing else.
-const LOCATION_TOWN_KEYS: &[&str] = &["lots"];
+const LOCATION_TOWN_KEYS: &[&str] = &["lots", "sizes", "patterns", "trades", "wheres", "landmarks"];
 
 pub fn location_town() -> &'static LocationTown {
     static TABLES: OnceLock<LocationTown> = OnceLock::new();
@@ -735,22 +766,115 @@ fn read_location_town(source: &str) -> LocationTown {
         .iter()
         .map(|(name, _)| name.as_str())
         .collect();
-    let lots: Vec<(String, i64)> = entries(&file["lots"], "location/town.yml: lots")
+    let weighted = |value: &Yaml, what: &str| -> Vec<(String, i64)> {
+        let table: Vec<(String, i64)> = entries(value, what)
+            .into_iter()
+            .map(|(kind, weight)| {
+                assert!(
+                    buildings.contains(&kind.as_str()),
+                    "{what}: {kind} is not a building of location/kind.yml"
+                );
+                let weight = weight
+                    .as_i64()
+                    .unwrap_or_else(|| panic!("{what}: {kind}'s weight is not a number"));
+                assert!(weight > 0, "{what}: {kind}'s weight is {weight}");
+                (kind, weight)
+            })
+            .collect();
+        assert!(!table.is_empty(), "{what}: no lots");
+        table
+    };
+    let lots = weighted(&file["lots"], "location/town.yml: lots");
+    let band = |value: &Yaml, what: &str| -> Band {
+        let ends = integers(value, what);
+        let [low, high] = ends[..] else {
+            panic!("{what} is not two ends");
+        };
+        assert!(1 <= low && low <= high, "{what} runs from {low} to {high}");
+        (low, high)
+    };
+    let sizes: Vec<TownSize> = entries(&file["sizes"], "location/town.yml: sizes")
         .into_iter()
-        .map(|(kind, weight)| {
+        .map(|(name, value)| {
+            let what = format!("location/town.yml: sizes.{name}");
+            let keys: Vec<String> = entries(value, &what).into_iter().map(|(k, _)| k).collect();
+            assert_eq!(keys, ["streets", "spine", "lot"], "{what}: its keys");
+            let lot = string(&value["lot"], &what);
             assert!(
-                buildings.contains(&kind.as_str()),
-                "location/town.yml: {kind} is not a building of location/kind.yml"
+                crate::parameters::INSIDE
+                    .iter()
+                    .any(|(band, sides)| *band == lot && sides.is_some()),
+                "{what}: {lot} is not a band of rooms with a footprint"
             );
-            let weight = weight
-                .as_i64()
-                .unwrap_or_else(|| panic!("location/town.yml: {kind}'s weight is not a number"));
-            assert!(weight > 0, "location/town.yml: {kind}'s weight is {weight}");
-            (kind, weight)
+            TownSize {
+                streets: band(&value["streets"], &format!("{what}.streets")),
+                spine: band(&value["spine"], &format!("{what}.spine")),
+                lot,
+                name,
+            }
         })
         .collect();
-    assert!(!lots.is_empty(), "location/town.yml: no lots");
-    LocationTown { lots }
+    let list = |key: &str| -> Vec<String> {
+        let what = format!("location/town.yml: {key}");
+        let words: Vec<String> = file[key]
+            .as_vec()
+            .unwrap_or_else(|| panic!("{what} is not a list"))
+            .iter()
+            .map(|word| string(word, &what))
+            .collect();
+        assert!(!words.is_empty(), "{what}: empty");
+        words
+    };
+    let trades: Vec<(String, Vec<(String, i64)>)> =
+        entries(&file["trades"], "location/town.yml: trades")
+            .into_iter()
+            .map(|(trade, value)| {
+                let table = weighted(value, &format!("location/town.yml: trades.{trade}"));
+                (trade, table)
+            })
+            .collect();
+    let sorts = &location_kind().kinds;
+    let landmarks: Vec<(String, Landmark)> =
+        entries(&file["landmarks"], "location/town.yml: landmarks")
+            .into_iter()
+            .map(|(name, value)| {
+                let what = format!("location/town.yml: landmarks.{name}");
+                for (key, _) in entries(value, &what) {
+                    assert!(key == "strip" || key == "building", "{what}: {key}");
+                }
+                let strip = value["strip"].as_str().map(str::to_string);
+                let building = value["building"].as_str().map(str::to_string);
+                assert!(
+                    strip.is_some() || building.is_some(),
+                    "{what}: draws nothing"
+                );
+                if let Some(strip) = &strip {
+                    assert!(sorts.contains(strip), "{what}: {strip} is no sort");
+                }
+                if let Some(building) = &building {
+                    assert!(
+                        buildings.contains(&building.as_str()),
+                        "{what}: {building} is no building"
+                    );
+                }
+                (name, Landmark { strip, building })
+            })
+            .collect();
+    for (what, count) in [
+        ("sizes", sizes.len()),
+        ("trades", trades.len()),
+        ("landmarks", landmarks.len()),
+    ] {
+        assert!(count > 0, "location/town.yml: no {what}");
+    }
+    LocationTown {
+        lots,
+        sizes,
+        patterns: list("patterns"),
+        trades,
+        wheres: list("wheres"),
+        landmarks,
+    }
 }
 
 const WEAR: &str = include_str!("../data/item/wear.yml");

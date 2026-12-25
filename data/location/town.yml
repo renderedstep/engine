@@ -20,3 +20,73 @@ lots:
   smithy: 1
   inn: 1
   warehouse: 1
+
+# The map creator's closed lists (`src/map_creator.rs`): every word a model
+# may pick for a town the engine draws a plan for. The model sets no number:
+# each pick chooses a row here, and the engine rolls every count from it on
+# the town's own generator. A pick that is none of these is the engine's own
+# roll.
+
+# How big a town is: the band its street count is rolled in where the world
+# gives none, the band its spines' lengths are rolled in (paces), and the
+# band of `location/size.yml`'s inside its lots are sized from.
+sizes:
+  hamlet: {streets: [1, 2], spine: [20, 40], lot: "a few rooms"}
+  village: {streets: [3, 5], spine: [40, 80], lot: "a few rooms"}
+  small town: {streets: [6, 9], spine: [70, 130], lot: "a few rooms"}
+  town: {streets: [10, 15], spine: [120, 220], lot: "a few rooms"}
+  large town: {streets: [16, 22], spine: [180, 300], lot: "a few rooms"}
+
+# The shapes a town's streets take.
+patterns:
+- around a square
+- along a road
+- at a crossroads
+- along a river
+- in terraced rows
+
+# What a quarter lives by: the lots dealt inside it, by weight, every one a
+# building of `location/kind.yml`, in place of `lots` above.
+trades:
+  market: {shop: 5, house: 3, inn: 1, warehouse: 1}
+  crafts: {workshop: 4, house: 4, smithy: 1, shop: 1}
+  mining: {house: 8, workshop: 1, warehouse: 1}
+  fishing and the harbour: {house: 6, warehouse: 2, workshop: 1, inn: 1}
+  farming: {farmhouse: 4, barn: 3, house: 3}
+  milling and making: {house: 4, warehouse: 2, mill: 1, factory: 1}
+  learning: {house: 5, library: 1, school: 1, shop: 1}
+  worship: {house: 5, temple: 1, shop: 1}
+  wealth: {house: 4, mansion: 3}
+  labour: {house: 6, apartment block: 3}
+
+# The parts of a town a quarter or a landmark lies in.
+wheres:
+- the heart
+- north
+- south
+- east
+- west
+- the edge
+
+# What a town is known by, and what the engine draws for each: a strip of a
+# sort of `location/kind.yml` (and the building, if any, on its far side),
+# or a large plot of a building.
+landmarks:
+  shrine yard: {strip: courtyard, building: temple}
+  market place: {strip: market}
+  green: {strip: field}
+  well: {strip: courtyard}
+  pump: {strip: courtyard}
+  pit-head: {strip: courtyard, building: workshop}
+  quay: {strip: shore}
+  bridge: {strip: crossing}
+  walled fields: {strip: field}
+  temple: {building: temple}
+  guildhall: {building: guildhall}
+  inn: {building: inn}
+  mill: {building: mill}
+  mansion: {building: mansion}
+  school: {building: school}
+  bathhouse: {building: bathhouse}
+  theatre: {building: theatre}
+  library: {building: library}

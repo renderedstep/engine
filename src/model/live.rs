@@ -418,6 +418,10 @@ impl<T: Transport> Models for Live<T> {
         self.classifier.as_ref().is_some_and(SystemOne::local)
     }
 
+    fn names_towns(&self) -> bool {
+        !self.models.is_empty()
+    }
+
     fn keeps_refusals(&self) -> bool {
         self.keeps_refusals
     }

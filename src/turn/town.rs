@@ -1,10 +1,14 @@
-//! A town laid out and written, with no model: its streets and square as
-//! rooms of it, the doorways between them, its ways in moved onto its
-//! first rooms, each building it anchors moved onto the street it was
-//! drawn, and a lot on every frontage left (`crate::town`). It is written
-//! once, for the world: as the world is loaded (`Engine::lay_out_towns`),
-//! or failing that on the turn somebody first walks into the town
-//! (`told::realize`). Either way the same town is drawn.
+//! A town laid out and written: its streets and square as rooms of it, the
+//! doorways between them, its ways in moved onto its first rooms, each
+//! building it anchors moved onto the street it was drawn, and a lot on
+//! every frontage left (`crate::town`). It is written once, for the world:
+//! as the world is loaded (`Engine::lay_out_towns`, or
+//! `Engine::lay_out_towns_naming`), or failing that on the turn somebody
+//! first walks into the town (`told::realize`). Either way the same town is
+//! drawn. The one model call is the map creator's (`crate::map_creator`),
+//! which decides a town with no plan before it is drawn, where a namer is
+//! given; the town is then drawn from its picks (`crate::town_map`), and
+//! with no namer or no answer in the one shape (`crate::town_generator`).
 //!
 //! A ROOM THE WORLD HOLDS CAN BE A STRIP OF ITS TOWN'S PLAN. A designed
 //! strip named for a room of the story standing on its own -- no parent,
@@ -94,9 +98,20 @@ pub(crate) fn laid_out(records: &Records, location: i64) -> bool {
         .is_some()
 }
 
+/// What asks the map creator (`map_creator`): handed the rows and its
+/// request, it answers what the model answered, or none to draw the town in
+/// the one shape.
+pub(crate) type Namer<'n> = &'n mut dyn FnMut(&mut Rows, &Value) -> Option<Value>;
+
 /// Lays out the town at `location` and writes it, or does nothing for a
-/// place that is not a town or a town already laid out.
-pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>, Error> {
+/// place that is not a town or a town already laid out. A town with no
+/// designed plan is drawn one, which `namer`, where there is one, names
+/// before any room of it is written; a designed plan is never named.
+pub(crate) fn lay_out(
+    rows: &mut Rows,
+    location: i64,
+    mut namer: Option<Namer>,
+) -> Result<Option<LaidTown>, Error> {
     let Some(town_row) = town_of(rows.records, location).cloned() else {
         return Ok(None);
     };
@@ -179,18 +194,57 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
                         .unwrap_or(UNSIZED_ANCHOR)
                 })
                 .collect();
+            let held: Vec<String> = rows
+                .records
+                .select("locations", |other| int(other, "story_id") == Some(story))
+                .into_iter()
+                .map(|other| natural_key(string(other, "name")))
+                .collect();
+            let taken = |candidate: &str| held.contains(&natural_key(candidate));
+            let anchor_names: Vec<String> = anchor_ids
+                .iter()
+                .map(|building| {
+                    rows.records
+                        .find("locations", *building)
+                        .map_or(String::new(), |row| string(row, "name").to_string())
+                })
+                .collect();
+            let way_names: Vec<String> = ways_in
+                .iter()
+                .map(|(neighbour, ..)| {
+                    rows.records
+                        .find("locations", *neighbour)
+                        .map_or(String::new(), |row| string(row, "name").to_string())
+                })
+                .collect();
+            let anchor_kinds: Vec<String> = anchor_ids
+                .iter()
+                .filter_map(|building| rows.records.find("locations", *building))
+                .filter_map(|row| text(row, "kind").map(str::to_string))
+                .collect();
+            // The map creator decides the town before it is drawn; an
+            // answer that is no object, or none, draws the one shape.
+            let picks = namer.as_mut().and_then(|namer| {
+                let request = crate::map_creator::request(
+                    rows.records,
+                    &row,
+                    &count,
+                    &anchor_names,
+                    &way_names,
+                );
+                namer(rows, &request)
+                    .filter(Value::is_object)
+                    .map(|answer| crate::map_creator::Picks::read(&answer))
+            });
             let (plan, laid) = {
                 let records = &*rows.records;
-                let taken = |candidate: &str| {
-                    let key = natural_key(candidate);
-                    records
-                        .first("locations", |other| {
-                            int(other, "story_id") == Some(story)
-                                && natural_key(string(other, "name")) == key
-                        })
-                        .is_some()
-                };
-                town::lay_out(&place, &count, ways_in.len(), &footprints, &taken)
+                let admit = |name: &str| crate::map_creator::admissible(records, &row, name);
+                let picked = picks.as_ref().map(|picks| town::Picked {
+                    picks,
+                    anchor_kinds: &anchor_kinds,
+                    admit: &admit,
+                });
+                town::lay_out(&place, &count, ways_in.len(), &footprints, &taken, picked)
             };
             let ids = keep_plan(rows, id(&town_row), &plan, &anchor_ids)?;
             designed = Some((plan, ids));
@@ -332,7 +386,29 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
     };
     let mut ordinal: Vec<((Option<&str>, &str), usize)> = Vec::new();
     let mut dealt: Vec<(&str, usize)> = Vec::new();
-    for lot in &laid.lots {
+    for (index, lot) in laid.lots.iter().enumerate() {
+        // A landmark building the map creator named keeps its own name.
+        let own = designed.as_ref().and_then(|(plan, _)| {
+            let plot = laid
+                .plots
+                .iter()
+                .position(|placed| placed.lot == Some(index))?;
+            plan.lot_names.get(plot).cloned().flatten()
+        });
+        let own =
+            own.filter(|name| !crate::realization::name_refused(rows.records, &row, None, name));
+        if let Some(own) = own {
+            lots.push(write_lot(
+                rows,
+                story,
+                location,
+                &name,
+                lot,
+                &own,
+                streets[lot.room],
+            )?);
+            continue;
+        }
         let street = street_of(lot);
         let counted = (street, lot.kind);
         let next = match ordinal.iter_mut().find(|(key, _)| *key == counted) {
@@ -384,23 +460,15 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
                 }
             },
         };
-        let values = vec![
-            ("story_id", Value::from(story)),
-            ("name", Value::from(lot_name)),
-            ("teaser", Value::from(town::lot_teaser(lot.kind, &name))),
-            ("detail_level", Value::from("stub")),
-            ("danger", Value::from(lot.danger)),
-            ("parent_location_id", Value::from(location)),
-            ("width", Value::from(lot.footprint.0)),
-            ("depth", Value::from(lot.footprint.1)),
-            ("kind", Value::from(lot.kind)),
-        ];
-        let built = id(&rows.insert("locations", values)?);
-        let street = streets[lot.room];
-        for (from, to) in [(street, built), (built, street)] {
-            doorway::connect_carrying(rows, from, to, "adjacent", WALKING, Vec::new())?;
-        }
-        lots.push(built);
+        lots.push(write_lot(
+            rows,
+            story,
+            location,
+            &name,
+            lot,
+            &lot_name,
+            streets[lot.room],
+        )?);
     }
     if let Some((_, plot_rows)) = &designed {
         for (plot, placed) in plot_rows.iter().zip(&laid.plots) {
@@ -433,6 +501,35 @@ pub(crate) fn lay_out(rows: &mut Rows, location: i64) -> Result<Option<LaidTown>
     }))
 }
 
+/// A lot written as a building stub of the town at `location` (called
+/// `town_name`) under `lot_name`, joined both ways to the street it fronts.
+fn write_lot(
+    rows: &mut Rows,
+    story: i64,
+    location: i64,
+    town_name: &str,
+    lot: &town::Lot,
+    lot_name: &str,
+    street: i64,
+) -> Result<i64, Error> {
+    let values = vec![
+        ("story_id", Value::from(story)),
+        ("name", Value::from(lot_name)),
+        ("teaser", Value::from(town::lot_teaser(lot.kind, town_name))),
+        ("detail_level", Value::from("stub")),
+        ("danger", Value::from(lot.danger)),
+        ("parent_location_id", Value::from(location)),
+        ("width", Value::from(lot.footprint.0)),
+        ("depth", Value::from(lot.footprint.1)),
+        ("kind", Value::from(lot.kind)),
+    ];
+    let built = id(&rows.insert("locations", values)?);
+    for (from, to) in [(street, built), (built, street)] {
+        doorway::connect_carrying(rows, from, to, "adjacent", WALKING, Vec::new())?;
+    }
+    Ok(built)
+}
+
 /// The footprint a town's plan is drawn for an anchor whose row gives none:
 /// the smallest a lot is.
 const UNSIZED_ANCHOR: (i64, i64) = (6, 6);
@@ -454,6 +551,7 @@ fn keep_plan(
     }
     let named = rows.store.has_column(TOWN_STRIPS, "name");
     let streets = rows.store.has_column(TOWN_STRIPS, "street");
+    let quartered = rows.store.has_column(TOWN_STRIPS, "quarter");
     for (position, strip) in plan.strips.iter().enumerate() {
         let bounds = strip.bounds;
         let mut values = vec![
@@ -475,6 +573,15 @@ fn keep_plan(
             values.push((
                 "street",
                 strip.street.as_deref().map_or(Value::Null, Value::from),
+            ));
+        }
+        if quartered {
+            values.push((
+                "quarter",
+                plan.quarters
+                    .get(position)
+                    .and_then(Option::as_deref)
+                    .map_or(Value::Null, Value::from),
             ));
         }
         rows.insert(TOWN_STRIPS, values)?;
@@ -613,8 +720,12 @@ fn face_laid_out(rows: &mut Rows, building: i64) -> Result<Vec<i64>, Error> {
 }
 
 /// Every town of `story` with no streets yet, laid out and written, in id
-/// order.
-pub(crate) fn lay_out_all(rows: &mut Rows, story: i64) -> Result<Vec<LaidTown>, Error> {
+/// order, each drawn town named by `namer` where there is one.
+pub(crate) fn lay_out_all(
+    rows: &mut Rows,
+    story: i64,
+    mut namer: Option<Namer>,
+) -> Result<Vec<LaidTown>, Error> {
     let mut towns: Vec<i64> = rows
         .records
         .table(TOWNS)
@@ -629,7 +740,11 @@ pub(crate) fn lay_out_all(rows: &mut Rows, story: i64) -> Result<Vec<LaidTown>, 
     towns.sort_unstable();
     let mut laid = Vec::new();
     for location in towns {
-        laid.extend(lay_out(rows, location)?);
+        let namer: Option<Namer> = match namer.as_mut() {
+            Some(namer) => Some(&mut **namer),
+            None => None,
+        };
+        laid.extend(lay_out(rows, location, namer)?);
     }
     Ok(laid)
 }

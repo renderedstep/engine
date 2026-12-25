@@ -361,11 +361,32 @@ impl Turn<'_, '_> {
 
     /// A town is never written: nothing describes it but its streets. The
     /// first time anybody walks into one the world's loader left unlaid,
-    /// it is laid out here with no model, exactly as the loader would have
-    /// (`turn::town`), and walked into at its first street.
+    /// it is laid out here exactly as the loader would have (`turn::town`),
+    /// a town with no plan decided by the map creator in this game's
+    /// conversation where the models name towns, and walked into at its
+    /// first street.
     fn lay_out_town(&mut self, location: i64) -> Result<(), Error> {
         self.m.store.savepoint()?;
-        let laid = super::super::town::lay_out(&mut self.rows(), location);
+        let filed = crate::map_creator::filed(
+            Some(self.m.playthrough),
+            int(self.m.game().row, "player_id"),
+        );
+        let models = &mut *self.models;
+        let mut ask = |rows: &mut Rows, request: &Value| {
+            let mut book = Book {
+                store: rows.store,
+                records: rows.records,
+            };
+            crate::map_creator::ask(models, &mut book, filed.clone(), request)
+        };
+        let laid = super::super::town::lay_out(
+            &mut Rows {
+                store: self.m.store,
+                records: &mut self.m.records,
+            },
+            location,
+            Some(&mut ask),
+        );
         let laid = match laid {
             Ok(laid) => {
                 self.m.store.release()?;
