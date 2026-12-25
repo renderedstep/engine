@@ -358,6 +358,135 @@ pub fn accept(
         .collect()
 }
 
+/// The most quarters a town is read with.
+pub const MOST_QUARTERS: usize = 4;
+
+/// The most landmarks a town is read with.
+pub const MOST_LANDMARKS: usize = 4;
+
+/// The most street names a quarter is read with.
+pub const MOST_STREET_NAMES: usize = 6;
+
+/// One quarter as the map creator picked it. A pick off its closed list
+/// (`data/location/town.yml`) is none, for the engine to roll.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Quarter {
+    pub trade: Option<String>,
+    pub r#where: Option<String>,
+    pub name: Option<String>,
+    pub streets: Vec<String>,
+}
+
+/// One landmark as the map creator picked it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PickedLandmark {
+    pub kind: String,
+    pub r#where: Option<String>,
+    pub name: Option<String>,
+}
+
+/// What the map creator decided for a town, read against the engine's
+/// closed lists and nothing more: no name here is checked yet (`accept`
+/// checks each as it is given to a strip), and no number is read, since the
+/// answer carries none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Picks {
+    /// None for the engine to roll.
+    pub size: Option<String>,
+    pub pattern: Option<String>,
+    /// At most `MOST_QUARTERS`, in the order given.
+    pub quarters: Vec<Quarter>,
+    /// At most `MOST_LANDMARKS`; one whose kind is off the list is dropped.
+    pub landmarks: Vec<PickedLandmark>,
+    pub square: Option<String>,
+    pub main_street: Option<String>,
+}
+
+/// A word of `answer` at `key` when it is one of `list`.
+fn listed(answer: &Value, key: &str, list: &[String]) -> Option<String> {
+    let word = answer.get(key)?.as_str()?.trim();
+    list.iter().find(|item| item.as_str() == word).cloned()
+}
+
+/// A written name of `answer` at `key`, trimmed; none when blank or absent.
+fn written(answer: &Value, key: &str) -> Option<String> {
+    answer
+        .get(key)
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|name| !is_blank(name))
+        .map(str::to_string)
+}
+
+impl Picks {
+    /// Reads the map creator's answer. Anything that is not an object, or a
+    /// field of the wrong shape, reads as nothing picked.
+    pub fn read(answer: &Value) -> Picks {
+        let table = crate::data::location_town();
+        let sizes: Vec<String> = table.sizes.iter().map(|size| size.name.clone()).collect();
+        let trades: Vec<String> = table
+            .trades
+            .iter()
+            .map(|(trade, _)| trade.clone())
+            .collect();
+        let kinds: Vec<String> = table
+            .landmarks
+            .iter()
+            .map(|(kind, _)| kind.clone())
+            .collect();
+        let items = |key: &str| -> Vec<Value> {
+            answer
+                .get(key)
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+        };
+        let quarters = items("quarters")
+            .iter()
+            .filter(|quarter| quarter.is_object())
+            .take(MOST_QUARTERS)
+            .map(|quarter| Quarter {
+                trade: listed(quarter, "trade", &trades),
+                r#where: listed(quarter, "where", &table.wheres),
+                name: written(quarter, "name"),
+                streets: quarter
+                    .get("streets")
+                    .and_then(Value::as_array)
+                    .map(|names| {
+                        names
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(str::trim)
+                            .filter(|name| !is_blank(name))
+                            .take(MOST_STREET_NAMES)
+                            .map(str::to_string)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            })
+            .collect();
+        let landmarks = items("landmarks")
+            .iter()
+            .filter_map(|landmark| {
+                Some(PickedLandmark {
+                    kind: listed(landmark, "kind", &kinds)?,
+                    r#where: listed(landmark, "where", &table.wheres),
+                    name: written(landmark, "name"),
+                })
+            })
+            .take(MOST_LANDMARKS)
+            .collect();
+        Picks {
+            size: listed(answer, "size", &sizes),
+            pattern: listed(answer, "pattern", &table.patterns),
+            quarters,
+            landmarks,
+            square: written(answer, "square"),
+            main_street: written(answer, "main_street"),
+        }
+    }
+}
+
 /// The plan with the names `names` gives its strips: a street is its own
 /// street, named on it, as the plan was drawn.
 pub fn apply(plan: &mut TownPlan, names: Vec<Option<String>>) {
@@ -494,6 +623,67 @@ mod tests {
         let names = accept(&records, &town, &plan(), &answer);
         assert_eq!(names[1].as_deref(), Some("the east way"));
         assert_eq!(names[2].as_deref(), Some("the west way"));
+    }
+
+    #[test]
+    fn the_closed_lists_are_read() {
+        let table = crate::data::location_town();
+        let sizes: Vec<&str> = table.sizes.iter().map(|size| size.name.as_str()).collect();
+        assert_eq!(
+            sizes,
+            ["hamlet", "village", "small town", "town", "large town"]
+        );
+        assert_eq!(table.patterns.len(), 5);
+        assert_eq!(table.trades.len(), 10);
+        assert_eq!(table.wheres.len(), 6);
+        assert_eq!(table.landmarks.len(), 18);
+    }
+
+    #[test]
+    fn picks_are_read_against_the_closed_lists() {
+        let picks = Picks::read(&json!({
+            "size": "village",
+            "pattern": "around a square",
+            "quarters": [
+                {"trade": "market", "where": "the heart", "name": " the Candle Quarter ", "streets": ["Wick Street", "", 3, "Wax Lane"]},
+                {"trade": "piracy", "where": "up", "name": "", "streets": "none"},
+                {"trade": "crafts", "where": "east", "name": "a", "streets": []},
+                {"trade": "crafts", "where": "west", "name": "b", "streets": []},
+                {"trade": "crafts", "where": "north", "name": "c", "streets": []}
+            ],
+            "landmarks": [
+                {"kind": "well", "where": "the heart", "name": "the Old Well Yard"},
+                {"kind": "volcano", "where": "north", "name": "the Fire Hill"}
+            ],
+            "square": "the Candle Square",
+            "main_street": "  "
+        }));
+        assert_eq!(picks.size.as_deref(), Some("village"));
+        assert_eq!(picks.pattern.as_deref(), Some("around a square"));
+        assert_eq!(picks.quarters.len(), MOST_QUARTERS);
+        assert_eq!(
+            picks.quarters[0],
+            Quarter {
+                trade: Some("market".into()),
+                r#where: Some("the heart".into()),
+                name: Some("the Candle Quarter".into()),
+                streets: vec!["Wick Street".into(), "Wax Lane".into()],
+            }
+        );
+        assert_eq!(
+            picks.quarters[1],
+            Quarter::default(),
+            "off the lists: the engine rolls"
+        );
+        assert_eq!(
+            picks.landmarks.len(),
+            1,
+            "a landmark off the list is dropped"
+        );
+        assert_eq!(picks.square.as_deref(), Some("the Candle Square"));
+        assert_eq!(picks.main_street, None);
+        assert_eq!(Picks::read(&json!("a town")), Picks::default());
+        assert_eq!(Picks::read(&json!({"size": 4})).size, None);
     }
 
     #[test]
