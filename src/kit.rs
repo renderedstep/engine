@@ -130,6 +130,35 @@ pub fn roll(name: &str, kind: Option<&str>, density: Option<&str>) -> Vec<Thing>
 /// order it is written: [`roll`]'s list, then the parts, cut at `visible`.
 /// A part's `within` is its piece's index in the same list.
 pub fn furnish(name: &str, kind: Option<&str>, density: Option<&str>) -> Vec<Thing> {
+    furnish_at(name, kind, density, None)
+}
+
+/// Whether a world at `technology` may have `name` (`needs`): a name the
+/// table does not list fits any world, and a world with no technology, or
+/// one the closed list lacks, has everything.
+pub fn fits(name: &str, technology: Option<&str>) -> bool {
+    let kits = data::kits();
+    let rank = |word: &str| kits.technologies.iter().position(|t| t == word);
+    let Some(world) = technology.and_then(rank) else {
+        return true;
+    };
+    kits.needs
+        .iter()
+        .find(|(need, _)| need == name)
+        .and_then(|(_, least)| rank(least))
+        .is_none_or(|least| least <= world)
+}
+
+/// [`furnish`] in a world at `technology` (`universes.technology_level`):
+/// every die is thrown as it would be in a world with none, and what the
+/// world cannot have ([`fits`]) is left out once it is thrown or drawn, so
+/// the room holds what it would hold in a world with none, less that.
+pub fn furnish_at(
+    name: &str,
+    kind: Option<&str>,
+    density: Option<&str>,
+    technology: Option<&str>,
+) -> Vec<Thing> {
     let kits = data::kits();
     let Some((kind, kit)) = kind.and_then(|kind| kits.kinds.iter().find(|(k, _)| k == kind)) else {
         return Vec::new();
@@ -140,7 +169,14 @@ pub fn furnish(name: &str, kind: Option<&str>, density: Option<&str>) -> Vec<Thi
         .iter()
         .filter(|(_, share)| roll::die(kits.kit_die, &mut rng) <= *share)
         .map(|(piece, _)| piece)
+        .filter(|piece| fits(piece, technology))
         .collect();
+    let offered = |drawn: Vec<String>| -> Vec<String> {
+        drawn
+            .into_iter()
+            .filter(|name| fits(name, technology))
+            .collect()
+    };
     let mut things: Vec<Thing> = pieces
         .iter()
         .map(|piece| {
@@ -176,7 +212,7 @@ pub fn furnish(name: &str, kind: Option<&str>, density: Option<&str>) -> Vec<Thi
             "on"
         };
         let count = pool.count[roll::one_of(pool.count.len(), &mut rng)];
-        for thing in draw(&pool.from, count, &mut used, &mut rng) {
+        for thing in offered(draw(&pool.from, count, &mut used, &mut rng)) {
             things.push(Thing {
                 kit_key: format!("{kind}/{piece}/{thing}"),
                 name: thing,
@@ -192,7 +228,7 @@ pub fn furnish(name: &str, kind: Option<&str>, density: Option<&str>) -> Vec<Thi
     }
     if let Some((_, band)) = density.and_then(|word| kits.density.iter().find(|(d, _)| d == word)) {
         let count = band[roll::one_of(band.len(), &mut rng)];
-        for thing in draw(&kit.loose, count, &mut used, &mut rng) {
+        for thing in offered(draw(&kit.loose, count, &mut used, &mut rng)) {
             things.push(Thing {
                 kit_key: format!("{kind}/loose/{thing}"),
                 name: thing,
@@ -392,6 +428,61 @@ mod tests {
                 "letter opener"
             ]
         );
+    }
+
+    #[test]
+    fn a_world_with_no_technology_or_the_highest_is_furnished_as_always() {
+        for (kind, _) in &data::kits().kinds {
+            for n in 0..30 {
+                let name = format!("room {n}");
+                let always = furnish(&name, Some(kind), Some("cluttered"));
+                assert_eq!(
+                    furnish_at(&name, Some(kind), Some("cluttered"), None),
+                    always
+                );
+                assert_eq!(
+                    furnish_at(&name, Some(kind), Some("cluttered"), Some("space")),
+                    always
+                );
+                assert_eq!(
+                    furnish_at(&name, Some(kind), Some("cluttered"), Some("steam")),
+                    always
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_world_below_a_need_never_has_it_and_its_other_pieces_do_not_move() {
+        let needed: Vec<&str> = data::kits().needs.iter().map(|(n, _)| n.as_str()).collect();
+        let mut dropped = false;
+        for kind in ["street", "square", "courtyard", "crossing"] {
+            for n in 0..200 {
+                let name = format!("street {n}");
+                let always = furnish(&name, Some(kind), Some("cluttered"));
+                let hand = furnish_at(&name, Some(kind), Some("cluttered"), Some("hand"));
+                assert!(
+                    hand.iter().all(|t| !needed.contains(&t.name.as_str())),
+                    "{hand:?}"
+                );
+                let keys = |things: &[Thing]| -> Vec<String> {
+                    things
+                        .iter()
+                        .filter(|t| !needed.contains(&t.name.as_str()))
+                        .map(|t| t.kit_key.clone())
+                        .collect()
+                };
+                assert_eq!(keys(&hand), keys(&always), "{kind} {name}");
+                dropped |= hand.len() < always.len();
+            }
+        }
+        assert!(
+            dropped,
+            "some street loses a lamp post or a handbill by hand"
+        );
+        assert!(!fits("timetable", Some("hand")));
+        assert!(fits("timetable", Some("print")));
+        assert!(fits("notice", Some("hand")));
     }
 
     #[test]
