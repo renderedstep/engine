@@ -110,7 +110,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// which reads as none, so its lots are counted on its name; and the
 /// footprint a world file set on one of its things
 /// (`items.footprint_width`, `items.footprint_depth`), which reads as none,
-/// so the kits table's or one pace by one (`footprint`).
+/// so the kits table's or one pace by one (`footprint`); and the world's
+/// technology level (`universes.technology_level`), which reads as none, so
+/// a room is stocked from the whole kits table (`kit::furnish_at`).
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -141,6 +143,7 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column town_strips.street varchar pk=0",
     "column items.footprint_width integer pk=0",
     "column items.footprint_depth integer pk=0",
+    "column universes.technology_level varchar pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor
