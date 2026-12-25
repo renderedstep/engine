@@ -88,6 +88,7 @@ pub mod store;
 pub mod text;
 pub mod town;
 pub mod town_generator;
+pub mod town_map;
 pub mod turn;
 pub mod volition;
 pub mod ways;

@@ -572,12 +572,12 @@ impl Engine {
         self.lay_out_towns_naming(story, dry_run, None)
     }
 
-    /// [`Engine::lay_out_towns`], with each town the engine draws a plan for
-    /// named by the map creator through `models` ([`crate::map_creator`])
-    /// before any room of it is written: one call per drawn town, where
-    /// `models` name towns, its conversation filed under no game. A designed
-    /// plan is never named, and a dry run asks nothing and keeps the drawn
-    /// names.
+    /// [`Engine::lay_out_towns`], with each town that has no plan decided by
+    /// the map creator through `models` ([`crate::map_creator`]) and drawn
+    /// from its picks ([`crate::town_map`]) before any room of it is
+    /// written: one call per such town, where `models` name towns, its
+    /// conversation filed under no game. A designed plan is never sent, and
+    /// a dry run asks nothing and draws the one shape.
     pub fn lay_out_towns_naming(
         &mut self,
         story: i64,

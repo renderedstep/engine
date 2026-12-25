@@ -40,10 +40,10 @@
 //! north yard", "the square". A street is its own street (`Strip::street`),
 //! so its lots are counted on it and a stretch is told where it runs; the
 //! square and a yard are not. A name the story already holds is passed
-//! over. No model places any of it. Where the host's models name towns,
-//! the map creator (`map_creator`) then names every strip in one call
-//! before a room is laid out, and a strip whose answered name fails the
-//! engine's check keeps the closed list's.
+//! over. No model places or names any of it. This is the shape every town
+//! with no plan is drawn in where the map creator (`map_creator`) is not
+//! asked or gives no answer; where it answers, the town is drawn from its
+//! picks instead (`town_map`).
 //!
 //! DRAWN ONCE AND KEPT. The plan is drawn as the town is laid out and
 //! written beside it as the town's `town_strips` and `plots` rows
@@ -101,34 +101,34 @@ enum Role {
 
 /// A run of ground along one side of a strip that plots stand on.
 #[derive(Clone, Copy, Debug)]
-struct Run {
-    strip: usize,
+pub(crate) struct Run {
+    pub(crate) strip: usize,
     /// The side of the strip the plots stand on.
-    side: &'static str,
+    pub(crate) side: &'static str,
     /// The first and last-but-one pace along the strip the run covers.
-    from: i64,
-    to: i64,
+    pub(crate) from: i64,
+    pub(crate) to: i64,
     /// The line of the strip's side: where each plot's frontage wall stands.
-    line: i64,
+    pub(crate) line: i64,
     /// Whether the plots are laid from `to` back towards `from`: from the
     /// end nearest the hub.
-    backwards: bool,
+    pub(crate) backwards: bool,
 }
 
 impl Run {
     /// Whether the run goes along the x axis: a north or south side.
-    fn along_x(&self) -> bool {
+    pub(crate) fn along_x(&self) -> bool {
         self.side == NORTH || self.side == SOUTH
     }
 
-    fn length(&self) -> i64 {
+    pub(crate) fn length(&self) -> i64 {
         self.to - self.from
     }
 
     /// The plot `frontage` paces along and `depth` deep, `at` paces from
     /// the run's first end, and its door cell: the middle of its frontage
     /// wall, the western or northern of two.
-    fn plot(&self, at: i64, frontage: i64, depth: i64) -> (Box, Spot) {
+    pub(crate) fn plot(&self, at: i64, frontage: i64, depth: i64) -> (Box, Spot) {
         let start = if self.backwards {
             self.to - at - frontage
         } else {
@@ -187,7 +187,7 @@ impl Run {
 }
 
 /// A whole number from a band, both ends included.
-fn from_band((low, high): (i64, i64), rng: &mut Random) -> i64 {
+pub(crate) fn from_band((low, high): (i64, i64), rng: &mut Random) -> i64 {
     low + roll::one_of((high - low + 1) as usize, rng) as i64
 }
 
@@ -556,6 +556,8 @@ pub fn draw(
         plots,
         door_cap: DESIGNED_MAX_EXITS,
         longest_stretch: Some(LONGEST_STRETCH),
+        quarters: Vec::new(),
+        lot_names: Vec::new(),
     }
 }
 
@@ -563,7 +565,7 @@ pub fn draw(
 /// in tiers: the square's own list; or each sort of street or yard after
 /// the side ("the east lane"), then each again after "second" and on
 /// ("the second east lane").
-fn names(kind: &str, side: &str) -> Vec<Vec<String>> {
+pub(crate) fn names(kind: &str, side: &str) -> Vec<Vec<String>> {
     if kind == SQUARE {
         return SQUARE_NAMES
             .iter()
@@ -595,7 +597,11 @@ fn names(kind: &str, side: &str) -> Vec<Vec<String>> {
 
 /// One of the free names of the first tier that has any, drawn; none when
 /// every name is taken, and the strip is laid out under its placeholder.
-fn pick(tiers: &[Vec<String>], free: &dyn Fn(&String) -> bool, rng: &mut Random) -> Option<String> {
+pub(crate) fn pick(
+    tiers: &[Vec<String>],
+    free: &dyn Fn(&String) -> bool,
+    rng: &mut Random,
+) -> Option<String> {
     tiers.iter().find_map(|tier| {
         let open: Vec<&String> = tier.iter().filter(|name| free(name)).collect();
         (!open.is_empty()).then(|| open[roll::one_of(open.len(), rng)].clone())
@@ -685,7 +691,7 @@ mod tests {
                             ways_in,
                             &anchor_sizes[..anchors],
                             &nothing_taken,
-                            &mut |_| {},
+                            None,
                         );
                         let count = room_count(&town);
                         assert_eq!(plan.strips.len(), count, "{what}");
@@ -842,16 +848,7 @@ mod tests {
             streets: 9,
             square: true,
         };
-        let draw = |id| {
-            lay_out(
-                &place(id),
-                &town,
-                1,
-                &[(12, 10)],
-                &nothing_taken,
-                &mut |_| {},
-            )
-        };
+        let draw = |id| lay_out(&place(id), &town, 1, &[(12, 10)], &nothing_taken, None);
         assert_eq!(draw(42), draw(42));
         assert_ne!(draw(42).0, draw(43).0, "another town draws another plan");
     }
@@ -865,7 +862,7 @@ mod tests {
             streets: 6,
             square: true,
         };
-        let (plan, laid) = lay_out(&place(5), &town, 1, &[], &nothing_taken, &mut |_| {});
+        let (plan, laid) = lay_out(&place(5), &town, 1, &[], &nothing_taken, None);
         assert_eq!(laid.ways_in, vec![Some(0)]);
         let boxes: Vec<Box> = plan.strips.iter().map(|strip| strip.bounds).collect();
         assert_eq!(plan.strips[0].kind, SQUARE);
@@ -891,7 +888,7 @@ mod tests {
             square: true,
         };
         let taken = |name: &str| name == "the square";
-        let (plan, _) = lay_out(&place(8), &town, 0, &[], &taken, &mut |_| {});
+        let (plan, _) = lay_out(&place(8), &town, 0, &[], &taken, None);
         assert!(
             matches!(
                 plan.strips[0].name.as_deref(),
@@ -914,7 +911,7 @@ mod tests {
             assert!(sorts.iter().any(|sort| name.ends_with(sort)), "{name}");
         }
         let every_name_taken = |_: &str| true;
-        let (plan, _) = lay_out(&place(8), &town, 0, &[], &every_name_taken, &mut |_| {});
+        let (plan, _) = lay_out(&place(8), &town, 0, &[], &every_name_taken, None);
         assert!(
             plan.strips.iter().all(|strip| strip.name.is_none()),
             "left to its placeholder"
@@ -933,7 +930,7 @@ mod tests {
             // The square is stretched to the widest, so two stand on its
             // two sides and the other two fit no run of the high street.
             let wide = [(90, 9), (90, 9), (90, 9), (90, 9), (8, 8)];
-            let (plan, laid) = lay_out(&place(3), &town, 2, &wide, &nothing_taken, &mut |_| {});
+            let (plan, laid) = lay_out(&place(3), &town, 2, &wide, &nothing_taken, None);
             let plotted: Vec<usize> = plan.plots.iter().filter_map(|plot| plot.anchor).collect();
             assert_eq!(&plotted[..2], [0, 1], "{streets} streets");
             assert!(
@@ -959,16 +956,16 @@ mod tests {
             streets: 3,
             square: true,
         };
-        let (drawn, _) = lay_out(&place(5), &town, 0, &[], &nothing_taken, &mut |_| {});
+        let (drawn, _) = lay_out(&place(5), &town, 0, &[], &nothing_taken, None);
         let mut kept = place(5);
         kept.footprint = Some((drawn.footprint.0 + 40, drawn.footprint.1 + 20));
-        let (wide, _) = lay_out(&kept, &town, 0, &[], &nothing_taken, &mut |_| {});
+        let (wide, _) = lay_out(&kept, &town, 0, &[], &nothing_taken, None);
         assert_eq!(wide.footprint, kept.footprint.unwrap());
         assert_eq!(wide.strips[0].bounds.x, drawn.strips[0].bounds.x + 20);
         assert_eq!(wide.strips[0].bounds.y, drawn.strips[0].bounds.y + 10);
         kept.footprint = Some((4, 4));
         assert_eq!(
-            lay_out(&kept, &town, 0, &[], &nothing_taken, &mut |_| {})
+            lay_out(&kept, &town, 0, &[], &nothing_taken, None)
                 .0
                 .footprint,
             drawn.footprint

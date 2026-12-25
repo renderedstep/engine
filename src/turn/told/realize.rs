@@ -362,8 +362,9 @@ impl Turn<'_, '_> {
     /// A town is never written: nothing describes it but its streets. The
     /// first time anybody walks into one the world's loader left unlaid,
     /// it is laid out here exactly as the loader would have (`turn::town`),
-    /// a drawn plan named by the map creator in this game's conversation
-    /// where the models name towns, and walked into at its first street.
+    /// a town with no plan decided by the map creator in this game's
+    /// conversation where the models name towns, and walked into at its
+    /// first street.
     fn lay_out_town(&mut self, location: i64) -> Result<(), Error> {
         self.m.store.savepoint()?;
         let filed = crate::map_creator::filed(

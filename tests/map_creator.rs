@@ -1,7 +1,7 @@
 //! The map creator: A Town of Three Streets (Thornwick, which has no
 //! designed plan) laid out as the world's loader lays it out, through models
-//! that answer the map creator's one call with names, and the rows read
-//! back: every reader after it reads the names it gave.
+//! that answer the map creator's one call, and the rows read back: the town
+//! drawn from the picks, and every reader after it reading the names given.
 
 use renderedstep_engine::engine::Engine;
 use renderedstep_engine::map_creator::{PURPOSE, SCHEMA};
@@ -17,15 +17,15 @@ const THORNWICK: i64 = 1_000_000_003;
 
 /// Models that answer every call with `answer`, and keep what they were
 /// asked.
-struct Namer {
+struct Mapper {
     names: bool,
     answer: Result<Value, Failure>,
     asked: Vec<(String, Call)>,
 }
 
-impl Namer {
-    fn answering(answer: Value) -> Namer {
-        Namer {
+impl Mapper {
+    fn answering(answer: Value) -> Mapper {
+        Mapper {
             names: true,
             answer: Ok(answer),
             asked: Vec::new(),
@@ -33,7 +33,7 @@ impl Namer {
     }
 }
 
-impl Models for Namer {
+impl Models for Mapper {
     fn ask(
         &mut self,
         _book: &mut Book,
@@ -84,30 +84,38 @@ fn opened(extra: &str) -> (Engine, i64) {
 }
 
 /// Thornwick laid out through `models`, and its rows.
-fn laid(models: &mut Namer) -> (Engine, Records) {
+fn laid(models: &mut Mapper) -> Records {
     let (mut engine, story) = opened("");
     let towns = engine
         .lay_out_towns_naming(story, false, Some(models))
         .unwrap();
     assert_eq!(towns.len(), 1);
-    let records = engine.store().load().unwrap();
-    (engine, records)
+    engine.store().load().unwrap()
 }
 
-/// The town's strips' names and streets, in order.
-fn strips(records: &Records) -> Vec<(String, Option<String>, Option<String>)> {
+/// The town's strips, rooms and lots as they were written.
+fn rows(records: &Records) -> String {
+    let mut out: Vec<String> = Vec::new();
     let mut strips: Vec<_> = records.table("town_strips").iter().collect();
     strips.sort_by_key(|row| int(row, "position"));
-    strips
-        .iter()
-        .map(|row| {
-            (
-                string(row, "kind").to_string(),
-                text(row, "name").map(str::to_string),
-                text(row, "street").map(str::to_string),
-            )
-        })
-        .collect()
+    for row in strips {
+        out.push(format!(
+            "strip {} {:?} {:?}",
+            string(row, "kind"),
+            text(row, "name"),
+            text(row, "street")
+        ));
+    }
+    for row in records.select("locations", |row| {
+        int(row, "parent_location_id") == Some(THORNWICK)
+    }) {
+        out.push(format!(
+            "room {} {:?}",
+            string(row, "name"),
+            text(row, "kind")
+        ));
+    }
+    out.join("\n")
 }
 
 /// The names of the town's streets, square and yards, in id order.
@@ -121,159 +129,147 @@ fn rooms(records: &Records) -> Vec<String> {
         .collect()
 }
 
-/// What the closed list names Thornwick, laid out with no map creator.
-fn drawn() -> Vec<String> {
+/// Thornwick laid out with no map creator.
+fn plain() -> Records {
     let (mut engine, story) = opened("");
     engine.lay_out_towns(story, false).unwrap();
-    rooms(&engine.store().load().unwrap())
+    engine.store().load().unwrap()
 }
-
-const NAMES: [&str; 4] = [
-    "the Well Square",
-    "Tanners' Row",
-    "the Cooper's Yard",
-    "Candle Lane",
-];
 
 fn answer() -> Value {
     json!({
-        "strip_1": NAMES[0],
-        "strip_2": NAMES[1],
-        "strip_3": NAMES[2],
-        "strip_4": NAMES[3],
+        "size": "village",
+        "pattern": "around a square",
+        "quarters": [
+            {"trade": "market", "where": "the heart", "name": "the Candle Quarter", "streets": ["Wick Street", "Chandlers' Row", "Wax Lane"]},
+            {"trade": "crafts", "where": "east", "name": "the Forge End", "streets": ["Bellows Row", "Tallow Lane", "Anvil Walk"]}
+        ],
+        "landmarks": [
+            {"kind": "well", "where": "the heart", "name": "the Old Well Yard"},
+            {"kind": "temple", "where": "the heart", "name": "the Candle Temple"},
+            {"kind": "guildhall", "where": "the heart", "name": "the Chandlers' Hall"}
+        ],
+        "square": "the Candle Square",
+        "main_street": "the High Street"
     })
 }
 
-/// One call, filed under the map creator, carrying the whole plan and
-/// asking for one name per strip by its schema; and every strip, its room
-/// and every lot on a street named from the answer.
+/// One call, filed under the map creator, before anything is drawn,
+/// telling the world's count and asking for picks by the schema; the town
+/// drawn from them: the square, the main street and the landmark named as
+/// picked, a street a quarter's, every street the world asks for.
 #[test]
-fn one_call_names_every_strip_and_the_lots_read_it() {
-    let mut models = Namer::answering(answer());
-    let (_engine, records) = laid(&mut models);
+fn one_call_decides_and_names_the_town() {
+    let mut models = Mapper::answering(answer());
+    let records = laid(&mut models);
     assert_eq!(models.asked.len(), 1, "one call per town");
     let (purpose, call) = &models.asked[0];
     assert_eq!(purpose, PURPOSE);
-    let schema = call.schema.as_ref().unwrap();
-    assert_eq!(schema["name"], json!(SCHEMA));
-    assert_eq!(
-        schema["schema"]["required"],
-        json!(["strip_1", "strip_2", "strip_3", "strip_4"])
-    );
+    assert_eq!(call.schema.as_ref().unwrap()["name"], json!(SCHEMA));
     assert!(
-        call.user.contains("## The Town\nname: Thornwick\n"),
+        call.user
+            .contains("The world says it has 3 streets and a square.\n"),
         "{}",
         call.user
     );
-    assert!(call
-        .user
-        .contains("The way in from The North Road arrives on it."));
-    assert_eq!(rooms(&records), NAMES.map(str::to_string).to_vec());
-    let strips = strips(&records);
-    for ((kind, name, street), given) in strips.iter().zip(NAMES) {
-        assert_eq!(name.as_deref(), Some(given));
-        assert_eq!(street.as_deref(), (kind == "street").then_some(given));
-    }
-    let lots: Vec<String> = records
+    assert!(call.user.contains("Its way in: from The North Road.\n"));
+    let rooms = rooms(&records);
+    assert_eq!(rooms[0], "the Candle Square", "{}", self::rows(&records));
+    assert!(
+        rooms.iter().any(|room| room.contains("the High Street")),
+        "{rooms:?}"
+    );
+    assert!(
+        rooms.contains(&"the Old Well Yard".to_string()),
+        "{rooms:?}"
+    );
+    let streets: Vec<String> = records
+        .table("town_strips")
+        .iter()
+        .filter_map(|row| text(row, "street").map(str::to_string))
+        .fold(Vec::new(), |mut seen, street| {
+            if !seen.contains(&street) {
+                seen.push(street);
+            }
+            seen
+        });
+    assert_eq!(streets.len(), 3, "{streets:?}");
+    assert_ne!(rooms, self::rooms(&plain()));
+}
+
+/// A landmark building stands under its own name, unless the world already
+/// stands one of its sort in the town: Thornwick's Shrine is a temple, so
+/// the temple picked is dropped and the guildhall stands.
+#[test]
+fn a_landmark_building_keeps_its_name() {
+    let mut models = Mapper::answering(answer());
+    let records = laid(&mut models);
+    let lots: Vec<&str> = records
         .select("locations", |row| {
             int(row, "parent_location_id") == Some(THORNWICK) && int(row, "x").is_none()
         })
         .into_iter()
-        .map(|row| string(row, "name").to_string())
+        .map(|row| string(row, "name"))
         .collect();
+    assert!(lots.contains(&"the Chandlers' Hall"), "{lots:?}");
+    assert!(!lots.contains(&"the Candle Temple"), "{lots:?}");
     assert!(
-        lots.iter().any(|lot| lot.ends_with(" on Tanners' Row")),
-        "{lots:?}"
-    );
-    assert!(
-        lots.iter().any(|lot| lot.ends_with(" on Candle Lane")),
-        "{lots:?}"
-    );
-    assert!(!lots.iter().any(|lot| lot.contains("the east")), "{lots:?}");
-}
-
-/// The names change nothing else: the same boxes, kinds, plots and
-/// doorways as the town the closed list names.
-#[test]
-fn naming_moves_nothing_the_plan_drew() {
-    let shape = |records: &Records| {
-        let mut rows: Vec<String> = records
-            .table("town_strips")
-            .iter()
-            .chain(records.table("plots"))
-            .map(|row| {
-                [
-                    "position", "kind", "x", "y", "width", "depth", "strip", "side",
-                ]
-                .map(|column| format!("{:?}", row.get(column)))
-                .join(" ")
-            })
-            .collect();
-        rows.sort();
-        rows
-    };
-    let mut models = Namer::answering(answer());
-    let (_engine, named) = laid(&mut models);
-    let (mut engine, story) = opened("");
-    engine.lay_out_towns(story, false).unwrap();
-    let plain = engine.store().load().unwrap();
-    assert_eq!(shape(&named), shape(&plain));
-    assert_eq!(
-        named.table("location_connections").len(),
-        plain.table("location_connections").len()
+        lots.len() < 60,
+        "a village of three streets: {} lots",
+        lots.len()
     );
 }
 
-/// A name that fails the engine's check -- the town's own name in it, a
-/// comma, blank, too long, a place the story holds, or another strip's --
-/// leaves that strip the closed list's name, and only that strip.
+/// Names that fail the engine's check -- the town's own name in it, a
+/// comma, a place the story holds -- are not used, and the closed list's
+/// stand in.
 #[test]
-fn a_name_that_fails_keeps_the_closed_lists() {
-    let drawn = drawn();
-    let mut models = Namer::answering(json!({
-        "strip_1": "the Well Square",
-        "strip_2": "Thornwick Row",
-        "strip_3": "The Inn",
-        "strip_4": "the well square",
-    }));
-    let (_engine, records) = laid(&mut models);
+fn a_name_that_fails_is_not_used() {
+    let mut answer = answer();
+    answer["square"] = json!("Thornwick Square");
+    answer["main_street"] = json!("The Inn");
+    answer["quarters"][0]["streets"] = json!(["the row, by the mill"]);
+    let mut models = Mapper::answering(answer);
+    let records = laid(&mut models);
     let rooms = rooms(&records);
-    assert_eq!(rooms[0], drawn[0], "a name another strip gave is nobody's");
-    assert_eq!(rooms[1], drawn[1]);
-    assert_eq!(rooms[2], drawn[2]);
-    assert_eq!(rooms[3], drawn[3]);
+    assert_eq!(rooms[0], "the square");
+    for room in &rooms {
+        assert!(!room.contains("Thornwick"), "{rooms:?}");
+        assert!(!room.starts_with("The Inn"), "{rooms:?}");
+        assert!(!room.contains("by the mill"), "{rooms:?}");
+    }
 }
 
 /// A failed call, an answer that is not an object, or models that do not
-/// name towns (the engine sweep's) leave every strip the closed list's name;
-/// the last asks nothing.
+/// name towns (the engine sweep's) lay the town out exactly as with no map
+/// creator; the last asks nothing.
 #[test]
-fn no_answer_keeps_every_drawn_name() {
-    let drawn = drawn();
+fn no_answer_draws_the_one_shape() {
+    let plain = rows(&plain());
     for mut models in [
-        Namer {
+        Mapper {
             names: true,
             answer: Err(Failure::Provider("down".into())),
             asked: Vec::new(),
         },
-        Namer::answering(json!("the Well Square")),
-        Namer {
+        Mapper::answering(json!("a village")),
+        Mapper {
             names: false,
-            ..Namer::answering(answer())
+            ..Mapper::answering(answer())
         },
     ] {
-        let (_engine, records) = laid(&mut models);
-        assert_eq!(rooms(&records), drawn);
+        let records = laid(&mut models);
+        assert_eq!(rows(&records), plain);
         assert_eq!(models.asked.len(), usize::from(models.names));
     }
 }
 
-/// A town laid out already is never named again, a dry run asks nothing,
-/// and a designed plan is never named.
+/// A town laid out already is never drawn again, a dry run asks nothing,
+/// and a designed plan is never sent.
 #[test]
-fn only_a_town_drawn_now_is_named() {
+fn only_a_town_drawn_now_is_asked_for() {
     let (mut engine, story) = opened("");
-    let mut models = Namer::answering(answer());
+    let mut models = Mapper::answering(answer());
     engine
         .lay_out_towns_naming(story, true, Some(&mut models))
         .unwrap();
@@ -286,17 +282,17 @@ fn only_a_town_drawn_now_is_named() {
         .lay_out_towns_naming(story, false, Some(&mut models))
         .unwrap();
     assert!(again.is_empty());
-    assert_eq!(models.asked.len(), 1, "a laid-out town is never renamed");
+    assert_eq!(models.asked.len(), 1, "a laid-out town is never redrawn");
 
     let designed = "
 INSERT INTO town_strips (town_id, position, kind, x, y, width, depth, created_at, updated_at) VALUES(1000000001, 0, 'square', 0, 0, 20, 20, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
 INSERT INTO town_strips (town_id, position, kind, x, y, width, depth, created_at, updated_at) VALUES(1000000001, 1, 'street', 20, 6, 30, 8, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
 ";
     let (mut engine, story) = opened(designed);
-    let mut models = Namer::answering(answer());
+    let mut models = Mapper::answering(answer());
     let laid = engine
         .lay_out_towns_naming(story, false, Some(&mut models))
         .unwrap();
     assert_eq!(laid.len(), 1);
-    assert!(models.asked.is_empty(), "a designed plan is never named");
+    assert!(models.asked.is_empty(), "a designed plan is never sent");
 }

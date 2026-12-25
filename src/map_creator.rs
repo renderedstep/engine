@@ -1,40 +1,41 @@
-//! The map creator: one model call per drawn town, made after its plan is
-//! drawn (`town_generator`) and before any room of it is written, that names
-//! every street, square and yard of the plan together, so the names fit one
-//! another and the town ("Tanners' Row", "the Well Square").
+//! The map creator: one model call per town the engine draws a plan for,
+//! made before the plan is drawn and before any room of it is written. It
+//! decides what kind of town it is -- its size, the pattern its streets
+//! take, its quarters and the trade each lives by, the landmarks it is known
+//! for -- each a word of the engine's closed lists (`data/location/town.yml`),
+//! and names the square, the main street, each quarter, a list of streets
+//! for each quarter, and each landmark. It sets no number: the engine draws
+//! the town from the picks on the town's own generator (`town_map`).
 //!
-//! It is told the whole plan, each strip by its key (`strip_1` on): its sort,
-//! its size, where in the town it lies, the strips it joins, the ways in that
-//! arrive on it and what stands along it, side by side; and the world's facts
-//! about the town: the universe's land, trade, technology and people, the
-//! story, and the town's own words. It answers one name per strip, keyed as
-//! it was told.
+//! It is told the world's facts about the town: the universe's land, trade,
+//! technology and people, the story, the town's own words, how many streets
+//! and whether a square the world gives it, the buildings already standing
+//! in it and its ways in.
 //!
-//! WHAT A MODEL PROPOSES IS ADMITTED, NEVER OBEYED. Each name is checked
-//! (`accept`): written, shorter than `NAME_LIMIT` and at most `MOST_WORDS`
-//! words, no comma, not a placeholder, never the town's own name nor one the
-//! story already gives a place, a person or a thing
-//! (`realization::name_refused`), and no other strip's. A strip whose name
-//! fails keeps the name the plan was drawn with, from the closed list. The
-//! names kept are the plan's (`apply`), written on its `town_strips` rows
-//! with it, so every reader after -- the lots' names on their street, the
-//! route sentence, the map, the room writer, the narrator -- reads them.
+//! WHAT A MODEL PROPOSES IS ADMITTED, NEVER OBEYED. A pick off its list is
+//! rolled by the engine instead, and a landmark off the list is dropped
+//! (`Picks::read`). Each name is checked as it is given (`admissible`):
+//! written, shorter than `NAME_LIMIT` and at most `MOST_WORDS` words, no
+//! comma, not a placeholder, never the town's own name nor one the story
+//! already gives a place, a person or a thing (`realization::name_refused`),
+//! and no other strip's. A strip with no name that passes takes the closed
+//! list's. The names are the plan's, written on its `town_strips` rows with
+//! it, so every reader after -- the lots' names on their street, the route
+//! sentence, the map, the room writer, the narrator -- reads them.
 //!
-//! A designed plan is never named here, and a town laid out already is
-//! never named again: the call is made only as a town with no plan is first
-//! drawn (`turn::town`), and only where the host's models say they name
-//! towns (`model::Models::names_towns`). The engine sweep's replayed models
-//! do not, so a swept town keeps the closed list's names.
+//! A designed plan is never sent here, and a town laid out already is never
+//! drawn again: the call is made only as a town with no plan is first drawn
+//! (`turn::town`), and only where the host's models say they name towns
+//! (`model::Models::names_towns`). The engine sweep's replayed models do
+//! not, so a swept town is drawn in the one shape with the closed list's
+//! names, as before.
 
 use crate::arrival::prompt_details;
-use crate::boxes::{EAST, NORTH, SOUTH, WEST};
-use crate::facts::indefinite_article;
 use crate::realization::name_refused;
 use crate::records::{int, string, text, Records, Row};
-use crate::schemas::{field, string as text_field, to_json_schema};
-use crate::text::{is_blank, natural_key};
-use crate::town::{direction, TownPlan, SQUARE, STREET};
-use crate::town_generator::YARD;
+use crate::schemas::{array, field, object, string as text_field, to_json_schema};
+use crate::text::is_blank;
+use crate::town::Town;
 use serde_json::{json, Value};
 
 /// What a map creator's conversation is filed under.
@@ -43,11 +44,21 @@ pub const PURPOSE: &str = "town_map";
 /// The name of the schema its answer takes.
 pub const SCHEMA: &str = "Town::MapSchema";
 
-/// A strip's name is shorter than this many characters.
+/// A name is shorter than this many characters.
 pub const NAME_LIMIT: usize = 40;
 
-/// A strip's name is at most this many words.
+/// A name is at most this many words.
 pub const MOST_WORDS: usize = 6;
+
+/// The most quarters a town is read with.
+pub const MOST_QUARTERS: usize = 4;
+
+/// The most landmarks a town is read with.
+pub const MOST_LANDMARKS: usize = 4;
+
+/// The fewest and most street names a quarter is asked for, and read with.
+pub const FEWEST_STREET_NAMES: usize = 3;
+pub const MOST_STREET_NAMES: usize = 6;
 
 /// The universe's fields the map creator is told.
 const UNIVERSE_FIELDS: [&str; 5] = [
@@ -58,88 +69,153 @@ const UNIVERSE_FIELDS: [&str; 5] = [
     "civilizations",
 ];
 
-/// `SYSTEM`: who the map creator is.
-pub const SYSTEM: &str = "You draw the maps of a text adventure. The game has already laid out a
-town: every street, square and yard, where each one lies and what stands
-along it. You give each of them the name the people who live there call it
-by. They are one town's names, so make them belong together and to the
-town: its trade, its people and its land.
+/// Who the map creator is.
+pub const SYSTEM: &str =
+    "You draw the maps of a text adventure. Before anyone walks into a town, you
+decide what kind of town it is: how big it is, the shape its streets take,
+the quarters it is divided into and the trade each lives by, and the places
+it is known for. The game draws the streets and buildings from what you
+decide, and every name you give is the name the people who live there use.
+Make the town belong to its world: its trade, its people and its land.
 
 DO NOT INCLUDE EMOJIS IN YOUR RESPONSE.
 ";
 
-/// The key a strip is told and answered under: `strip_1` for the first.
-pub fn key(index: usize) -> String {
-    format!("strip_{}", index + 1)
-}
+/// What a name's schema says of it.
+const A_NAME: &str = "A short noun phrase, never a comma in it.";
 
-/// What a strip is, in a word: a square, a street or a yard.
-fn sort(kind: &str) -> &'static str {
-    match kind {
-        SQUARE => "square",
-        YARD => "yard",
-        STREET => "street",
-        _ => "open ground",
-    }
-}
-
-/// The ways a street runs, along its longer side.
-fn runs(bounds: &crate::boxes::Box) -> &'static str {
-    if bounds.width >= bounds.depth {
-        "east and west"
-    } else {
-        "north and south"
-    }
+/// A closed list's words, joined.
+fn words(list: &[String]) -> String {
+    list.join(", ")
 }
 
 /// What the map creator is told and asked, as a builder writes a request:
 /// `{system, user, schema, history}`. `town` is the town's location row,
-/// `anchors` the names of the buildings its plots' anchors index, and
-/// `ways_in` the names of the places its ways in lead from, which arrive on
-/// its first strip.
+/// `count` what its `towns` row gives, `anchors` the names of the
+/// buildings the world already stands in it, and `ways_in` the names of the
+/// places its ways in lead from.
 pub fn request(
     records: &Records,
     town: &Row,
-    plan: &TownPlan,
+    count: &Town,
     anchors: &[String],
     ways_in: &[String],
 ) -> Value {
     json!({
         "system": SYSTEM,
-        "user": prompt(records, town, plan, anchors, ways_in),
-        "schema": schema(plan),
+        "user": prompt(records, town, count, anchors, ways_in),
+        "schema": schema(),
         "history": [],
     })
 }
 
-/// The schema the answer takes: one name for each strip, by its key.
-pub fn schema(plan: &TownPlan) -> Value {
-    let fields = plan
-        .strips
+/// The schema the answer takes: each pick from its closed list, and the
+/// names.
+pub fn schema() -> Value {
+    let table = crate::data::location_town();
+    let sizes: Vec<&str> = table.sizes.iter().map(|size| size.name.as_str()).collect();
+    let trades: Vec<&str> = table
+        .trades
         .iter()
-        .enumerate()
-        .map(|(index, strip)| {
-            field(
-                &key(index),
-                text_field(&format!(
-                    "What {}, the {} of the plan, is called. A short noun phrase, never a comma in it.",
-                    key(index),
-                    sort(strip.kind)
-                )),
-            )
-        })
+        .map(|(trade, _)| trade.as_str())
         .collect();
-    to_json_schema(SCHEMA, fields)
+    let kinds: Vec<&str> = table
+        .landmarks
+        .iter()
+        .map(|(kind, _)| kind.as_str())
+        .collect();
+    let quarter = object(
+        None,
+        vec![
+            field(
+                "trade",
+                text_field("What the quarter lives by.").choices(&trades),
+            ),
+            field(
+                "where",
+                text_field("Which part of the town it is.").choices(&table.wheres),
+            ),
+            field(
+                "name",
+                text_field(&format!("What the quarter is called. {A_NAME}")),
+            ),
+            field(
+                "streets",
+                array(
+                    "Names for streets in this quarter, in the order they should be used.",
+                    text_field(&format!("A street's name. {A_NAME}")).into(),
+                )
+                .min_items(FEWEST_STREET_NAMES as i64)
+                .max_items(MOST_STREET_NAMES as i64),
+            ),
+        ],
+    );
+    let landmark = object(
+        None,
+        vec![
+            field("kind", text_field("What the landmark is.").choices(&kinds)),
+            field(
+                "where",
+                text_field("Which part of the town it is in.").choices(&table.wheres),
+            ),
+            field("name", text_field(&format!("What it is called. {A_NAME}"))),
+        ],
+    );
+    to_json_schema(
+        SCHEMA,
+        vec![
+            field("size", text_field("How big the town is.").choices(&sizes)),
+            field(
+                "pattern",
+                text_field("The shape its streets take.").choices(&table.patterns),
+            ),
+            field(
+                "quarters",
+                array(
+                    "The parts the town is divided into, and the trade each lives by.",
+                    quarter,
+                )
+                .min_items(1)
+                .max_items(MOST_QUARTERS as i64),
+            ),
+            field(
+                "landmarks",
+                array("The places the town is known for.", landmark)
+                    .min_items(0)
+                    .max_items(MOST_LANDMARKS as i64),
+            ),
+            field(
+                "square",
+                text_field(&format!(
+                    "What the square is called, if the town has one. {A_NAME}"
+                )),
+            ),
+            field(
+                "main_street",
+                text_field(&format!("What the main street is called. {A_NAME}")),
+            ),
+        ],
+    )
+}
+
+/// Words joined as English lists them: "a", "a and b", "a, b and c".
+fn list(words: &[String]) -> String {
+    match words {
+        [] => String::new(),
+        [one] => one.clone(),
+        [init @ .., last] => format!("{} and {last}", init.join(", ")),
+    }
 }
 
 /// The line the map creator is asked.
 pub fn prompt(
     records: &Records,
     town: &Row,
-    plan: &TownPlan,
+    count: &Town,
     anchors: &[String],
     ways_in: &[String],
 ) -> String {
+    let table = crate::data::location_town();
     let name = string(town, "name");
     let mut out = String::new();
     let story = int(town, "story_id").and_then(|story| records.find("stories", story));
@@ -166,107 +242,92 @@ pub fn prompt(
             out.push_str(&format!("{column}: {words}\n"));
         }
     }
-    let (width, depth) = plan.footprint;
+    let streets = count.streets.max(1);
     out.push_str(&format!(
-        "\n## The Plan\nThe game's own plan of {name}, already decided and not yours to change. {name} is {width} by {depth} paces across, and is laid out in {} parts:\n",
-        plan.strips.len()
+        "The world says it has {streets} {}{}.\n",
+        if streets == 1 { "street" } else { "streets" },
+        if count.square { " and a square" } else { "" }
     ));
-    for index in 0..plan.strips.len() {
-        out.push_str(&format!("- {}\n", describe(plan, index, anchors, ways_in)));
+    let named: Vec<String> = anchors
+        .iter()
+        .filter(|anchor| !is_blank(anchor))
+        .cloned()
+        .collect();
+    if !named.is_empty() {
+        out.push_str(&format!(
+            "Already standing in it, decided by the game: {}.\n",
+            named.join(", ")
+        ));
     }
+    let ways: Vec<String> = ways_in
+        .iter()
+        .filter(|way| !is_blank(way))
+        .cloned()
+        .collect();
+    if !ways.is_empty() {
+        out.push_str(&format!(
+            "{}: from {}.\n",
+            if ways.len() == 1 {
+                "Its way in"
+            } else {
+                "Its ways in"
+            },
+            list(&ways)
+        ));
+    }
+    let sizes: Vec<String> = table.sizes.iter().map(|size| size.name.clone()).collect();
+    let trades: Vec<String> = table
+        .trades
+        .iter()
+        .map(|(trade, _)| trade.clone())
+        .collect();
+    let kinds: Vec<String> = table
+        .landmarks
+        .iter()
+        .map(|(kind, _)| kind.clone())
+        .collect();
     out.push_str(&format!(
-        "\n## Instructions\nName every part of the plan above: {}.\n\
-- Give each the name the people of {name} call it by, for what the plan says it is and what stands along it\n\
-- Make the names belong together, as one town's streets do, and to the town above: its trade, its people and its land\n\
-- A short noun phrase carrying the article English wants on it, 2 to 4 words: \"the tanners' row\", \"the well square\", \"the long yard\" -- these show the form only; never use one\n\
-- A street's name says it is a street (a row, a lane, a way, a walk...), the square's a square, a yard's a yard or a court\n\
-- Never put the town's own name into a name, never a comma, and never give two parts the same name\n\
-- Never give a part the name of a building, a person or a place already named above\n",
-        (0..plan.strips.len()).map(key).collect::<Vec<_>>().join(", ")
+        "\n## Instructions\n\
+Decide what kind of town {name} is. Choose every pick from its list below
+and nothing else; the game draws the streets and buildings from your picks,
+and decides every number itself.
+- size: {}
+- pattern: {}
+- quarters: one to four, each with
+  - trade: {}
+  - where: {}
+  - name: what the quarter is called
+  - streets: three to six names for streets in it
+- landmarks: none to four, each with
+  - kind: {}
+  - where: {}
+  - name: what it is called
+- square: what the square is called, if the town has one
+- main_street: what its main street is called
+Pick what fits the world above and what already stands in the town; do not
+pick a landmark the town already has.
+Every name: a short noun phrase carrying the article English wants on it,
+2 to 4 words: \"the tanners' row\", \"the well square\", \"the long yard\" -- these
+show the form only; never use one. A street's name says it is a street (a
+row, a lane, a way, a walk...), a square's a square, a yard's a yard or a
+court. Never put the town's own name into a name, never a comma, and never
+give two things the same name or the name of anything already named above.
+",
+        words(&sizes),
+        words(&table.patterns),
+        words(&trades),
+        words(&table.wheres),
+        words(&kinds),
+        words(&table.wheres),
     ));
     out
 }
 
-/// One strip of the plan, said in a line: its key, sort and size, where it
-/// lies, what it joins, the ways in that arrive on it, and what stands along
-/// it, side by side.
-fn describe(plan: &TownPlan, index: usize, anchors: &[String], ways_in: &[String]) -> String {
-    let strip = &plan.strips[index];
-    let bounds = &strip.bounds;
-    let mut line = format!(
-        "{}: {} {}, {} by {} paces",
-        key(index),
-        indefinite_article(sort(strip.kind)),
-        sort(strip.kind),
-        bounds.width,
-        bounds.depth
-    );
-    if strip.kind == STREET {
-        line.push_str(&format!(", running {}", runs(bounds)));
-    }
-    if index == 0 {
-        line.push_str(", where the town's ways in arrive");
-    } else {
-        line.push_str(&format!(
-            ", on the {} side of the town",
-            direction(bounds, plan.footprint)
-        ));
-    }
-    line.push('.');
-    let joins: Vec<String> = plan
-        .strips
-        .iter()
-        .enumerate()
-        .filter(|(other, them)| *other != index && them.bounds.shares_a_wall(bounds))
-        .map(|(other, them)| format!("{} (the {})", key(other), sort(them.kind)))
-        .collect();
-    if !joins.is_empty() {
-        line.push_str(&format!(" It joins {}.", list(&joins)));
-    }
-    if index == 0 && !ways_in.is_empty() {
-        line.push_str(&format!(
-            " The way in from {} arrives on it.",
-            list(ways_in)
-        ));
-    }
-    let mut sides: Vec<String> = Vec::new();
-    for side in [NORTH, EAST, SOUTH, WEST] {
-        let standing: Vec<String> = plan
-            .plots
-            .iter()
-            .filter(|plot| plot.strip == index && plot.side == side)
-            .filter_map(|plot| match (plot.anchor, plot.kind) {
-                (Some(anchor), _) => anchors.get(anchor).cloned(),
-                (None, Some(kind)) => Some(format!("{} {kind}", indefinite_article(kind))),
-                (None, None) => None,
-            })
-            .collect();
-        if !standing.is_empty() {
-            sides.push(format!("on its {side} side, {}", list(&standing)));
-        }
-    }
-    if sides.is_empty() {
-        line.push_str(" Nothing stands along it.");
-    } else {
-        line.push_str(&format!(" Along it: {}.", sides.join("; ")));
-    }
-    line
-}
-
-/// Words joined as English lists them: "a", "a and b", "a, b and c".
-fn list(words: &[String]) -> String {
-    match words {
-        [] => String::new(),
-        [one] => one.clone(),
-        [init @ .., last] => format!("{} and {last}", init.join(", ")),
-    }
-}
-
-/// Whether `name` is one a strip of the town `town` may take: written,
-/// short, no comma, and none the story already holds
-/// (`realization::name_refused`, which also refuses the town's own name in
-/// it).
-fn admissible(records: &Records, town: &Row, name: &str) -> bool {
+/// Whether `name`, a name a model gave, is one a strip, quarter or
+/// building of the town `town` may take: written, short, no comma, and none
+/// the story already holds (`realization::name_refused`, which also refuses
+/// the town's own name in it).
+pub fn admissible(records: &Records, town: &Row, name: &str) -> bool {
     !is_blank(name)
         && name.chars().count() < NAME_LIMIT
         && name.split_whitespace().count() <= MOST_WORDS
@@ -275,7 +336,8 @@ fn admissible(records: &Records, town: &Row, name: &str) -> bool {
 
 /// Asks `models` the map creator's `request` in a conversation filed under
 /// `filed`, and answers what it answered; none where the models do not name
-/// towns, or the call failed in any way, so the plan keeps its drawn names.
+/// towns, or the call failed in any way, so the town is drawn in the one
+/// shape.
 pub fn ask(
     models: &mut dyn crate::model::Models,
     book: &mut crate::model::Book,
@@ -293,8 +355,8 @@ pub fn ask(
         .map(|answer| answer.content)
 }
 
-/// A conversation of the map creator's, filed under no game: a town laid
-/// out as its world is loaded.
+/// A conversation of the map creator's: in a game, for a town first walked
+/// into, or under none, for a town laid out as its world is loaded.
 pub fn filed(playthrough: Option<i64>, player: Option<i64>) -> crate::model::Filed {
     crate::model::Filed {
         purpose: PURPOSE.to_string(),
@@ -303,69 +365,6 @@ pub fn filed(playthrough: Option<i64>, player: Option<i64>) -> crate::model::Fil
         player,
     }
 }
-
-/// The names the plan's strips are laid out under, read from the map
-/// creator's `answer`: each strip's answered name where it is admissible
-/// and no other strip's, else the name the plan was drawn with. A strip
-/// answered a name another strip keeps is given its drawn name, and the
-/// names checked again until none is shared.
-pub fn accept(
-    records: &Records,
-    town: &Row,
-    plan: &TownPlan,
-    answer: &Value,
-) -> Vec<Option<String>> {
-    let drawn: Vec<Option<String>> = plan.strips.iter().map(|strip| strip.name.clone()).collect();
-    let mut chosen: Vec<Option<String>> = (0..plan.strips.len())
-        .map(|index| {
-            answer
-                .get(key(index))
-                .and_then(Value::as_str)
-                .map(|name| name.trim().to_string())
-                .filter(|name| admissible(records, town, name))
-        })
-        .collect();
-    loop {
-        let names: Vec<Option<&String>> = chosen
-            .iter()
-            .zip(&drawn)
-            .map(|(chosen, drawn)| chosen.as_ref().or(drawn.as_ref()))
-            .collect();
-        let clashes: Vec<usize> = chosen
-            .iter()
-            .enumerate()
-            .filter(|(index, name)| {
-                name.as_ref().is_some_and(|name| {
-                    names.iter().enumerate().any(|(other, them)| {
-                        other != *index
-                            && them.is_some_and(|them| natural_key(them) == natural_key(name))
-                    })
-                })
-            })
-            .map(|(index, _)| index)
-            .collect();
-        if clashes.is_empty() {
-            break;
-        }
-        for index in clashes {
-            chosen[index] = None;
-        }
-    }
-    chosen
-        .into_iter()
-        .zip(drawn)
-        .map(|(chosen, drawn)| chosen.or(drawn))
-        .collect()
-}
-
-/// The most quarters a town is read with.
-pub const MOST_QUARTERS: usize = 4;
-
-/// The most landmarks a town is read with.
-pub const MOST_LANDMARKS: usize = 4;
-
-/// The most street names a quarter is read with.
-pub const MOST_STREET_NAMES: usize = 6;
 
 /// One quarter as the map creator picked it. A pick off its closed list
 /// (`data/location/town.yml`) is none, for the engine to roll.
@@ -386,9 +385,9 @@ pub struct PickedLandmark {
 }
 
 /// What the map creator decided for a town, read against the engine's
-/// closed lists and nothing more: no name here is checked yet (`accept`
-/// checks each as it is given to a strip), and no number is read, since the
-/// answer carries none.
+/// closed lists and nothing more: no name here is checked yet
+/// (`admissible` checks each as it is given), and no number is read, since
+/// the answer carries none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Picks {
     /// None for the engine to roll.
@@ -487,64 +486,11 @@ impl Picks {
     }
 }
 
-/// The plan with the names `names` gives its strips: a street is its own
-/// street, named on it, as the plan was drawn.
-pub fn apply(plan: &mut TownPlan, names: Vec<Option<String>>) {
-    for (strip, name) in plan.strips.iter_mut().zip(names) {
-        strip.street = name.clone().filter(|_| strip.kind == STREET);
-        strip.name = name;
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::boxes::{Box, Spot};
     use crate::records::Records;
-    use crate::town::{Plot, Strip};
     use serde_json::json;
-
-    fn strip(kind: &'static str, x: i64, width: i64, depth: i64, name: &str) -> Strip {
-        Strip {
-            bounds: Box {
-                x,
-                y: 0,
-                z: 0,
-                width,
-                depth,
-            },
-            kind,
-            name: Some(name.to_string()),
-            street: (kind == STREET).then(|| name.to_string()),
-        }
-    }
-
-    fn plan() -> TownPlan {
-        TownPlan {
-            footprint: (60, 20),
-            strips: vec![
-                strip(SQUARE, 20, 20, 20, "the square"),
-                strip(STREET, 40, 20, 4, "the east way"),
-                strip(STREET, 0, 20, 4, "the west way"),
-            ],
-            plots: vec![Plot {
-                strip: 1,
-                side: NORTH,
-                bounds: Box {
-                    x: 40,
-                    y: -6,
-                    z: 0,
-                    width: 6,
-                    depth: 6,
-                },
-                door: Spot { x: 42, y: -1 },
-                anchor: None,
-                kind: Some("house"),
-            }],
-            door_cap: 12,
-            longest_stretch: Some(40),
-        }
-    }
 
     fn records() -> (Records, Row) {
         let mut records = Records::default();
@@ -561,68 +507,54 @@ mod tests {
     }
 
     #[test]
-    fn every_strip_is_asked_for_by_its_key() {
+    fn the_town_is_told_and_every_list_offered() {
         let (records, town) = records();
-        let request = request(&records, &town, &plan(), &[], &["The North Road".into()]);
-        let schema = &request["schema"]["schema"];
-        assert_eq!(schema["required"], json!(["strip_1", "strip_2", "strip_3"]));
+        let request = request(
+            &records,
+            &town,
+            &Town {
+                streets: 3,
+                square: true,
+            },
+            &["The Inn".into()],
+            &["The North Road".into()],
+        );
         let user = request["user"].as_str().unwrap();
-        assert!(user.contains("- strip_1: a square, 20 by 20 paces, where the town's ways in arrive. It joins strip_2 (the street) and strip_3 (the street). The way in from The North Road arrives on it. Nothing stands along it."), "{user}");
-        assert!(user.contains("- strip_2: a street, 20 by 4 paces, running east and west, on the east side of the town. It joins strip_1 (the square). Along it: on its north side, a house."), "{user}");
-    }
-
-    #[test]
-    fn a_good_answer_names_every_strip() {
-        let (records, town) = records();
-        let answer = json!({"strip_1": "the Well Square", "strip_2": "Tanners' Row", "strip_3": " the Mill Lane "});
+        assert!(user.contains("## The Town\nname: Thornwick\nteaser: A market town.\nThe world says it has 3 streets and a square.\nAlready standing in it, decided by the game: The Inn.\nIts way in: from The North Road.\n"), "{user}");
+        assert!(user.contains("- size: hamlet, village, small town, town, large town\n"));
+        let schema = &request["schema"]["schema"];
         assert_eq!(
-            accept(&records, &town, &plan(), &answer),
-            vec![
-                Some("the Well Square".into()),
-                Some("Tanners' Row".into()),
-                Some("the Mill Lane".into())
-            ]
+            schema["required"],
+            json!([
+                "size",
+                "pattern",
+                "quarters",
+                "landmarks",
+                "square",
+                "main_street"
+            ])
+        );
+        assert_eq!(schema["properties"]["size"]["enum"][4], json!("large town"));
+        assert_eq!(
+            schema["properties"]["quarters"]["items"]["properties"]["streets"]["maxItems"],
+            json!(6)
         );
     }
 
     #[test]
-    fn a_name_that_fails_keeps_the_drawn_one() {
+    fn a_name_is_admitted_only_when_it_passes() {
         let (records, town) = records();
+        assert!(admissible(&records, &town, "Tanners' Row"));
         for bad in [
-            json!(""),
-            json!("Thornwick"),
-            json!("the Thornwick row"),
-            json!("the row, by the mill"),
-            json!("The Inn"),
-            json!("a very long name that runs on and on past the end"),
-            json!(7),
+            "",
+            "Thornwick",
+            "the Thornwick row",
+            "the row, by the mill",
+            "The Inn",
+            "a very long name that runs on and on past the end",
         ] {
-            let answer =
-                json!({"strip_1": "the Well Square", "strip_2": bad, "strip_3": "the Mill Lane"});
-            assert_eq!(
-                accept(&records, &town, &plan(), &answer)[1].as_deref(),
-                Some("the east way"),
-                "{answer}"
-            );
+            assert!(!admissible(&records, &town, bad), "{bad}");
         }
-    }
-
-    #[test]
-    fn no_two_strips_share_a_name() {
-        let (records, town) = records();
-        // Two answers the same: both keep their drawn names.
-        let answer =
-            json!({"strip_1": "the Well Square", "strip_2": "Mill Row", "strip_3": "mill row"});
-        let names = accept(&records, &town, &plan(), &answer);
-        assert_eq!(names[1].as_deref(), Some("the east way"));
-        assert_eq!(names[2].as_deref(), Some("the west way"));
-        // An answer that is another strip's drawn name, where that strip
-        // keeps it, gives way.
-        let answer =
-            json!({"strip_1": "the Well Square", "strip_2": "", "strip_3": "the east way"});
-        let names = accept(&records, &town, &plan(), &answer);
-        assert_eq!(names[1].as_deref(), Some("the east way"));
-        assert_eq!(names[2].as_deref(), Some("the west way"));
     }
 
     #[test]
@@ -684,21 +616,5 @@ mod tests {
         assert_eq!(picks.main_street, None);
         assert_eq!(Picks::read(&json!("a town")), Picks::default());
         assert_eq!(Picks::read(&json!({"size": 4})).size, None);
-    }
-
-    #[test]
-    fn applied_names_name_a_street_on_itself() {
-        let mut plan = plan();
-        apply(
-            &mut plan,
-            vec![
-                Some("the Well Square".into()),
-                Some("Tanners' Row".into()),
-                None,
-            ],
-        );
-        assert_eq!(plan.strips[0].street, None);
-        assert_eq!(plan.strips[1].lot_street(), Some("Tanners' Row"));
-        assert_eq!(plan.strips[2].name, None);
     }
 }
