@@ -1034,9 +1034,24 @@ pub fn draw(
     }
     let mut street_names: Vec<Option<String>> = vec![None; streets.len()];
     for (index, street) in streets.iter().enumerate() {
-        let quarter = street_strips[index]
+        // The quarter most of its stretches lie in, the nearer on a tie: a
+        // street leaving the heart is named for where it goes, not for its
+        // first stretch.
+        let mut counts: Vec<(usize, usize)> = Vec::new();
+        for quarter in street_strips[index]
             .iter()
-            .find_map(|strip| quarter_of[*strip]);
+            .filter_map(|strip| quarter_of[*strip])
+        {
+            match counts.iter_mut().find(|(seen, _)| *seen == quarter) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((quarter, 1)),
+            }
+        }
+        let most = counts.iter().map(|(_, count)| *count).max().unwrap_or(0);
+        let quarter = counts
+            .iter()
+            .find(|(_, count)| *count == most)
+            .map(|(quarter, _)| *quarter);
         let mut found = None;
         if street.role == Role::Main {
             if let Some(name) = picks.main_street.as_deref() {
