@@ -1126,10 +1126,17 @@ pub fn draw(
                     candidates.push(format!("{name}, by {theirs}"));
                 }
             }
+            // A street with one stretch between its top and foot has a
+            // middle; a longer one counts its stretches from the top, so the
+            // names read in order along it.
+            if count == 3 {
+                candidates.push(format!("the middle of {name}"));
+            } else if let Some(word) = crate::town::ordinal(nth + 1) {
+                candidates.push(format!("the {word} stretch of {name}"));
+            }
             candidates.push(name.clone());
-            candidates.push(format!("the middle of {name}"));
-            for (ordinal, _) in (0..count).enumerate() {
-                if let Some(word) = crate::town::ordinal(ordinal + 2) {
+            for ordinal in 2..=count {
+                if let Some(word) = crate::town::ordinal(ordinal) {
                     candidates.push(format!("the {word} stretch of {name}"));
                 }
             }
