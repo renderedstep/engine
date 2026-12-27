@@ -526,14 +526,13 @@ mod tests {
                     "{kind} {hand:?}"
                 );
                 assert!(
-                    print.iter().all(|t| !["console", "screens", "fuel pump"]
-                        .contains(&t.name.as_str())),
+                    print
+                        .iter()
+                        .all(|t| !["console", "screens", "fuel pump"].contains(&t.name.as_str())),
                     "{kind} {print:?}"
                 );
                 dropped |= hand.len() < always.len();
-                kept_print |= print
-                    .iter()
-                    .any(|t| print_least.contains(&t.name.as_str()));
+                kept_print |= print.iter().any(|t| print_least.contains(&t.name.as_str()));
             }
         }
         assert!(dropped && kept_print);
