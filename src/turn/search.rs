@@ -136,7 +136,15 @@ impl Mechanics<'_> {
         let names = if written {
             Vec::new()
         } else {
-            kit::contents(&name, self.story_id(), template, &used)
+            let universe = int(self.game().story(), "universe_id")
+                .and_then(|universe| self.records.find("universes", universe));
+            kit::contents_at(
+                &name,
+                self.story_id(),
+                template,
+                &used,
+                universe.and_then(|universe| text(universe, "technology_level")),
+            )
         };
         let prefix = text(&fixture, "kit_key").unwrap_or(&name).to_string();
         for drawn in names {
