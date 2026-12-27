@@ -274,6 +274,19 @@ pub fn furnish_at(
 /// per thing, never a name already lying in the room (`used`). A piece the
 /// table has no inside for holds nothing.
 pub fn contents(piece: &str, story: i64, fixture: i64, used: &[String]) -> Vec<String> {
+    contents_at(piece, story, fixture, used, None)
+}
+
+/// [`contents`] in a world at `technology`: every die is thrown as it would
+/// be in a world with none, and what the world cannot have ([`fits`]) is left
+/// out once drawn, so the piece holds what it always would, less that.
+pub fn contents_at(
+    piece: &str,
+    story: i64,
+    fixture: i64,
+    used: &[String],
+    technology: Option<&str>,
+) -> Vec<String> {
     let kits = data::kits();
     let Some(pool) = kits
         .contents
@@ -293,6 +306,9 @@ pub fn contents(piece: &str, story: i64, fixture: i64, used: &[String]) -> Vec<S
     .generator();
     let count = pool.count[roll::one_of(pool.count.len(), &mut rng)];
     draw(&pool.from, count, &mut used.to_vec(), &mut rng)
+        .into_iter()
+        .filter(|name| fits(name, technology))
+        .collect()
 }
 
 /// What a name drawn into a closed piece is, as a kit [`Thing`] lying in it,
@@ -483,6 +499,60 @@ mod tests {
         assert!(!fits("timetable", Some("hand")));
         assert!(fits("timetable", Some("print")));
         assert!(fits("notice", Some("hand")));
+    }
+
+    #[test]
+    fn a_hand_world_has_no_indoor_piece_or_paper_that_needs_more_and_nothing_else_moves() {
+        let indoor = [
+            "filing cabinet",
+            "till",
+            "shower",
+            "receipt",
+            "ticket",
+            "console",
+            "screens",
+            "fuel pump",
+        ];
+        let print_least = ["filing cabinet", "till", "shower", "receipt", "ticket"];
+        let (mut dropped, mut kept_print) = (false, false);
+        for (kind, _) in &data::kits().kinds {
+            for n in 0..200 {
+                let name = format!("room {n}");
+                let always = furnish(&name, Some(kind), Some("cluttered"));
+                let hand = furnish_at(&name, Some(kind), Some("cluttered"), Some("hand"));
+                let print = furnish_at(&name, Some(kind), Some("cluttered"), Some("print"));
+                assert!(
+                    hand.iter().all(|t| !indoor.contains(&t.name.as_str())),
+                    "{kind} {hand:?}"
+                );
+                assert!(
+                    print.iter().all(|t| !["console", "screens", "fuel pump"]
+                        .contains(&t.name.as_str())),
+                    "{kind} {print:?}"
+                );
+                dropped |= hand.len() < always.len();
+                kept_print |= print
+                    .iter()
+                    .any(|t| print_least.contains(&t.name.as_str()));
+            }
+        }
+        assert!(dropped && kept_print);
+        for piece in ["till", "toll box", "desk drawer", "files"] {
+            for fixture in 1..200 {
+                let always = contents(piece, 7, fixture, &[]);
+                let hand = contents_at(piece, 7, fixture, &[], Some("hand"));
+                assert!(hand.iter().all(|n| n != "receipt" && n != "ticket"));
+                let kept: Vec<String> = always
+                    .into_iter()
+                    .filter(|n| n != "receipt" && n != "ticket")
+                    .collect();
+                assert_eq!(hand, kept, "{piece} {fixture}");
+                assert_eq!(
+                    contents_at(piece, 7, fixture, &[], Some("print")),
+                    contents(piece, 7, fixture, &[])
+                );
+            }
+        }
     }
 
     #[test]

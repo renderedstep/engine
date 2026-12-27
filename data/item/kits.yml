@@ -87,7 +87,9 @@
 # (`universes.technology_level`); a world with none is furnished from the
 # whole table, as every world always was. `needs` names the least a thing
 # takes -- a printed handbill, a timetable or a map, a lamp post lit for the
-# town, a fountain fed by pipes -- and a world below it never has it: its
+# town, a fountain fed by pipes, and indoors a receipt, a ticket, a filing
+# cabinet, a till, a shower (`print`), a console, screens, a fuel pump
+# (`power`) -- and a world below it never has it: its
 # die is still thrown and its name still drawn, then it is left out, so
 # the room holds what it always would, less that. A name it does not list fits any
 # world. What a kit holds stays this table's; a world lists no things.
@@ -739,3 +741,11 @@ needs:
   handbill: print
   timetable: print
   map: print
+  receipt: print
+  ticket: print
+  filing cabinet: print
+  till: print
+  shower: print
+  console: power
+  screens: power
+  fuel pump: power
