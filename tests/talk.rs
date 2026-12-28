@@ -769,3 +769,103 @@ fn a_dead_companion_stays_where_they_fell() {
         .unwrap();
     assert_eq!(world, None);
 }
+
+/// The column as the game's migration adds it to `interactions`.
+const ADD_SPOKEN_LINE: &str = r#"ALTER TABLE "interactions" ADD "spoken_line" text;"#;
+
+/// A whole answer in which Maren says the words aloud.
+fn saying(line: &str) -> Value {
+    let mut content = reaction("none");
+    content["action"] = json!(format!("Maren looks you over and says, \"{line}\""));
+    content["spoken_line"] = json!(line);
+    content
+}
+
+fn kept_line(engine: &Engine) -> Option<String> {
+    engine
+        .store()
+        .connection()
+        .query_row("SELECT spoken_line FROM interactions", [], |row| row.get(0))
+        .unwrap()
+}
+
+/// The owner's follow-up of 2026-12-04: who says a line is a record. The
+/// character's own answer carries the words they said, the engine files them
+/// on the interaction of the character it asked, and the narrator is told to
+/// keep them.
+#[test]
+fn the_words_a_person_said_are_kept_on_their_interaction_and_told_to_the_narrator() {
+    let (mut engine, playthrough) = gate(ADD_SPOKEN_LINE);
+    let line = "State your business at the gate.";
+    let (submitted, replay) = talk(
+        &mut engine,
+        playthrough,
+        "says",
+        vec![answer(saying(line)), narrated("Maren looks you over.")],
+    );
+    submitted.unwrap();
+    replay.finish().unwrap();
+
+    assert_eq!(kept_line(&engine).as_deref(), Some(line));
+    let asked = replay.sent()[0]["schema"]["schema"]["properties"]["spoken_line"].clone();
+    assert_eq!(
+        asked["maxLength"], 480,
+        "the character is asked for the line"
+    );
+    let told = replay.sent()[1]["user"].as_str().unwrap().to_string();
+    assert!(told.contains(&format!("spoken_line: {line}")), "{told}");
+}
+
+/// Saying nothing aloud is an answer, not a refusal, and is kept as no line.
+#[test]
+fn a_person_who_says_nothing_aloud_has_no_spoken_line() {
+    let (mut engine, playthrough) = gate(ADD_SPOKEN_LINE);
+    let mut content = reaction("none");
+    content["spoken_line"] = json!("");
+    let (submitted, replay) = talk(
+        &mut engine,
+        playthrough,
+        "silent",
+        vec![answer(content), narrated("Maren says nothing.")],
+    );
+    submitted.unwrap();
+    replay.finish().unwrap();
+
+    assert_eq!(kept_line(&engine), None);
+}
+
+/// A line cut off at its cap is refused like any other field of the answer.
+#[test]
+fn a_spoken_line_at_its_cap_fails_before_the_narrator_is_asked() {
+    let (mut engine, playthrough) = gate(ADD_SPOKEN_LINE);
+    let mut content = reaction("none");
+    content["spoken_line"] = json!("a".repeat(480));
+    let (submitted, replay) = talk(&mut engine, playthrough, "cut", vec![answer(content)]);
+
+    assert!(
+        matches!(
+            &submitted,
+            Err(Error::Model(Failure::Rejected(reason))) if reason.contains("cut off")
+        ),
+        "{:?}",
+        submitted.map(|_| ())
+    );
+    replay.finish().unwrap();
+    assert_eq!(count(&engine, "interactions"), 0);
+}
+
+/// A database from before the column plays the talk as it always did.
+#[test]
+fn a_database_without_the_column_plays_a_spoken_line_and_keeps_none() {
+    let (mut engine, playthrough) = gate("");
+    let (submitted, replay) = talk(
+        &mut engine,
+        playthrough,
+        "older",
+        vec![answer(saying("Halt.")), narrated("Maren raises a hand.")],
+    );
+    submitted.unwrap();
+    replay.finish().unwrap();
+
+    assert_eq!(count(&engine, "interactions"), 1);
+}

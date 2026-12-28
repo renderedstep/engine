@@ -248,7 +248,7 @@ fn the_talk_narrator_is_asked_for_your_mother_and_told_the_line() {
         MAREN_IS_MOTHER,
         "Refer to the character as your mother. Refer to Maren as she/her/hers.",
         "Everything you know about your mother is the reaction above",
-        "put\nthe speech in your mother's mouth as written. Do not add facts about your mother,",
+        "put\nthe speech in your mother's mouth as written. When spoken_line is not empty, its words appear in the prose exactly as written,\ninside quotation marks. Do not add facts about your mother,",
         "action: Your mother says, \"Huh?\"",
         "Your mother turns to you, her eyes wide.",
         "Immediately your mother shuts her eyes",

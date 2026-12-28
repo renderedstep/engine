@@ -202,7 +202,7 @@ pub fn interaction_instructions(game: &Game, character: &Row) -> String {
          {desire_section}{addressee_section}\n\
          If someone asks you a question, you should respond as if you are the character. NEVER BREAK CHARACTER.\n\n\
          ## Voice\n\
-         You answer in six fields, and each one has its own register.\n\n\
+         You answer in seven fields, and each one has its own register.\n\n\
          pre_thought and post_thought are your private thoughts. Think them in the first person, as \"I\". \
          Nobody hears them, so nothing in them is a line of speech.\n\
          pre_feeling and post_feeling are two or three words each. No sentences.\n\
@@ -212,7 +212,9 @@ pub fn interaction_instructions(game: &Game, character: &Row) -> String {
          Inside the quotes you are talking out loud: say \"I\", never your own name. \
          Nobody says \"{fullname} does not know\" out loud.\n\
          Outside the quotes you are described from outside: {called}, {}, {}. \
-         A bare \"I\" out there reads as the person you are talking to rather than as you.\n\n\
+         A bare \"I\" out there reads as the person you are talking to rather than as you.\n\
+         spoken_line is only the words you say out loud, exactly as they are in action, \
+         without the quotation marks. Leave it out when you say nothing aloud.\n\n\
          Answer AS {fullname}, not about {}. Do not plan the answer and do not weigh what {called} \
          would probably think -- think the thought and say the line.\n\n",
         prompt_details(records, universe, &["physics", "race_names", "civilizations", "politics", "religion"]),
@@ -547,7 +549,7 @@ pub fn narrator_request(
         "{moment}\n## The exchange\n\
          {addressee} says or does: {line}\n\
          {fullname}'s reaction, in {determiner} own words:\n\
-         pre_thought: {}\npre_feeling: {}\naction: {}\npost_thought: {}\npost_feeling: {}\n\n\
+         pre_thought: {}\npre_feeling: {}\naction: {}\nspoken_line: {}\npost_thought: {}\npost_feeling: {}\n\n\
          ## Instructions\n\
          Write what happens in the second person, present tense, from the player's side. The player is \"you\".\n\
          Refer to the character as {name}. Refer to {fullname} as {}. Use those pronouns and no others.\n\
@@ -555,7 +557,8 @@ pub fn narrator_request(
          does with {determiner} hands and eyes, not for a tour. Add nobody who is not listed above.\n\n\
          {bystander}Everything you know about {name} is the reaction above and the exchange itself. Render the thoughts\n\
          and feelings as what they look like from outside -- a pause, a glance, a change of tone -- and put\n\
-         the speech in {name}'s mouth as written. Do not add facts about {name}, do not narrate what\n\
+         the speech in {name}'s mouth as written. When spoken_line is not empty, its words appear in the prose exactly as written,\n\
+         inside quotation marks. Do not add facts about {name}, do not narrate what\n\
          {subject} will do next, and do not answer for the player.\n\n\
          One or two short paragraphs. Do not offer the player choices and do not end on a question to them.\n\n\
          ## Example input\n\
@@ -564,6 +567,7 @@ pub fn narrator_request(
          pre_thought: Is that a question for me? I think so. I should probably answer.\n\
          pre_feeling: surprised, nervous\n\
          action: {opening} says, \"Huh?\"\n\
+         spoken_line: Huh?\n\
          post_thought: Why did I just make that noise?\n\
          post_feeling: anxious, embarrassed\n\n\
          ## Example output\n\
@@ -577,6 +581,7 @@ pub fn narrator_request(
         field("pre_thought"),
         field("pre_feeling"),
         field("action"),
+        field("spoken_line"),
         field("post_thought"),
         field("post_feeling"),
         forms.rule,
