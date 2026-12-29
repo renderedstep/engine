@@ -114,7 +114,9 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// (`items.footprint_width`, `items.footprint_depth`), which reads as none,
 /// so the kits table's or one pace by one (`footprint`); and the world's
 /// technology level (`universes.technology_level`), which reads as none, so
-/// a room is stocked from the whole kits table (`kit::furnish_at`).
+/// a room is stocked from the whole kits table (`kit::furnish_at`); and the
+/// words a person said aloud in a conversation (`interactions.spoken_line`),
+/// which reads as none and is written only where it is there.
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -147,6 +149,7 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column items.footprint_width integer pk=0",
     "column items.footprint_depth integer pk=0",
     "column universes.technology_level varchar pk=0",
+    "column interactions.spoken_line text pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor

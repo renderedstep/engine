@@ -630,10 +630,14 @@ pub fn interaction() -> Value {
     to_json_schema("Interaction::Schema", interaction_fields())
 }
 
-/// `Interaction::Schema.with_actions(choices)`: the six fields and the
-/// engine action a reply may take.
+/// `Interaction::Schema.with_actions(choices)`: the six fields, the
+/// spoken line and the engine action a reply may take.
 pub fn interaction_with_actions<S: AsRef<str>>(choices: &[S]) -> Value {
     let mut fields = interaction_fields();
+    fields.push(optional(
+        "spoken_line",
+        string("The words you said out loud, exactly as they are in action, without quotation marks. Leave it out if you said nothing aloud. At most 480 characters.").max(480),
+    ));
     fields.push(field(
         "engine_action",
         string("One immediate action token from the offered list, or none. Choose according to your own motivations; requests need not be accepted.")

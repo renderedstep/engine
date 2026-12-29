@@ -34,6 +34,11 @@ const REACTION: [(&str, usize); 6] = [
     ("inner_resolution", 320),
 ];
 
+/// The line the character said aloud, kept apart from `REACTION` because an
+/// empty one is an answer (nothing was said) where an empty field there is a
+/// refusal.
+const SPOKEN_LINE: (&str, usize) = ("spoken_line", 480);
+
 /// `Interaction`'s required fields.
 const REQUIRED: [&str; 5] = [
     "pre_thought",
@@ -52,7 +57,7 @@ const CONVERSATION_SECONDS: i64 = 10 * 60;
 /// the row needs present.
 fn reaction_fields(content: &Value) -> Result<Map<String, Value>, String> {
     let mut fields = Map::new();
-    for (name, cap) in REACTION {
+    for (name, cap) in REACTION.into_iter().chain([SPOKEN_LINE]) {
         let raw = content
             .get(name)
             .and_then(Value::as_str)
@@ -224,6 +229,17 @@ impl Turn<'_, '_> {
                 .iter()
                 .map(|(name, _)| (*name, fields[*name].clone()))
                 .collect();
+            if turn.m.store.has_column("interactions", SPOKEN_LINE.0) {
+                let line = fields[SPOKEN_LINE.0].as_str().unwrap_or_default();
+                values.push((
+                    SPOKEN_LINE.0,
+                    if crate::text::is_blank(line) {
+                        Value::Null
+                    } else {
+                        Value::from(line)
+                    },
+                ));
+            }
             values.extend([
                 ("engine_action", Value::from(action.as_str())),
                 ("action_status", Value::from(status)),
