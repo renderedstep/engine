@@ -116,7 +116,10 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// technology level (`universes.technology_level`), which reads as none, so
 /// a room is stocked from the whole kits table (`kit::furnish_at`); and the
 /// words a person said aloud in a conversation (`interactions.spoken_line`),
-/// which reads as none and is written only where it is there.
+/// which reads as none and is written only where it is there; and the cell a
+/// stair or ladder lands in (`location_connections.landing_x`,
+/// `location_connections.landing_y`), which reads as none and which the
+/// engine never writes.
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -150,6 +153,8 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column items.footprint_depth integer pk=0",
     "column universes.technology_level varchar pk=0",
     "column interactions.spoken_line text pk=0",
+    "column location_connections.landing_x integer pk=0",
+    "column location_connections.landing_y integer pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor
