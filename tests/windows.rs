@@ -195,3 +195,126 @@ fn the_doctor_reports_a_window_in_the_middle_or_on_a_shared_wall_and_not_one_on_
     assert_eq!(doctor((3, 0)), vec![], "the north wall");
     assert_eq!(doctor((0, 2)), vec![], "the west wall");
 }
+
+/// The rule every window keeps, checked over every room from 1 by 1 to 6 by
+/// 6 paces, every choice of which of its four walls a neighbour touches
+/// (a whole neighbouring room, or one that meets only part of the wall), a
+/// neighbour meeting only at a corner, and twelve rows of each piece: a
+/// window or a sill stands on a cell against a wall no neighbour shares.
+/// "Shared" is read here from `Box::wall_towards`, the older statement of
+/// which wall a door between two rooms would be in.
+#[test]
+fn every_window_of_every_small_room_stands_against_a_wall_no_neighbour_shares() {
+    use renderedstep_engine::boxes::{EAST, NORTH, SOUTH, WEST};
+    let mut placed = 0;
+    for width in 1..=6 {
+        for depth in 1..=6 {
+            let room = Box {
+                x: 10,
+                y: 10,
+                z: 0,
+                width,
+                depth,
+            };
+            let region = Region::new(room, None).unwrap();
+            for touched in 0..16u8 {
+                for part in [false, true] {
+                    let mut neighbours = Vec::new();
+                    // Each neighbour is 3 paces thick, its run along the wall
+                    // the room's whole side, or its first pace only.
+                    let run_x = if part { 1 } else { width };
+                    let run_y = if part { 1 } else { depth };
+                    if touched & 1 != 0 {
+                        neighbours.push(Box {
+                            x: 10,
+                            y: 7,
+                            z: 0,
+                            width: run_x,
+                            depth: 3,
+                        });
+                    }
+                    if touched & 2 != 0 {
+                        neighbours.push(Box {
+                            x: 10 + width,
+                            y: 10,
+                            z: 0,
+                            width: 3,
+                            depth: run_y,
+                        });
+                    }
+                    if touched & 4 != 0 {
+                        neighbours.push(Box {
+                            x: 10,
+                            y: 10 + depth,
+                            z: 0,
+                            width: run_x,
+                            depth: 3,
+                        });
+                    }
+                    if touched & 8 != 0 {
+                        neighbours.push(Box {
+                            x: 7,
+                            y: 10,
+                            z: 0,
+                            width: 3,
+                            depth: run_y,
+                        });
+                    }
+                    // A room meeting only at a corner shares no wall.
+                    neighbours.push(Box {
+                        x: 10 + width,
+                        y: 10 + depth,
+                        z: 0,
+                        width: 3,
+                        depth: 3,
+                    });
+                    let shared: Vec<&str> = neighbours
+                        .iter()
+                        .filter_map(|other| room.wall_towards(other))
+                        .collect();
+                    let outside: Vec<&str> = [NORTH, EAST, SOUTH, WEST]
+                        .into_iter()
+                        .filter(|wall| !shared.contains(wall))
+                        .collect();
+                    let siblings: Vec<Region> = neighbours
+                        .iter()
+                        .map(|b| Region::new(*b, None).unwrap())
+                        .collect();
+                    for row in 1..=12 {
+                        for name in ["window", "barred window", "windowsill"] {
+                            let item = thing(row, name, None);
+                            let at = footprint::fit_row(
+                                1,
+                                &region,
+                                &siblings,
+                                Record::Item(row),
+                                Some(&item),
+                                footprint::ONE,
+                                &[],
+                            );
+                            assert!(
+                                room.contains(at),
+                                "{name} #{row} at {at:?} is off the floor of {room:?}"
+                            );
+                            if outside.is_empty() {
+                                continue;
+                            }
+                            let against = |wall: &str| match wall {
+                                NORTH => at.y == room.y,
+                                SOUTH => at.y == room.y + depth - 1,
+                                WEST => at.x == room.x,
+                                _ => at.x == room.x + width - 1,
+                            };
+                            assert!(
+                                outside.iter().any(|wall| against(wall)),
+                                "{name} #{row} at {at:?} in {width}x{depth} with walls {shared:?} shared"
+                            );
+                            placed += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(placed > 20_000, "the check placed only {placed} windows");
+}
