@@ -1,6 +1,5 @@
 //! Where each way out of a room that stands on its own opens (`layout::doors`),
-//! from TA-101's approved plan, part lone-doors: every door cell lies on its
-//! room's wall, no two ways out of a room share a cell, and a door is drawn
+//! every door cell lies on its room's wall, no two ways out of a room share a cell, and a door is drawn
 //! clear of what stands in the room, or the way keeps none.
 //!
 //! The rule is checked over every room from 2 by 2 to 6 by 6 paces, and over

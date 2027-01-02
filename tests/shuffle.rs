@@ -129,9 +129,8 @@ fn the_nightly_shuffle_turns_the_mobile_doorways_as_the_ruby_engine_does() {
 /// The nightly shuffle over a world whose lone rooms' ways all keep a door
 /// (the door columns are there): the doorway that stays in its mobile room
 /// keeps the door it had, and the one into the room it joins is recorded
-/// with its own, so every way out of a lone room keeps one afterwards
-/// (TA-101 part lone-doors: a recorded door is what keeps a door where it
-/// was drawn).
+/// with its own, so every way out of a lone room keeps one afterwards (a
+/// recorded door is what keeps a door where it was drawn).
 #[test]
 fn a_shuffled_doorway_keeps_its_rooms_door_and_the_one_it_joins_is_given_its_own() {
     use renderedstep_engine::layout;

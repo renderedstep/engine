@@ -1,5 +1,4 @@
-//! The door of each way out of a room that stands on its own, from TA-101's
-//! approved plan (part lone-doors): the engine records it on the way's row
+//! The door of each way out of a room that stands on its own: the engine records it on the way's row
 //! when the database has the door columns, and a game's perception reads it
 //! as the opening of the way.
 
