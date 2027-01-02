@@ -1,6 +1,17 @@
 ---
 story: A Ladder to a Loft
 steps:
+- id: in-at-the-door
+  type: "/move The Cottage Kitchen"
+  browser:
+    token: into-the-kitchen
+    replies:
+    - purpose: arrival
+      unavailable: true
+  expect:
+    changed: true
+    location: The Cottage Kitchen (realized)
+    storey: 0
 - id: a-wait-in-the-kitchen
   type: "/wait"
   browser:

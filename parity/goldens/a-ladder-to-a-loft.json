@@ -3,19 +3,81 @@
   "story": "A Ladder to a Loft",
   "steps": [
     {
-      "step": "step 1 a-wait-in-the-kitchen",
+      "step": "step 1 in-at-the-door",
       "player": "first",
-      "typed": "/wait",
+      "typed": "/move The Cottage Kitchen",
       "dump": {
         "location": {
-          "id": 1000000002,
+          "id": 1000000003,
           "name": "The Cottage Kitchen",
           "detail": "realized"
         },
         "storey": 0,
         "exits": [
           {
-            "id": 1000000003,
+            "id": 1000000001,
+            "name": "The Cottage Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000004,
+            "name": "The Cottage Loft",
+            "detail": "stub"
+          }
+        ],
+        "here": [],
+        "carrying": [],
+        "present": [],
+        "foes": [],
+        "inscription": [],
+        "hp": 13,
+        "hp_of": {},
+        "abilities": {
+          "strength": 11,
+          "dexterity": 12,
+          "will": 12
+        },
+        "dead": false,
+        "changed": true,
+        "change": "The browser turn completed.",
+        "refused": false,
+        "offers": null,
+        "understood": "move -> The Cottage Kitchen",
+        "resolved_by": "grammar",
+        "note": "into-the-kitchen: completed",
+        "drifts": 0,
+        "blows": 0,
+        "hazards": 0,
+        "quest": {},
+        "volitions": 0,
+        "acts": 0,
+        "ending": "none",
+        "ending_words": null,
+        "scheduled": 0,
+        "fired": 0,
+        "elapsed_minutes": 1.0,
+        "shown": null
+      }
+    },
+    {
+      "step": "step 2 a-wait-in-the-kitchen",
+      "player": "first",
+      "typed": "/wait",
+      "dump": {
+        "location": {
+          "id": 1000000003,
+          "name": "The Cottage Kitchen",
+          "detail": "realized"
+        },
+        "storey": 0,
+        "exits": [
+          {
+            "id": 1000000001,
+            "name": "The Cottage Lane",
+            "detail": "realized"
+          },
+          {
+            "id": 1000000004,
             "name": "The Cottage Loft",
             "detail": "stub"
           }
@@ -55,19 +117,19 @@
       }
     },
     {
-      "step": "step 2 up-the-ladder",
+      "step": "step 3 up-the-ladder",
       "player": "first",
       "typed": "/move The Cottage Loft",
       "dump": {
         "location": {
-          "id": 1000000003,
+          "id": 1000000004,
           "name": "The Cottage Loft",
           "detail": "realized"
         },
         "storey": 1,
         "exits": [
           {
-            "id": 1000000002,
+            "id": 1000000003,
             "name": "The Cottage Kitchen",
             "detail": "realized"
           }
@@ -107,19 +169,19 @@
       }
     },
     {
-      "step": "step 3 a-wait-in-the-loft",
+      "step": "step 4 a-wait-in-the-loft",
       "player": "first",
       "typed": "/wait",
       "dump": {
         "location": {
-          "id": 1000000003,
+          "id": 1000000004,
           "name": "The Cottage Loft",
           "detail": "realized"
         },
         "storey": 1,
         "exits": [
           {
-            "id": 1000000002,
+            "id": 1000000003,
             "name": "The Cottage Kitchen",
             "detail": "realized"
           }
