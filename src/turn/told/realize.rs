@@ -850,18 +850,33 @@ impl Turn<'_, '_> {
     /// other thing and person the world stands in the room.
     fn placement(&self, location: i64, record: spot::Record) -> Vec<(&'static str, Value)> {
         let records = &self.m.records;
+        let item = match record {
+            spot::Record::Item(item) => records.find("items", item),
+            spot::Record::Character(_) => None,
+        };
         let footprint = match record {
-            spot::Record::Item(item) => records
-                .find("items", item)
-                .map_or(crate::footprint::ONE, crate::footprint::of_item),
+            spot::Record::Item(_) => item.map_or(crate::footprint::ONE, crate::footprint::of_item),
             spot::Record::Character(_) => crate::footprint::PERSON,
         };
-        let placed = records
-            .find("locations", location)
-            .and_then(|room| crate::region::Region::of(room).expect("validated floor shape"))
-            .map(|region| {
+        let room = records.find("locations", location);
+        let placed = room
+            .and_then(|room| {
+                crate::region::Region::of(room)
+                    .expect("validated floor shape")
+                    .map(|region| (room, region))
+            })
+            .map(|(room, region)| {
                 let taken = crate::footprint::taken(records, location, Some(record));
-                spot::fit(self.m.story_id(), &region, record, None, footprint, &taken)
+                let siblings = crate::footprint::siblings_of(records, room);
+                crate::footprint::fit_row(
+                    self.m.story_id(),
+                    &region,
+                    &siblings,
+                    record,
+                    item,
+                    footprint,
+                    &taken,
+                )
             });
         match placed {
             Some(at) => vec![("x", Value::from(at.x)), ("y", Value::from(at.y))],

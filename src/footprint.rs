@@ -45,6 +45,9 @@ use crate::region::Region;
 /// The doctor's code for a footprint that reaches past its room's floor.
 pub const OUT_OF_BOUNDS: &str = "footprint_out_of_bounds";
 
+/// The doctor's code for a window that stands off every outside wall of its room.
+pub const WINDOW_OFF_AN_OUTSIDE_WALL: &str = "window_off_an_outside_wall";
+
 /// The doctor's code for two footprints that overlap.
 pub const OVERLAP: &str = "footprints_overlap";
 
@@ -100,6 +103,12 @@ impl Rect {
             .flat_map(move |y| (self.x..self.x + self.width).map(move |x| Spot { x, y }))
     }
 
+    /// Whether a cell it covers stands against one of `walls`.
+    pub fn against_any(&self, walls: &[crate::region::Boundary]) -> bool {
+        self.cells()
+            .any(|cell| walls.iter().any(|wall| Region::against(wall, cell)))
+    }
+
     /// Whether every cell it covers is floor of the room.
     pub fn inside(&self, room: &Region) -> bool {
         self.cells().all(|cell| room.contains(cell))
@@ -127,13 +136,71 @@ pub fn of_item(item: &Row) -> Footprint {
             return Footprint { width, depth };
         }
     }
-    let piece = text(item, "kit_key")
+    of_name(piece_of(item))
+}
+
+/// The piece a thing is: its kit row's (`kind/piece`), else its name.
+fn piece_of(item: &Row) -> &str {
+    text(item, "kit_key")
         .and_then(|key| match key.split('/').collect::<Vec<_>>()[..] {
             [_, piece] => Some(piece),
             _ => None,
         })
-        .unwrap_or_else(|| string(item, "name"));
-    of_name(piece)
+        .unwrap_or_else(|| string(item, "name"))
+}
+
+/// Whether a thing is a window: a piece or a name `data/item/kits.yml`
+/// lists as one.
+pub fn is_a_window(item: &Row) -> bool {
+    let piece = piece_of(item);
+    crate::data::kits().windows.iter().any(|name| name == piece)
+}
+
+/// Whether a thing is drawn against an outside wall when it is placed: a
+/// window, or a piece the kits stand on one.
+pub fn stands_on_an_outside_wall(item: &Row) -> bool {
+    let piece = piece_of(item);
+    is_a_window(item)
+        || crate::data::kits()
+            .on_an_outside_wall
+            .iter()
+            .any(|name| name == piece)
+}
+
+/// The rooms that stand beside `room` in the place around it: the others
+/// with its parent, on its storey. A room that stands on its own has none.
+pub fn siblings_of(records: &Records, room: &Row) -> Vec<Region> {
+    let (Some(parent), Some(storey)) = (int(room, "parent_location_id"), int(room, "z")) else {
+        return Vec::new();
+    };
+    records
+        .select("locations", |other| {
+            int(other, "parent_location_id") == Some(parent)
+                && int(other, "z") == Some(storey)
+                && id(other) != id(room)
+        })
+        .into_iter()
+        .filter_map(|other| Region::of(other).ok().flatten())
+        .collect()
+}
+
+/// [`crate::spot::fit`] for one row of a room, which draws a window or a
+/// sill against a wall no sibling shares and anything else as it always did.
+#[allow(clippy::too_many_arguments)]
+pub fn fit_row(
+    story: i64,
+    region: &Region,
+    siblings: &[Region],
+    record: crate::spot::Record,
+    item: Option<&Row>,
+    footprint: Footprint,
+    taken: &[Rect],
+) -> Spot {
+    let walls = match item {
+        Some(item) if stands_on_an_outside_wall(item) => region.outside_walls(siblings),
+        _ => Vec::new(),
+    };
+    crate::spot::fit_against(story, region, record, None, footprint, taken, &walls)
 }
 
 /// Where a row stands, as the floor it covers; `None` for a row with no
@@ -205,23 +272,29 @@ pub fn backfill(records: &Records, story: i64) -> Vec<Backfilled> {
             let here = id(room);
             let region = Region::of(room).ok().flatten()?;
             let mut placed = taken(records, here, None);
-            let mut place = |record: crate::spot::Record, footprint: Footprint| {
-                let at = crate::spot::fit(story, &region, record, None, footprint, &placed);
-                placed.push(Rect::at(at, footprint));
-                at
-            };
+            let siblings = siblings_of(records, room);
+            let mut place =
+                |record: crate::spot::Record, item: Option<&Row>, footprint: Footprint| {
+                    let at = fit_row(story, &region, &siblings, record, item, footprint, &placed);
+                    placed.push(Rect::at(at, footprint));
+                    at
+                };
             let mut items = Vec::new();
             for item in records.select("items", |item| {
                 loose_in_the_world(item, here) && unplaced(item)
             }) {
-                let at = place(crate::spot::Record::Item(id(item)), of_item(item));
+                let at = place(
+                    crate::spot::Record::Item(id(item)),
+                    Some(item),
+                    of_item(item),
+                );
                 items.push((id(item), at));
             }
             let mut people = Vec::new();
             for person in records.select("characters", |person| {
                 standing_person(person, here) && unplaced(person)
             }) {
-                let at = place(crate::spot::Record::Character(id(person)), PERSON);
+                let at = place(crate::spot::Record::Character(id(person)), None, PERSON);
                 people.push((id(person), at));
             }
             let world_spot = |template: i64| {
@@ -288,6 +361,29 @@ pub fn findings(records: &Records, story: i64) -> Vec<Finding> {
         }
         for person in records.select("characters", |person| standing_person(person, here)) {
             layers[0].1.push(("characters", person));
+        }
+        let outside = region.outside_walls(&siblings_of(records, room));
+        for (table, row) in &layers[0].1 {
+            if *table == "items" && is_a_window(row) {
+                let Some(rect) = standing("items", row) else {
+                    continue;
+                };
+                if !rect.against_any(&outside) {
+                    found.push(Finding {
+                        code: WINDOW_OFF_AN_OUTSIDE_WALL,
+                        severity: "warning",
+                        message: format!(
+                            "{} stands at ({}, {}), off every outside wall of {:?}",
+                            named("items", row),
+                            rect.x,
+                            rect.y,
+                            room_name
+                        ),
+                        remedy: "manual",
+                        subject: ("items", id(row)),
+                    });
+                }
+            }
         }
         for (game, rows) in &layers {
             let standing: Vec<(&'static str, &Row, Rect)> = rows
