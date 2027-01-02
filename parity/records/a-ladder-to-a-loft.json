@@ -2,26 +2,50 @@
   "script": "a-ladder-to-a-loft",
   "steps": [
     {
-      "step": "step 1 a-wait-in-the-kitchen",
+      "step": "step 1 in-at-the-door",
       "requests": [
         {
-          "purpose": "narration",
-          "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
-          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Kitchen: A cold range, a scrubbed table, and a ladder standing in the corner.\n\nWays out of here: The Cottage Loft. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 0 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair up to The Cottage Loft, on storey 1, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: The range is cold, and the ladder to the loft stands in the corner.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
-          "schema": null
+          "purpose": "arrival",
+          "system": "You narrate a text adventure. You write the moment a player walks into a\nplace: what reaches them first, in the second person and the present\ntense. You never break character, never offer a numbered menu, and never\nmention that you are a narrator.\n\nDO NOT INCLUDE EMOJIS IN YOUR RESPONSE.\n",
+          "user": "## Universe Details\nphysics: Ordinary physics.\ntechnology: Hand tools, a range and a lamp.\n\n## Story Details\ntitle: A Ladder to a Loft (engine sweep)\ngenre: rural mystery\nsummary: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\n## The Place\nname: The Cottage Kitchen\ndescription: A cold range, a scrubbed table, and a ladder standing in the corner.\nlore: Every Tarrant was born within earshot of this range.\nways out: The Cottage Lane, The Cottage Loft\n\n## Who Is Here\nMabel Tarrant (Mabel), Parishfolk -- the player, the one arriving\n\n## Just Before This\nThe player has come from The Cottage Lane. The story opens on the lane below the Tarrant cottage.\n\n## Instructions\n- The player has never been here. This is the first time they have set\n  foot in it\n- Narrate discovery: what catches them on the way in, before they\n  have made sense of the rest\n- Address the player as \"you\", in the present tense\n- One paragraph. Do not re-describe the place item by item -- the\n  description above is already what is here, and your job is the moment\n  of coming into it\n- Anyone listed above is here; write them as already present, not as\n  arriving. Do not add a person who is not on that list\n- Do not name a way out that is not on the list above\n- Respect the stated length of each field\n\n## Current State On Arrival\nThe place description is the world's original account. These current records\ntake precedence over its claims about people, items and wounds. Narrate the\nrecorded crossing result as part of this arrival.\nYou are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing.\n",
+          "schema": {
+            "name": "Scene::Schema",
+            "description": null,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "What the player experiences as they arrive here, right now. Second person, present tense. One paragraph, 3 to 5 sentences.",
+                  "maxLength": 900
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "What happened in this moment, for the game engine rather than the player. Third person. One sentence.",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "description",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "strict": true
+            }
+          }
         }
       ],
       "written": {
         "locations": {
           "rows": [
             {
-              "id": 1000000002,
+              "id": 1000000003,
               "story_id": 1000000001,
               "name": "The Cottage Kitchen",
               "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
               "lore": "Every Tarrant was born within earshot of this range.",
-              "last_protagonist_visit": "2027-01-05 07:05:00",
-              "parent_location_id": 1000000001,
+              "last_protagonist_visit": "2027-01-05 07:01:00",
+              "parent_location_id": 1000000002,
               "detail_level": "realized",
               "teaser": "The cottage kitchen, with the ladder to the loft.",
               "mobile": 0,
@@ -65,19 +89,19 @@
             {
               "id": 1000000002,
               "story_id": 1000000001,
-              "location_id": 1000000002,
+              "location_id": 1000000003,
               "previous_scene_id": 1000000001,
-              "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
-              "story_timestamp": "2027-01-05 07:05:00",
-              "summary": null,
+              "description": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:01:00",
+              "summary": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
               "is_opening": 0,
-              "typed": "wait",
-              "resolved_action": "wait",
-              "acted_on_type": null,
-              "acted_on_id": null,
+              "typed": "move The Cottage Kitchen",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
               "resolved_by": "grammar",
-              "engine_fallback": 0,
-              "engine_fact": null
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
             }
           ],
           "removed": []
@@ -114,7 +138,140 @@
       }
     },
     {
-      "step": "step 2 up-the-ladder",
+      "step": "step 2 a-wait-in-the-kitchen",
+      "requests": [
+        {
+          "purpose": "narration",
+          "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
+          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Kitchen: A cold range, a scrubbed table, and a ladder standing in the corner.\n\nWays out of here: The Cottage Lane, The Cottage Loft. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 0 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair up to The Cottage Loft, on storey 1, landing at 0,0, in the north-west of this room; a way out to The Cottage Lane, which is outside The Tarrant Cottage. Those are every way out of this room.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.\n\nEarlier, in order:\nEarlier narration, not a record: The story opens on the lane below the Tarrant cottage.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
+          "schema": null
+        }
+      ],
+      "written": {
+        "locations": {
+          "rows": [
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "name": "The Cottage Kitchen",
+              "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
+              "lore": "Every Tarrant was born within earshot of this range.",
+              "last_protagonist_visit": "2027-01-05 07:06:00",
+              "parent_location_id": 1000000002,
+              "detail_level": "realized",
+              "teaser": "The cottage kitchen, with the ladder to the loft.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            }
+          ],
+          "removed": []
+        },
+        "location_connections": {
+          "rows": [],
+          "removed": []
+        },
+        "characters": {
+          "rows": [],
+          "removed": []
+        },
+        "items": {
+          "rows": [],
+          "removed": []
+        },
+        "quest_steps": {
+          "rows": [],
+          "removed": []
+        },
+        "scenes": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000001,
+              "description": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:01:00",
+              "summary": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "is_opening": 0,
+              "typed": "move The Cottage Kitchen",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
+              "resolved_by": "grammar",
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000002,
+              "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
+              "story_timestamp": "2027-01-05 07:06:00",
+              "summary": null,
+              "is_opening": 0,
+              "typed": "wait",
+              "resolved_action": "wait",
+              "acted_on_type": null,
+              "acted_on_id": null,
+              "resolved_by": "grammar",
+              "engine_fallback": 0,
+              "engine_fact": null
+            }
+          ],
+          "removed": []
+        },
+        "characters_scenes": {
+          "rows": [
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000002
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000003
+            }
+          ],
+          "removed": []
+        },
+        "interactions": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_endings": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_beats": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_npc_states": {
+          "rows": [],
+          "removed": []
+        },
+        "world_events": {
+          "rows": [],
+          "removed": []
+        }
+      }
+    },
+    {
+      "step": "step 3 up-the-ladder",
       "requests": [
         {
           "purpose": "location",
@@ -354,13 +511,13 @@
         "locations": {
           "rows": [
             {
-              "id": 1000000002,
+              "id": 1000000003,
               "story_id": 1000000001,
               "name": "The Cottage Kitchen",
               "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
               "lore": "Every Tarrant was born within earshot of this range.",
-              "last_protagonist_visit": "2027-01-05 07:05:00",
-              "parent_location_id": 1000000001,
+              "last_protagonist_visit": "2027-01-05 07:06:00",
+              "parent_location_id": 1000000002,
               "detail_level": "realized",
               "teaser": "The cottage kitchen, with the ladder to the loft.",
               "mobile": 0,
@@ -381,13 +538,13 @@
               "floor_shape": null
             },
             {
-              "id": 1000000003,
+              "id": 1000000004,
               "story_id": 1000000001,
               "name": "The Cottage Loft",
               "description": "Bare boards under the slates, and a hatch in the corner where the ladder comes up.",
               "lore": "The loft has kept the winter apples dry for a hundred years.",
-              "last_protagonist_visit": "2027-01-05 07:08:00",
-              "parent_location_id": 1000000001,
+              "last_protagonist_visit": "2027-01-05 07:09:00",
+              "parent_location_id": 1000000002,
               "detail_level": "realized",
               "teaser": "The loft under the cottage roof.",
               "mobile": 0,
@@ -431,10 +588,27 @@
             {
               "id": 1000000002,
               "story_id": 1000000001,
-              "location_id": 1000000002,
+              "location_id": 1000000003,
               "previous_scene_id": 1000000001,
+              "description": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:01:00",
+              "summary": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "is_opening": 0,
+              "typed": "move The Cottage Kitchen",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
+              "resolved_by": "grammar",
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000002,
               "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
-              "story_timestamp": "2027-01-05 07:05:00",
+              "story_timestamp": "2027-01-05 07:06:00",
               "summary": null,
               "is_opening": 0,
               "typed": "wait",
@@ -446,18 +620,18 @@
               "engine_fact": null
             },
             {
-              "id": 1000000003,
+              "id": 1000000004,
               "story_id": 1000000001,
-              "location_id": 1000000003,
-              "previous_scene_id": 1000000002,
+              "location_id": 1000000004,
+              "previous_scene_id": 1000000003,
               "description": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
-              "story_timestamp": "2027-01-05 07:08:00",
+              "story_timestamp": "2027-01-05 07:09:00",
               "summary": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
               "is_opening": 0,
               "typed": "move The Cottage Loft",
               "resolved_action": "move",
               "acted_on_type": "Location",
-              "acted_on_id": 1000000003,
+              "acted_on_id": 1000000004,
               "resolved_by": "grammar",
               "engine_fallback": 1,
               "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
@@ -474,6 +648,10 @@
             {
               "character_id": 1000000001,
               "scene_id": 1000000003
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000004
             }
           ],
           "removed": []
@@ -501,12 +679,12 @@
       }
     },
     {
-      "step": "step 3 a-wait-in-the-loft",
+      "step": "step 4 a-wait-in-the-loft",
       "requests": [
         {
           "purpose": "narration",
           "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
-          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Loft: Bare boards under the slates, and a hatch in the corner where the ladder comes up.\n\nWays out of here: The Cottage Kitchen. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 1 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair down to The Cottage Kitchen, on storey 0, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.\n\nEarlier, in order:\nEarlier narration, not a record: The story opens in the kitchen of the Tarrant cottage.\nEarlier narration, not a record: The ladder stands in its corner, its top lost in the dark of the loft.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
+          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Loft: Bare boards under the slates, and a hatch in the corner where the ladder comes up.\n\nWays out of here: The Cottage Kitchen. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 1 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair down to The Cottage Kitchen, on storey 0, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.\n\nEarlier, in order:\nEarlier narration, not a record: The story opens on the lane below the Tarrant cottage.\nYou arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.\nEarlier narration, not a record: The ladder stands in its corner, its top lost in the dark of the loft.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
           "schema": null
         }
       ],
@@ -514,13 +692,13 @@
         "locations": {
           "rows": [
             {
-              "id": 1000000002,
+              "id": 1000000003,
               "story_id": 1000000001,
               "name": "The Cottage Kitchen",
               "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
               "lore": "Every Tarrant was born within earshot of this range.",
-              "last_protagonist_visit": "2027-01-05 07:05:00",
-              "parent_location_id": 1000000001,
+              "last_protagonist_visit": "2027-01-05 07:06:00",
+              "parent_location_id": 1000000002,
               "detail_level": "realized",
               "teaser": "The cottage kitchen, with the ladder to the loft.",
               "mobile": 0,
@@ -541,13 +719,13 @@
               "floor_shape": null
             },
             {
-              "id": 1000000003,
+              "id": 1000000004,
               "story_id": 1000000001,
               "name": "The Cottage Loft",
               "description": "Bare boards under the slates, and a hatch in the corner where the ladder comes up.",
               "lore": "The loft has kept the winter apples dry for a hundred years.",
-              "last_protagonist_visit": "2027-01-05 07:13:00",
-              "parent_location_id": 1000000001,
+              "last_protagonist_visit": "2027-01-05 07:14:00",
+              "parent_location_id": 1000000002,
               "detail_level": "realized",
               "teaser": "The loft under the cottage roof.",
               "mobile": 0,
@@ -591,10 +769,27 @@
             {
               "id": 1000000002,
               "story_id": 1000000001,
-              "location_id": 1000000002,
+              "location_id": 1000000003,
               "previous_scene_id": 1000000001,
+              "description": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:01:00",
+              "summary": "You arrive at The Cottage Kitchen. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "is_opening": 0,
+              "typed": "move The Cottage Kitchen",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
+              "resolved_by": "grammar",
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000002,
               "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
-              "story_timestamp": "2027-01-05 07:05:00",
+              "story_timestamp": "2027-01-05 07:06:00",
               "summary": null,
               "is_opening": 0,
               "typed": "wait",
@@ -606,29 +801,29 @@
               "engine_fact": null
             },
             {
-              "id": 1000000003,
+              "id": 1000000004,
               "story_id": 1000000001,
-              "location_id": 1000000003,
-              "previous_scene_id": 1000000002,
+              "location_id": 1000000004,
+              "previous_scene_id": 1000000003,
               "description": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
-              "story_timestamp": "2027-01-05 07:08:00",
+              "story_timestamp": "2027-01-05 07:09:00",
               "summary": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
               "is_opening": 0,
               "typed": "move The Cottage Loft",
               "resolved_action": "move",
               "acted_on_type": "Location",
-              "acted_on_id": 1000000003,
+              "acted_on_id": 1000000004,
               "resolved_by": "grammar",
               "engine_fallback": 1,
               "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
             },
             {
-              "id": 1000000004,
+              "id": 1000000005,
               "story_id": 1000000001,
-              "location_id": 1000000003,
-              "previous_scene_id": 1000000003,
+              "location_id": 1000000004,
+              "previous_scene_id": 1000000004,
               "description": "The boards creak under the slates.",
-              "story_timestamp": "2027-01-05 07:13:00",
+              "story_timestamp": "2027-01-05 07:14:00",
               "summary": null,
               "is_opening": 0,
               "typed": "wait",
@@ -655,6 +850,10 @@
             {
               "character_id": 1000000001,
               "scene_id": 1000000004
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000005
             }
           ],
           "removed": []

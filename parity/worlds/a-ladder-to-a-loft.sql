@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS "ruby_llm_tool_calls" ("id" integer PRIMARY KEY AUTOI
 CREATE TABLE IF NOT EXISTS "ruby_llm_usages" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "chat_type" varchar NOT NULL, "chat_id" integer NOT NULL, "message_type" varchar, "message_id" integer, "operation" varchar NOT NULL, "provider" varchar NOT NULL, "model" varchar NOT NULL, "status" varchar NOT NULL, "input_tokens" integer, "output_tokens" integer, "cache_read_tokens" integer, "cache_write_tokens" integer, "thinking_tokens" integer, "input_cost" decimal(16,10), "output_cost" decimal(16,10), "cache_read_cost" decimal(16,10), "cache_write_cost" decimal(16,10), "thinking_cost" decimal(16,10), "total_cost" decimal(16,10), "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "latency_ms" integer, CONSTRAINT chk_rails_71abd85d6e CHECK (operation IN ('chat', 'embedding', 'moderation', 'image', 'speech', 'transcription', 'ocr', 'rerank')), CONSTRAINT chk_rails_f50895962a CHECK (status IN ('pending', 'succeeded', 'failed', 'cancelled')));
 CREATE TABLE IF NOT EXISTS "ruby_llm_v2_backfills" ("task" varchar NOT NULL, "last_id" integer, "completed" boolean DEFAULT FALSE NOT NULL);
 CREATE TABLE IF NOT EXISTS "universes" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "physics" text, "technology" text, "weapons" text, "civilizations" text, "geographies" text, "history" text, "economics" text, "politics" text, "religion" text, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "gravity" varchar, "carrying" varchar, "technology_level" varchar);
-INSERT INTO universes VALUES(1000000001,'Ordinary physics.','Hand tools, a range and a lamp.','A poker, and whatever is nearest the door.','A farming parish that keeps to itself.','One cottage at the end of a lane, and the fields around it.','The cottage has been lived in for four generations.','Paid at market in coin, and in kind the rest of the year.','The parish council.','A harvest service, and nothing much in between.','2027-01-02 01:25:51.105013','2027-01-02 01:25:51.105013',NULL,NULL,NULL);
+INSERT INTO universes VALUES(1000000001,'Ordinary physics.','Hand tools, a range and a lamp.','A poker, and whatever is nearest the door.','A farming parish that keeps to itself.','One cottage at the end of a lane, and the fields around it.','The cottage has been lived in for four generations.','Paid at market in coin, and in kind the rest of the year.','The parish council.','A harvest service, and nothing much in between.','2027-01-02 02:06:13.480971','2027-01-02 02:06:13.480971',NULL,NULL,NULL);
 CREATE TABLE IF NOT EXISTS "artworks" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "subject_type" varchar NOT NULL, "subject_id" integer NOT NULL, "kind" varchar NOT NULL, "expression" varchar DEFAULT 'neutral' NOT NULL, "source_id" integer, "endpoint" varchar NOT NULL, "prompt" text NOT NULL, "width" integer NOT NULL, "height" integer NOT NULL, "seed" integer, "request_id" varchar, "price" decimal(8,4) NOT NULL, "file" varchar, "cutout_endpoint" varchar, "cutout_request_id" varchar, "cutout_price" decimal(8,4), "cutout_file" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_3caaff52a5"
 FOREIGN KEY ("source_id")
   REFERENCES "artworks" ("id")
@@ -33,7 +33,7 @@ FOREIGN KEY ("posted_to_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO characters VALUES(1000000001,1000000001,'Mabel Tarrant','Mabel',31,'female','Practical, and slow to be frightened.','A patched apron and work-rough hands.','A fire banked for the night','Noises overhead','The roof coming in','Keeps the cottage for her brother, who is away at the mill.',0,'2027-01-02 01:25:51.370282','2027-01-02 01:25:51.370282',1000000001,1,1000000002,0,2,8,11,12,12,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO characters VALUES(1000000001,1000000001,'Mabel Tarrant','Mabel',31,'female','Practical, and slow to be frightened.','A patched apron and work-rough hands.','A fire banked for the night','Noises overhead','The roof coming in','Keeps the cottage for her brother, who is away at the mill.',0,'2027-01-02 02:06:13.809613','2027-01-02 02:06:13.809613',1000000001,1,1000000001,0,2,8,11,12,12,0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE IF NOT EXISTS "chats" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "model_id_string" varchar, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "ruby_llm_model_id" integer, "purpose" varchar, "playthrough_id" integer, "character_id" integer, "cancelled" boolean DEFAULT FALSE NOT NULL, "player_id" integer, CONSTRAINT "fk_rails_415520c982"
 FOREIGN KEY ("playthrough_id")
   REFERENCES "playthroughs" ("id")
@@ -96,8 +96,10 @@ FOREIGN KEY ("key_template_id")
 FOREIGN KEY ("connected_location_id")
   REFERENCES "locations" ("id")
 );
-INSERT INTO location_connections VALUES(1000000001,1000000002,1000000003,'adjacent','about 3 minutes','climbing','2027-01-02 01:25:51.449095','2027-01-02 01:25:51.449095',NULL,NULL,'open',NULL,0,0);
-INSERT INTO location_connections VALUES(1000000002,1000000003,1000000002,'adjacent','about 3 minutes','climbing','2027-01-02 01:25:51.456472','2027-01-02 01:25:51.456472',NULL,NULL,'open',NULL,0,0);
+INSERT INTO location_connections VALUES(1000000001,1000000001,1000000003,'adjacent','about a minute','walking','2027-01-02 02:06:13.886751','2027-01-02 02:06:13.886751',NULL,NULL,'open',NULL,NULL,NULL);
+INSERT INTO location_connections VALUES(1000000002,1000000003,1000000001,'adjacent','about a minute','walking','2027-01-02 02:06:13.890887','2027-01-02 02:06:13.890887',NULL,NULL,'open',NULL,NULL,NULL);
+INSERT INTO location_connections VALUES(1000000003,1000000003,1000000004,'adjacent','about 3 minutes','climbing','2027-01-02 02:06:13.893419','2027-01-02 02:06:13.893419',NULL,NULL,'open',NULL,0,0);
+INSERT INTO location_connections VALUES(1000000004,1000000004,1000000003,'adjacent','about 3 minutes','climbing','2027-01-02 02:06:13.901682','2027-01-02 02:06:13.901682',NULL,NULL,'open',NULL,0,0);
 CREATE TABLE IF NOT EXISTS "locations" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "story_id" integer NOT NULL, "name" varchar, "description" text, "lore" text, "last_protagonist_visit" datetime(6), "parent_location_id" integer, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "detail_level" varchar DEFAULT 'stub' NOT NULL, "teaser" text, "mobile" boolean DEFAULT FALSE NOT NULL, "danger" varchar DEFAULT 'safe' NOT NULL, "hazard" varchar, "hazard_die" integer, "x" integer, "y" integer, "z" integer, "width" integer, "depth" integer, "population" varchar, "generation_checkpoint" json, "surface" varchar, "kind" varchar, "density" varchar, "sanctuary" boolean DEFAULT FALSE NOT NULL, "floor_shape" json, CONSTRAINT "fk_rails_5bc98acf09"
 FOREIGN KEY ("parent_location_id")
   REFERENCES "locations" ("id")
@@ -105,9 +107,10 @@ FOREIGN KEY ("parent_location_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO locations VALUES(1000000001,1000000001,'The Tarrant Cottage',NULL,NULL,NULL,NULL,'2027-01-02 01:25:51.177888','2027-01-02 01:25:51.177888','stub','A cottage at the end of the lane.',0,'safe',NULL,NULL,NULL,NULL,NULL,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
-INSERT INTO locations VALUES(1000000002,1000000001,'The Cottage Kitchen','A cold range, a scrubbed table, and a ladder standing in the corner.','Every Tarrant was born within earshot of this range.',NULL,1000000001,'2027-01-02 01:25:51.197194','2027-01-02 01:25:51.217511','realized','The cottage kitchen, with the ladder to the loft.',0,'safe',NULL,NULL,0,0,0,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
-INSERT INTO locations VALUES(1000000003,1000000001,'The Cottage Loft',NULL,NULL,NULL,1000000001,'2027-01-02 01:25:51.208800','2027-01-02 01:25:51.227084','stub','The loft under the cottage roof.',0,'safe',NULL,NULL,0,0,1,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO locations VALUES(1000000001,1000000001,'The Cottage Lane','A rutted lane between hedges, ending at the cottage door.','The lane has flooded every spring since anybody wrote it down.',NULL,NULL,'2027-01-02 02:06:13.594503','2027-01-02 02:06:13.594503','realized','The lane up to the Tarrant cottage.',0,'safe',NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO locations VALUES(1000000002,1000000001,'The Tarrant Cottage',NULL,NULL,NULL,NULL,'2027-01-02 02:06:13.607043','2027-01-02 02:06:13.607043','stub','A cottage at the end of the lane.',0,'safe',NULL,NULL,NULL,NULL,NULL,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO locations VALUES(1000000003,1000000001,'The Cottage Kitchen','A cold range, a scrubbed table, and a ladder standing in the corner.','Every Tarrant was born within earshot of this range.',NULL,1000000002,'2027-01-02 02:06:13.629258','2027-01-02 02:06:13.660011','realized','The cottage kitchen, with the ladder to the loft.',0,'safe',NULL,NULL,0,0,0,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO locations VALUES(1000000004,1000000001,'The Cottage Loft',NULL,NULL,NULL,1000000002,'2027-01-02 02:06:13.643794','2027-01-02 02:06:13.675880','stub','The loft under the cottage roof.',0,'safe',NULL,NULL,0,0,1,6,5,NULL,NULL,NULL,NULL,NULL,0,NULL);
 CREATE TABLE IF NOT EXISTS "locations_world_events" ("location_id" integer NOT NULL, "world_event_id" integer NOT NULL, CONSTRAINT "fk_rails_861146f35c"
 FOREIGN KEY ("location_id")
   REFERENCES "locations" ("id")
@@ -331,7 +334,7 @@ CREATE TABLE IF NOT EXISTS "races" ("id" integer PRIMARY KEY AUTOINCREMENT NOT N
 FOREIGN KEY ("universe_id")
   REFERENCES "universes" ("id")
 );
-INSERT INTO races VALUES(1000000001,1000000001,'Parishfolk','Born within sight of the church tower, and likely to die there.','2027-01-02 01:25:51.108997','2027-01-02 01:25:51.108997',0);
+INSERT INTO races VALUES(1000000001,1000000001,'Parishfolk','Born within sight of the church tower, and likely to die there.','2027-01-02 02:06:13.485814','2027-01-02 02:06:13.485814',0);
 CREATE TABLE IF NOT EXISTS "relay_receipts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "player_id" integer NOT NULL, "route" varchar NOT NULL, "model" varchar NOT NULL, "stream" boolean DEFAULT FALSE NOT NULL, "status" varchar DEFAULT 'open' NOT NULL, "reserved_usd" decimal(12,6) NOT NULL, "cost_usd" decimal(12,6), "cost_source" varchar, "input_tokens" integer, "output_tokens" integer, "upstream_status" integer, "finished_at" datetime(6), "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, CONSTRAINT "fk_rails_deae27bd71"
 FOREIGN KEY ("player_id")
   REFERENCES "players" ("id")
@@ -346,12 +349,12 @@ FOREIGN KEY ("location_id")
 FOREIGN KEY ("story_id")
   REFERENCES "stories" ("id")
 );
-INSERT INTO scenes VALUES(1000000001,1000000001,1000000002,NULL,'The range is cold, and the ladder to the loft stands in the corner.','2027-01-05 07:00:00','The story opens in the kitchen of the Tarrant cottage.','2027-01-02 01:25:51.574838','2027-01-02 01:25:51.574838',1,NULL,NULL,NULL,NULL,NULL,0,NULL);
+INSERT INTO scenes VALUES(1000000001,1000000001,1000000001,NULL,'The hedges drip, and the cottage door stands open at the end of the lane.','2027-01-05 07:00:00','The story opens on the lane below the Tarrant cottage.','2027-01-02 02:06:14.022573','2027-01-02 02:06:14.022573',1,NULL,NULL,NULL,NULL,NULL,0,NULL);
 CREATE TABLE IF NOT EXISTS "stories" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "title" varchar, "genre" varchar, "preface" text, "summary" text, "start_time" datetime(6), "universe_id" integer NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "generation_snapshot" text, "people_limit" integer, "things_limit" integer, "layout_profile" varchar, "perception_profile" varchar, "starting_stance" json, CONSTRAINT "fk_rails_2a912ea846"
 FOREIGN KEY ("universe_id")
   REFERENCES "universes" ("id")
 );
-INSERT INTO stories VALUES(1000000001,'A Ladder to a Loft (engine sweep)','rural mystery','The cottage has one room up and one room down, and a ladder between them.','Mabel Tarrant climbs the ladder to the loft of her family''s cottage.','2027-01-05 07:00:00',1000000001,'2027-01-02 01:25:51.138737','2027-01-02 01:25:51.138737',NULL,NULL,NULL,NULL,NULL,NULL);
+INSERT INTO stories VALUES(1000000001,'A Ladder to a Loft (engine sweep)','rural mystery','The cottage has one room up and one room down, and a ladder between them.','Mabel Tarrant climbs the ladder to the loft of her family''s cottage.','2027-01-05 07:00:00',1000000001,'2027-01-02 02:06:13.555981','2027-01-02 02:06:13.555981',NULL,NULL,NULL,NULL,NULL,NULL);
 CREATE TABLE IF NOT EXISTS "system_one_receipts" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL, "player_id" integer, "playthrough_id" integer, "purpose" varchar, "transport" varchar, "cost_usd" decimal(12,6) NOT NULL, "created_at" datetime(6) NOT NULL, "updated_at" datetime(6) NOT NULL, "cost_source" varchar DEFAULT 'estimated' NOT NULL, "latency_ms" integer, CONSTRAINT "fk_rails_4ae941c854"
 FOREIGN KEY ("player_id")
   REFERENCES "players" ("id")
@@ -524,8 +527,8 @@ INSERT INTO sqlite_sequence VALUES('items',1000000000);
 INSERT INTO sqlite_sequence VALUES('lab_exits_judgements',1000000000);
 INSERT INTO sqlite_sequence VALUES('lab_exits_samples',1000000000);
 INSERT INTO sqlite_sequence VALUES('lab_realization_samples',1000000000);
-INSERT INTO sqlite_sequence VALUES('location_connections',1000000002);
-INSERT INTO sqlite_sequence VALUES('locations',1000000003);
+INSERT INTO sqlite_sequence VALUES('location_connections',1000000004);
+INSERT INTO sqlite_sequence VALUES('locations',1000000004);
 INSERT INTO sqlite_sequence VALUES('messages',1000000000);
 INSERT INTO sqlite_sequence VALUES('playthrough_beats',1000000000);
 INSERT INTO sqlite_sequence VALUES('playthrough_blows',1000000000);
