@@ -1428,8 +1428,8 @@ impl<'s> Mechanics<'s> {
     /// range is only told, in a room with no box, or at a way out with no
     /// doorway in this room's walls (a stair, a window, a way out of a
     /// building's room to a place that stands on its own). A way out of a
-    /// room that stands on its own leaves by the side rolled for it
-    /// (`layout::by_the_way_out`).
+    /// room that stands on its own leaves at the cell of its door
+    /// (`layout::doors_of`), and a way with no door cell is only told.
     fn measure(
         &self,
         range: i64,
@@ -1455,13 +1455,19 @@ impl<'s> Mechanics<'s> {
                 let target = self.row("characters", person.id)?;
                 Some((self.stands_at(&target, &here, &room), 0))
             }
-            Record::Place(place) if layout::stands_alone(&here) => self
-                .records
-                .first("location_connections", |edge| {
+            Record::Place(place) if layout::stands_alone(&here) => {
+                let way = self.records.first("location_connections", |edge| {
                     int(edge, "location_id") == Some(id(&here))
                         && int(edge, "connected_location_id") == Some(place.id)
+                });
+                way.and_then(|way| {
+                    layout::doors_of(&self.records, self.story_id(), &here)
+                        .into_iter()
+                        .find(|(found, _)| *found == id(way))
+                        .and_then(|(_, door)| door)
                 })
-                .map(|way| (layout::by_the_way_out(self.story_id(), &room, id(way)), 1)),
+                .map(|door| (door.cell, 1))
+            }
             Record::Place(place) => {
                 let other = self.row("locations", place.id)?;
                 if crate::region::shaped(&here) || crate::region::shaped(&other) {

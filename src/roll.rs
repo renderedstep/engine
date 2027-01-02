@@ -56,6 +56,10 @@ pub const WAY_OUT_SIDE: i128 = 21;
 /// it stands on, by the building's own row; worked out on every read and
 /// never kept.
 pub const FRONTAGE_SIDE: i128 = 22;
+/// `Roll::DOOR_CELL`: the wall, and the cell on it, a way out of a room that
+/// stands on its own opens at, by the doorway's own row; worked out on every
+/// read unless the row keeps them.
+pub const DOOR_CELL: i128 = 24;
 /// New-place rectilinear tiling, independent of every legacy layout draw.
 pub const FLOOR_SHAPE: i128 = 23;
 

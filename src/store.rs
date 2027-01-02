@@ -119,7 +119,10 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// which reads as none and is written only where it is there; and the cell a
 /// stair or ladder lands in (`location_connections.landing_x`,
 /// `location_connections.landing_y`), which reads as none and which the
-/// engine never writes.
+/// engine never writes; and the wall and cell a way out of a room that stands
+/// on its own opens at (`location_connections.door_wall`, `door_x`,
+/// `door_y`), which read as none, so the door is worked out
+/// (`layout::doors`), and which the engine never writes.
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
@@ -155,6 +158,9 @@ pub const OPTIONAL_COLUMNS: &[&str] = &[
     "column interactions.spoken_line text pk=0",
     "column location_connections.landing_x integer pk=0",
     "column location_connections.landing_y integer pk=0",
+    "column location_connections.door_wall varchar pk=0",
+    "column location_connections.door_x integer pk=0",
+    "column location_connections.door_y integer pk=0",
 ];
 
 /// A floor's own layout numbers, one row per place laid out as a floor
