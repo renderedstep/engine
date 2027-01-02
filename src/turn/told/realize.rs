@@ -589,7 +589,8 @@ impl Turn<'_, '_> {
                 ("width", Value::from(laid.width)),
                 ("depth", Value::from(laid.depth)),
             ],
-        )
+        )?;
+        doorway::record_doors(&mut self.rows(), location, None)
     }
 
     /// `Location::Generator#furnish!` and `Item::Kit#furnish!`: what stands

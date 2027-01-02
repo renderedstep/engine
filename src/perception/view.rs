@@ -161,6 +161,9 @@ impl View {
                 continue;
             }
             let opening = (|| {
+                if int(room, "parent_location_id").is_none() {
+                    return super::lone_opening(game.records, room, id(edge));
+                }
                 let parent = int(room, "parent_location_id")?;
                 if int(other, "parent_location_id") != Some(parent) {
                     return None;

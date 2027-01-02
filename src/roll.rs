@@ -48,14 +48,18 @@ pub const SMASH: i128 = 19;
 /// `Roll::ROOM_SIZE`: the width and depth of a room that stands on its own,
 /// from its sort's band, by the room's own row.
 pub const ROOM_SIZE: i128 = 20;
-/// `Roll::WAY_OUT_SIDE`: which side of a room that stands on its own a way
-/// out leaves by, by the doorway's own row; worked out on every read and
-/// never kept.
+/// `Roll::WAY_OUT_SIDE`: reserved. It once drew which side of a room that
+/// stands on its own a way out leaves by; [`DOOR_CELL`] draws the wall and
+/// cell now, and this number is not given to another roll.
 pub const WAY_OUT_SIDE: i128 = 21;
 /// `Roll::FRONTAGE_SIDE`: which side of a town's street a building fronting
 /// it stands on, by the building's own row; worked out on every read and
 /// never kept.
 pub const FRONTAGE_SIDE: i128 = 22;
+/// `Roll::DOOR_CELL`: the wall, and the cell on it, a way out of a room that
+/// stands on its own opens at, by the doorway's own row; worked out on every
+/// read unless the row keeps them.
+pub const DOOR_CELL: i128 = 24;
 /// New-place rectilinear tiling, independent of every legacy layout draw.
 pub const FLOOR_SHAPE: i128 = 23;
 

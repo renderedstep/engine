@@ -1428,8 +1428,8 @@ impl<'s> Mechanics<'s> {
     /// range is only told, in a room with no box, or at a way out with no
     /// doorway in this room's walls (a stair, a window, a way out of a
     /// building's room to a place that stands on its own). A way out of a
-    /// room that stands on its own leaves by the side rolled for it
-    /// (`layout::by_the_way_out`).
+    /// room that stands on its own leaves at the cell of its door
+    /// (`layout::doors_of`), and a way with no door cell is only told.
     fn measure(
         &self,
         range: i64,
@@ -1455,13 +1455,19 @@ impl<'s> Mechanics<'s> {
                 let target = self.row("characters", person.id)?;
                 Some((self.stands_at(&target, &here, &room), 0))
             }
-            Record::Place(place) if layout::stands_alone(&here) => self
-                .records
-                .first("location_connections", |edge| {
+            Record::Place(place) if layout::stands_alone(&here) => {
+                let way = self.records.first("location_connections", |edge| {
                     int(edge, "location_id") == Some(id(&here))
                         && int(edge, "connected_location_id") == Some(place.id)
+                });
+                way.and_then(|way| {
+                    layout::doors_of(&self.records, self.story_id(), &here)
+                        .into_iter()
+                        .find(|(found, _)| *found == id(way))
+                        .and_then(|(_, door)| door)
                 })
-                .map(|way| (layout::by_the_way_out(self.story_id(), &room, id(way)), 1)),
+                .map(|door| (door.cell, 1))
+            }
             Record::Place(place) => {
                 let other = self.row("locations", place.id)?;
                 if crate::region::shaped(&here) || crate::region::shaped(&other) {
@@ -2499,12 +2505,24 @@ impl<'s> Mechanics<'s> {
         for ((edge, _, to), state) in moves.iter().zip(states) {
             let room = int(edge, "location_id").unwrap_or_default();
             for ((a, b), doorway) in [(room, *to), (*to, room)].into_iter().zip(state) {
+                // The doorway that stays in its room keeps the door it had
+                // (`doorway_state`); the one into the room it now joins is
+                // given its own, as any doorway written from a room that
+                // stands on its own is.
                 let mut values = doorway.values;
                 let time = travel_time(&values);
                 values.push(("location_id", Value::from(a)));
                 values.push(("connected_location_id", Value::from(b)));
                 values.push(("time_to_travel", time));
                 let written = id(&self.insert("location_connections", values)?);
+                doorway::record_doors(
+                    &mut doorway::Rows {
+                        store: self.store,
+                        records: &mut self.records,
+                    },
+                    a,
+                    Some(written),
+                )?;
                 for mut opening in doorway.openings {
                     opening.push(("location_connection_id", Value::from(written)));
                     self.insert("playthrough_passages", opening)?;
@@ -2572,12 +2590,21 @@ impl<'s> Mechanics<'s> {
             })
             .cloned();
         [Some(edge.clone()), reverse].map(|row| {
+            let own_side = row.as_ref().is_some_and(|row| id(row) == id(edge));
             let written = row.is_some();
             let source = row.unwrap_or_else(|| edge.clone());
             let mut columns: Vec<&str> =
                 vec!["distance", "travel_method", "barrier", "key_template_id"];
             if written {
                 columns.extend(["id", "created_at", "hazard", "hazard_die"]);
+            }
+            // Only the doorway that stays in its room keeps its door.
+            if own_side {
+                columns.extend(
+                    crate::layout::DOOR_COLUMNS
+                        .iter()
+                        .filter(|column| source.contains_key(**column)),
+                );
             }
             let values = columns
                 .into_iter()

@@ -145,6 +145,43 @@ impl Opening {
     }
 }
 
+/// The opening of a way out of a room that stands on its own: one pace
+/// wide, on the outer edge of the wall cell its door opens at
+/// (`layout::doors_of`). None for a way with no door cell, and for a room
+/// with a parent, whose openings are the walls it shares.
+pub fn lone_opening(
+    records: &crate::records::Records,
+    room: &crate::records::Row,
+    way: i64,
+) -> Option<Opening> {
+    use crate::boxes::{Axis, SharedWall, EAST, SOUTH, WEST};
+    use crate::records::int;
+    if !crate::layout::stands_alone(room) || state::indoor_floor(records, room).is_none() {
+        return None;
+    }
+    let door = crate::layout::doors_of(records, int(room, "story_id")?, room)
+        .into_iter()
+        .find(|(found, _)| *found == way)?
+        .1?;
+    let (axis, line, from, outward) = match door.wall {
+        SOUTH => (Axis::Y, door.cell.y + 1, door.cell.x, SOUTH),
+        EAST => (Axis::X, door.cell.x + 1, door.cell.y, EAST),
+        WEST => (Axis::X, door.cell.x, door.cell.y, WEST),
+        _ => (Axis::Y, door.cell.y, door.cell.x, NORTH),
+    };
+    Some(Opening {
+        wall: Boundary {
+            segment: SharedWall {
+                axis,
+                line,
+                from,
+                to: from + 1,
+            },
+            outward,
+        },
+    })
+}
+
 /// Map/audit output for an opted-in game, never a narrator input. Local
 /// doubled endpoints preserve the exact aperture without changing legacy Plan
 /// JSON. The entry stance uses the same world-cell coordinates as game state.
@@ -162,9 +199,7 @@ pub fn portals(records: &crate::records::Records, room: &crate::records::Row) ->
     let Some(floor) = state::indoor_floor(records, room) else {
         return vec![];
     };
-    let Some(parent) = int(room, "parent_location_id") else {
-        return vec![];
-    };
+    let parent = int(room, "parent_location_id");
     records
         .select("location_connections", |edge| {
             int(edge, "location_id") == Some(id(room))
@@ -173,10 +208,15 @@ pub fn portals(records: &crate::records::Records, room: &crate::records::Row) ->
         .filter_map(|edge| {
             let destination = int(edge, "connected_location_id")?;
             let other = records.find("locations", destination)?;
-            if int(other, "parent_location_id") != Some(parent) {
-                return None;
-            }
-            let opening = Opening::between(&floor, &state::indoor_floor(records, other)?)?;
+            let opening = match parent {
+                Some(parent) => {
+                    if int(other, "parent_location_id") != Some(parent) {
+                        return None;
+                    }
+                    Opening::between(&floor, &state::indoor_floor(records, other)?)?
+                }
+                None => lone_opening(records, room, id(edge))?,
+            };
             let bounds = floor.bounds();
             Some(Portal {
                 version: 1,

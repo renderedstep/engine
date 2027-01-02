@@ -13,11 +13,19 @@
 //! (`roll::ROOM_SIZE`). A room with no sort, or one the table does not know,
 //! takes the default band. No model sets a number.
 //!
-//! ITS WAYS OUT. Each way out leaves by one side, north, east, south or
-//! west, rolled on the doorway's own row (`roll::WAY_OUT_SIDE`) every time
-//! it is read and never kept. The cell beside it is that side's middle
-//! cell, the western or northern of two. Inside a building a doorway stays
-//! on the wall two rooms share.
+//! ITS WAYS OUT. Each way out opens on one wall, north, east, south or
+//! west, at one cell of it, both rolled on the doorway's own row
+//! (`roll::DOOR_CELL`) by [`doors`]: a cell of the wall that no thing or
+//! person of the room stands on and no other way out of the room opens at,
+//! or none when the wall has no such cell left. A corner is a door's cell
+//! only on a wall too short to have any other. What the row keeps
+//! (`location_connections.door_wall`, `door_x`, `door_y`), the engine reads
+//! as it is, when it is a cell of the room's wall. The engine writes them for
+//! a way out of such a room as the way is written, and for the room's ways when
+//! it is first written with its box, where the database has the columns
+//! (`turn::doorway::record_doors`); a way stored without them keeps none and
+//! is worked out on every read. Inside a
+//! building a doorway stays on the wall two rooms share.
 //!
 //! ROOMS THAT EXIST. [`lay_out`] is what each room of a story that stands
 //! on its own and has no layout yet is given, with a spot for each of the
@@ -93,50 +101,207 @@ pub fn wants_one(room: &Row) -> bool {
     stands_alone(room) && !interior(room)
 }
 
-/// Which side of a room that stands on its own the way out `way` (its
-/// `location_connections` row) leaves by.
-pub fn side(story: i64, way: i64) -> &'static str {
-    let mut rng = Seed {
-        story: story.into(),
-        sequence: way.into(),
-        kind: roll::WAY_OUT_SIDE,
-        ..Seed::default()
-    }
-    .generator();
-    WALLS[roll::one_of(WALLS.len(), &mut rng)]
-}
-
-/// The cell of `room` beside its `side`: that side's middle cell, the
-/// western or northern of two.
-///
-/// # Panics
-/// When `side` is not one of `boxes::WALLS`.
-pub fn beside(room: &Box, side: &str) -> Spot {
-    let across = room.x + (room.width - 1).div_euclid(2);
-    let down = room.y + (room.depth - 1).div_euclid(2);
-    match side {
-        NORTH => Spot {
-            x: across,
-            y: room.y,
-        },
-        SOUTH => Spot {
-            x: across,
-            y: room.y + room.depth - 1,
-        },
-        WEST => Spot { x: room.x, y: down },
-        EAST => Spot {
-            x: room.x + room.width - 1,
-            y: down,
-        },
+/// The cells of `room` that lie on its `wall`: not its corners, unless the
+/// wall is too short to have a cell that is not one, west to east or north
+/// to south.
+pub fn wall_cells(room: &Box, wall: &str) -> Vec<Spot> {
+    let (first, last) = match wall {
+        NORTH | SOUTH => (room.x, room.x + room.width - 1),
+        EAST | WEST => (room.y, room.y + room.depth - 1),
         other => panic!("no side {other}"),
-    }
+    };
+    let (first, last) = if last - first >= 2 {
+        (first + 1, last - 1)
+    } else {
+        (first, last)
+    };
+    (first..=last)
+        .map(|along| match wall {
+            NORTH => Spot {
+                x: along,
+                y: room.y,
+            },
+            SOUTH => Spot {
+                x: along,
+                y: room.y + room.depth - 1,
+            },
+            WEST => Spot {
+                x: room.x,
+                y: along,
+            },
+            _ => Spot {
+                x: room.x + room.width - 1,
+                y: along,
+            },
+        })
+        .collect()
 }
 
-/// Where a thing thrown at the way out `way` of a room that stands on its
-/// own leaves it: the cell beside the side the way leaves by.
-pub fn by_the_way_out(story: i64, room: &Box, way: i64) -> Spot {
-    beside(room, side(story, way))
+/// A way out of a room that stands on its own, and the cell of the room's
+/// wall it opens at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Door {
+    /// The way's `location_connections` id.
+    pub way: i64,
+    pub wall: &'static str,
+    pub cell: Spot,
 }
+
+/// How many walls-and-cells are drawn for a door before the wall is
+/// scanned cell by cell.
+pub const DOOR_DRAWS: usize = 8;
+
+/// The door of each of `ways`, the ids of a room's `location_connections`
+/// rows, in the order given, of a room `room` that stands on its own, with
+/// `taken` standing on its floor. A way whose row keeps a cell (`kept`: its
+/// wall and cell) that is on the room's wall keeps it, unless an earlier way
+/// already keeps or holds that cell, in which case it draws like the rest. Every other way draws
+/// a wall, then a cell of it (`roll::DOOR_CELL`, on its own row), up to
+/// [`DOOR_DRAWS`] times, and takes the first cell that nothing stands on and
+/// no earlier door has; failing that, the first such cell going round the
+/// walls north, east, south, west. A way that finds none has no door, and
+/// nothing is moved to give it one.
+pub fn doors(
+    story: i64,
+    room: &Box,
+    ways: &[(i64, Option<(&str, Spot)>)],
+    taken: &[Rect],
+) -> Vec<(i64, Option<Door>)> {
+    let mut used: Vec<Spot> = Vec::new();
+    let mut found: Vec<(i64, Option<Door>)> = ways.iter().map(|(way, _)| (*way, None)).collect();
+    let open = |used: &[Spot], cell: Spot| {
+        !used.contains(&cell)
+            && !taken
+                .iter()
+                .any(|rect| Rect::at(cell, footprint::ONE).overlaps(rect))
+    };
+    for (slot, (way, kept)) in ways.iter().enumerate() {
+        let Some((wall, cell)) = kept else { continue };
+        let wall = WALLS.iter().copied().find(|side| side == wall);
+        if let Some(wall) = wall {
+            if on_the_wall(room, wall, *cell) && !used.contains(cell) {
+                used.push(*cell);
+                found[slot].1 = Some(Door {
+                    way: *way,
+                    wall,
+                    cell: *cell,
+                });
+            }
+        }
+    }
+    for (slot, (way, _)) in ways.iter().enumerate() {
+        if found[slot].1.is_some() {
+            continue;
+        }
+        let mut rng = Seed {
+            story: story.into(),
+            sequence: (*way).into(),
+            kind: roll::DOOR_CELL,
+            ..Seed::default()
+        }
+        .generator();
+        let mut door = None;
+        for _ in 0..DOOR_DRAWS {
+            let wall = WALLS[roll::one_of(WALLS.len(), &mut rng)];
+            let cells = wall_cells(room, wall);
+            let cell = cells[roll::one_of(cells.len(), &mut rng)];
+            if open(&used, cell) {
+                door = Some((wall, cell));
+                break;
+            }
+        }
+        let door = door.or_else(|| {
+            WALLS.iter().find_map(|&wall| {
+                wall_cells(room, wall)
+                    .into_iter()
+                    .find(|&cell| open(&used, cell))
+                    .map(|cell| (wall, cell))
+            })
+        });
+        if let Some((wall, cell)) = door {
+            used.push(cell);
+            found[slot].1 = Some(Door {
+                way: *way,
+                wall,
+                cell,
+            });
+        }
+    }
+    found
+}
+
+/// Whether `cell` is a cell of `room` on its `wall`, a corner included.
+fn on_the_wall(room: &Box, wall: &str, cell: Spot) -> bool {
+    let inside = cell.x >= room.x
+        && cell.x < room.x + room.width
+        && cell.y >= room.y
+        && cell.y < room.y + room.depth;
+    inside
+        && match wall {
+            NORTH => cell.y == room.y,
+            SOUTH => cell.y == room.y + room.depth - 1,
+            WEST => cell.x == room.x,
+            _ => cell.x == room.x + room.width - 1,
+        }
+}
+
+/// Where each way out of the room that stands on its own `room` (a
+/// `locations` row with a box) opens, as [`doors`] works it out from the
+/// rows: the room's ways in id order, with the cells its rows keep, and what
+/// stands on its floor (`footprint::taken`).
+pub fn doors_of(records: &Records, story: i64, room: &Row) -> Vec<(i64, Option<Door>)> {
+    let Some(r#box) = crate::plan::box_of(room) else {
+        return Vec::new();
+    };
+    let mut ways = records.select("location_connections", |edge| {
+        int(edge, "location_id") == Some(id(room))
+    });
+    ways.sort_by_key(|edge| id(edge));
+    let kept: Vec<(i64, Option<(&str, Spot)>)> = ways
+        .iter()
+        .map(|edge| {
+            let cell = match (
+                text(edge, "door_wall"),
+                int(edge, "door_x"),
+                int(edge, "door_y"),
+            ) {
+                (Some(wall), Some(x), Some(y)) => Some((wall, Spot { x, y })),
+                _ => None,
+            };
+            (id(edge), cell)
+        })
+        .collect();
+    doors(
+        story,
+        &r#box,
+        &kept,
+        &footprint::taken(records, id(room), None),
+    )
+}
+
+/// The doors of the room that stands on its own `room` whose ways keep
+/// none: what the engine writes to their rows where the database has the
+/// columns ([`DOOR_COLUMNS`]), so the door stays where it was drawn when
+/// something is later given a spot on its cell.
+pub fn unrecorded(records: &Records, story: i64, room: &Row) -> Vec<Door> {
+    let keeps = |way: i64| {
+        records
+            .find("location_connections", way)
+            .is_some_and(|edge| {
+                text(edge, "door_wall").is_some()
+                    && int(edge, "door_x").is_some()
+                    && int(edge, "door_y").is_some()
+            })
+    };
+    doors_of(records, story, room)
+        .into_iter()
+        .filter(|(way, _)| !keeps(*way))
+        .filter_map(|(_, door)| door)
+        .collect()
+}
+
+/// The columns of a `location_connections` row that keep its door.
+pub const DOOR_COLUMNS: [&str; 3] = ["door_wall", "door_x", "door_y"];
 
 /// One room given a layout, and a spot for each of the world's own things
 /// and people in it that had none, by id.
@@ -256,30 +421,6 @@ mod tests {
                 depth: size(3, 11, Some("street")).1,
             }
         );
-    }
-
-    #[test]
-    fn a_side_is_one_of_the_four_and_the_same_on_every_read() {
-        for way in 1..20 {
-            let side = side(5, way);
-            assert!(WALLS.contains(&side));
-            assert_eq!(side, super::side(5, way));
-        }
-    }
-
-    #[test]
-    fn the_cell_beside_a_side_is_its_middle_the_western_or_northern_of_two() {
-        let room = Box {
-            x: 0,
-            y: 0,
-            z: 0,
-            width: 6,
-            depth: 5,
-        };
-        assert_eq!(beside(&room, NORTH), Spot { x: 2, y: 0 });
-        assert_eq!(beside(&room, SOUTH), Spot { x: 2, y: 4 });
-        assert_eq!(beside(&room, WEST), Spot { x: 0, y: 2 });
-        assert_eq!(beside(&room, EAST), Spot { x: 5, y: 2 });
     }
 
     #[test]

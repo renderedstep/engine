@@ -98,7 +98,50 @@ pub(crate) fn connect_carrying(
     let time = super::travel_time(&values);
     values.push(("time_to_travel", time));
     values.extend(carried);
-    Ok(Some(id(&rows.insert("location_connections", values)?)))
+    let written = id(&rows.insert("location_connections", values)?);
+    record_doors(rows, from, Some(written))?;
+    Ok(Some(written))
+}
+
+/// Writes the door of the way `only` out of `room`, or of every way out of
+/// it that keeps none, when `room` stands on its own, has its box and the
+/// database has the door columns (`layout::DOOR_COLUMNS`). A way written
+/// before that, in a stored world, keeps no cell and has its door worked
+/// out on every read; recording the doors of the ways being written is what
+/// keeps those where they were drawn.
+pub(crate) fn record_doors(rows: &mut Rows, room: i64, only: Option<i64>) -> Result<(), Error> {
+    use crate::layout;
+    if !layout::DOOR_COLUMNS
+        .iter()
+        .all(|column| rows.store.has_column("location_connections", column))
+    {
+        return Ok(());
+    }
+    let Some(row) = rows.records.find("locations", room) else {
+        return Ok(());
+    };
+    if !layout::stands_alone(row)
+        || crate::plan::box_of(row).is_none()
+        || crate::town::is_town(rows.records, room)
+    {
+        return Ok(());
+    }
+    let story = int(row, "story_id").unwrap_or_default();
+    for door in layout::unrecorded(rows.records, story, row)
+        .into_iter()
+        .filter(|door| only.is_none_or(|way| door.way == way))
+    {
+        rows.update(
+            "location_connections",
+            door.way,
+            vec![
+                ("door_wall", Value::from(door.wall)),
+                ("door_x", Value::from(door.cell.x)),
+                ("door_y", Value::from(door.cell.y)),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 /// Every place a doorway of `location` leads to or comes from, once each,
@@ -176,8 +219,15 @@ pub(crate) fn move_doorway(
         return Ok(());
     };
     let [outward, inward] = sides;
-    for ((from, to), side) in [((room, neighbour), outward), ((neighbour, room), inward)] {
-        let Some(written) = connect_carrying(rows, from, to, distance, method, side.values)? else {
+    for ((from, to, left), side) in [
+        ((room, neighbour, location), outward),
+        ((neighbour, room, neighbour), inward),
+    ] {
+        let mut values = side.values;
+        if from == left {
+            values.extend(side.door);
+        }
+        let Some(written) = connect_carrying(rows, from, to, distance, method, values)? else {
             continue;
         };
         for mut opening in side.passages {
@@ -226,6 +276,11 @@ fn doorway_side(records: &Records, from: i64, to: i64, back: (i64, i64)) -> Side
             ..Side::default()
         };
     };
+    let door = crate::layout::DOOR_COLUMNS
+        .iter()
+        .filter(|column| own.contains_key(**column))
+        .map(|column| (*column, own.get(*column).cloned().unwrap_or(Value::Null)))
+        .collect();
     let through = |table: &str| {
         records.select(table, |row| {
             int(row, "location_connection_id") == Some(id(&own))
@@ -233,6 +288,7 @@ fn doorway_side(records: &Records, from: i64, to: i64, back: (i64, i64)) -> Side
     };
     Side {
         values,
+        door,
         passages: through("playthrough_passages")
             .into_iter()
             .map(|passage| {
@@ -257,4 +313,145 @@ struct Side {
     values: Vec<(&'static str, Value)>,
     passages: Vec<Vec<(&'static str, Value)>>,
     tolls: Vec<i64>,
+    /// The door the way kept in the room it leaves, when the database has
+    /// the columns; it stays with the way only while the way leaves that
+    /// same room.
+    door: Vec<(&'static str, Value)>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::boxes::Spot;
+    use crate::interior::WALKING;
+    use crate::records::text;
+
+    const DOOR_COLUMNS: &str = r#"ALTER TABLE "location_connections" ADD "door_wall" varchar;
+ALTER TABLE "location_connections" ADD "door_x" integer;
+ALTER TABLE "location_connections" ADD "door_y" integer;"#;
+
+    /// The salt assizes' world with the door columns added and three rooms
+    /// standing on their own written into its story, no way joining them.
+    fn world() -> (Store, Records, [i64; 3]) {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        let world = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("parity/worlds/the-salt-assizes.sql"),
+        )
+        .unwrap();
+        conn.execute_batch(&world).unwrap();
+        conn.execute_batch(DOOR_COLUMNS).unwrap();
+        conn.execute(
+            "INSERT INTO schema_migrations (version) VALUES ('29990101000000')",
+            [],
+        )
+        .unwrap();
+        let store = Store::from_connection(conn).unwrap();
+        let records = store.load().unwrap();
+        let story = id(records.table("stories").first().unwrap());
+        let mut records = records;
+        let mut rows = Rows {
+            store: &store,
+            records: &mut records,
+        };
+        let rooms: Vec<i64> = ["The Green", "The Lane", "The Quay"]
+            .into_iter()
+            .map(|name| {
+                id(&rows
+                    .insert(
+                        "locations",
+                        vec![
+                            ("story_id", Value::from(story)),
+                            ("name", Value::from(name)),
+                            ("x", Value::from(0)),
+                            ("y", Value::from(0)),
+                            ("z", Value::from(0)),
+                            ("width", Value::from(8)),
+                            ("depth", Value::from(6)),
+                        ],
+                    )
+                    .unwrap())
+            })
+            .collect();
+        (store, records, [rooms[0], rooms[1], rooms[2]])
+    }
+
+    fn door_of(
+        records: &Records,
+        from: i64,
+        to: i64,
+    ) -> (Option<String>, Option<i64>, Option<i64>) {
+        let edge = records
+            .first("location_connections", |edge| {
+                int(edge, "location_id") == Some(from)
+                    && int(edge, "connected_location_id") == Some(to)
+            })
+            .expect("a way");
+        (
+            text(edge, "door_wall").map(str::to_string),
+            int(edge, "door_x"),
+            int(edge, "door_y"),
+        )
+    }
+
+    #[test]
+    fn a_way_written_from_a_lone_room_records_its_own_door_and_leaves_the_stored_ways_alone() {
+        let (store, mut records, [first, other, stored]) = world();
+        let mut rows = Rows {
+            store: &store,
+            records: &mut records,
+        };
+        // A way stored before the door columns were used.
+        rows.insert(
+            "location_connections",
+            vec![
+                ("location_id", Value::from(first)),
+                ("connected_location_id", Value::from(stored)),
+                ("distance", Value::from("adjacent")),
+                ("travel_method", Value::from("walking")),
+                ("time_to_travel", Value::from("about a minute")),
+            ],
+        )
+        .unwrap();
+        connect_carrying(&mut rows, first, other, "adjacent", WALKING, Vec::new()).unwrap();
+        let room = crate::plan::box_of(rows.records.find("locations", first).unwrap()).unwrap();
+        let (wall, x, y) = door_of(rows.records, first, other);
+        let cell = Spot {
+            x: x.expect("a recorded x"),
+            y: y.expect("a recorded y"),
+        };
+        assert!(crate::layout::wall_cells(&room, &wall.expect("a recorded wall")).contains(&cell));
+        for edge in rows.records.table("location_connections") {
+            if int(edge, "location_id") != Some(first)
+                || int(edge, "connected_location_id") == Some(other)
+            {
+                continue;
+            }
+            assert_eq!(text(edge, "door_wall"), None, "a stored way keeps no cell");
+        }
+    }
+
+    #[test]
+    fn a_doorway_moved_onto_another_room_keeps_the_door_of_the_side_that_stays_in_its_room() {
+        let (store, mut records, [first, other, onto]) = world();
+        let mut rows = Rows {
+            store: &store,
+            records: &mut records,
+        };
+        for (from, to) in [(first, other), (other, first)] {
+            connect_carrying(&mut rows, from, to, "adjacent", WALKING, Vec::new()).unwrap();
+        }
+        let stays = door_of(rows.records, other, first);
+        assert!(stays.0.is_some());
+        move_doorway(&mut rows, first, other, ("adjacent", WALKING), |_| {
+            Some(onto)
+        })
+        .unwrap();
+        assert_eq!(door_of(rows.records, other, onto), stays);
+        let (wall, x, y) = door_of(rows.records, onto, other);
+        assert!(
+            wall.is_some() && x.is_some() && y.is_some(),
+            "the new side records its own"
+        );
+    }
 }

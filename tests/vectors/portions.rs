@@ -3,6 +3,7 @@
 
 use crate::check;
 use renderedstep_engine::boxes::{Box, Spot};
+use renderedstep_engine::footprint::Rect;
 use renderedstep_engine::parameters::{self, Parameters};
 use renderedstep_engine::random::Random;
 use renderedstep_engine::{danger, kit, population, roll, spot, stat_block};
@@ -1036,16 +1037,45 @@ fn layout() {
                 );
                 json!({ "width": width, "depth": depth })
             }
-            "side" => json!(layout::side(int(&input["story"]), int(&input["way"]))),
-            "beside" => spot_json(layout::beside(
-                &box_of(&input["room"]),
-                input["side"].as_str().expect("a side"),
-            )),
-            "by_the_way_out" => spot_json(layout::by_the_way_out(
-                int(&input["story"]),
-                &box_of(&input["room"]),
-                int(&input["way"]),
-            )),
+            "doors" => {
+                fn kept(way: &Value) -> Option<(&str, Spot)> {
+                    Some((
+                        way["wall"].as_str()?,
+                        Spot {
+                            x: int(&way["x"]),
+                            y: int(&way["y"]),
+                        },
+                    ))
+                }
+                let ways: Vec<(i64, Option<(&str, Spot)>)> = input["ways"]
+                    .as_array()
+                    .expect("ways")
+                    .iter()
+                    .map(|way| (int(&way["way"]), kept(way)))
+                    .collect();
+                let taken: Vec<Rect> = input["taken"]
+                    .as_array()
+                    .expect("taken")
+                    .iter()
+                    .map(|rect| Rect {
+                        x: int(&rect["x"]),
+                        y: int(&rect["y"]),
+                        width: int(&rect["width"]),
+                        depth: int(&rect["depth"]),
+                    })
+                    .collect();
+                layout::doors(int(&input["story"]), &box_of(&input["room"]), &ways, &taken)
+                    .into_iter()
+                    .map(|(way, door)| match door {
+                        Some(door) => json!({
+                            "way": way,
+                            "wall": door.wall,
+                            "cell": spot_json(door.cell),
+                        }),
+                        None => json!({ "way": way, "wall": null, "cell": null }),
+                    })
+                    .collect()
+            }
             "lay_out" => {
                 let records = Records::from_json(&input["records"]);
                 let placed = |spots: &[(i64, Spot)]| -> Value {

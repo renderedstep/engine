@@ -1,7 +1,8 @@
-//! The cell a stair or ladder lands in (`location_connections.landing_x` and
-//! `landing_y`): a database at a newer migration opens with or without the
-//! columns, because the engine reads and writes neither, and one that declares
-//! them any other way is still refused.
+//! The cells a stair or ladder lands in (`location_connections.landing_x` and
+//! `landing_y`) and a way out of a lone room opens at (`door_wall`, `door_x`,
+//! `door_y`): a database at a newer migration opens with or without the
+//! columns, because the engine reads them where they are there, and one that
+//! declares them any other way is still refused.
 
 use renderedstep_engine::engine::{Engine, Error};
 use std::path::Path;
@@ -39,6 +40,28 @@ fn a_landing_column_declared_another_way_is_refused() {
         Err(Error::SchemaChanged { differences, .. }) => assert_eq!(
             differences,
             ["found column location_connections.landing_x text pk=0"]
+        ),
+        other => panic!("expected a changed schema, got {:?}", other.err()),
+    }
+}
+
+const ADD_DOOR: &str = r#"ALTER TABLE "location_connections" ADD "door_wall" varchar;
+ALTER TABLE "location_connections" ADD "door_x" integer;
+ALTER TABLE "location_connections" ADD "door_y" integer;"#;
+
+#[test]
+fn a_newer_database_opens_with_or_without_the_door_columns() {
+    assert!(Engine::from_connection(migrated("")).is_ok());
+    assert!(Engine::from_connection(migrated(ADD_DOOR)).is_ok());
+}
+
+#[test]
+fn a_door_column_declared_another_way_is_refused() {
+    let sql = r#"ALTER TABLE "location_connections" ADD "door_x" text;"#;
+    match Engine::from_connection(migrated(sql)) {
+        Err(Error::SchemaChanged { differences, .. }) => assert_eq!(
+            differences,
+            ["found column location_connections.door_x text pk=0"]
         ),
         other => panic!("expected a changed schema, got {:?}", other.err()),
     }
