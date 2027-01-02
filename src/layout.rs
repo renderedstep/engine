@@ -172,8 +172,10 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
             let r#box = own_box(story, here, text(room, "kind"));
             let region = crate::region::Region::new(r#box, None).expect("a box is a region");
             let mut taken: Vec<Rect> = Vec::new();
-            let mut place = |record: spot::Record, footprint: Footprint| {
-                let at = spot::fit(story, &region, record, None, footprint, &taken);
+            let siblings = footprint::siblings_of(records, room);
+            let mut place = |record: spot::Record, item: Option<&Row>, footprint: Footprint| {
+                let at =
+                    footprint::fit_row(story, &region, &siblings, record, item, footprint, &taken);
                 taken.push(Rect::at(at, footprint));
                 at
             };
@@ -187,7 +189,11 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
                 })
                 .into_iter()
                 .map(|item| {
-                    let at = place(spot::Record::Item(id(item)), footprint::of_item(item));
+                    let at = place(
+                        spot::Record::Item(id(item)),
+                        Some(item),
+                        footprint::of_item(item),
+                    );
                     (id(item), at)
                 })
                 .collect();
@@ -199,7 +205,7 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
                 })
                 .into_iter()
                 .map(|person| {
-                    let at = place(spot::Record::Character(id(person)), footprint::PERSON);
+                    let at = place(spot::Record::Character(id(person)), None, footprint::PERSON);
                     (id(person), at)
                 })
                 .collect();

@@ -734,6 +734,14 @@ footprints:
   strandline: [3, 1]
   water tank: [2, 2]
   stretcher: [2, 1]
+# What stands on a cell of a room's outside wall (a wall no sibling room
+# shares), and so is drawn there as a room is furnished: `windows` are the
+# things a player may look out of, and the doctor reports one off such a wall;
+# `on_an_outside_wall` are pieces that stand there without being one. Listing
+# a name here moves where a room's things stand and no prompt byte. Nothing
+# here adds a piece: a kit furnishes no window of its own.
+windows: [window, barred window]
+on_an_outside_wall: [windowsill]
 technologies: [hand, print, power, space]
 needs:
   lamp post: print
