@@ -74,6 +74,12 @@ pub const FIT_DRAWS: usize = 16;
 /// anywhere, the first draw that was on the floor, or the room's first
 /// cell, overlapping, for the doctor to report. A footprint wider or deeper
 /// than a plain room is cut to the room.
+///
+/// `kept_clear` are the cells a door or a recorded landing uses
+/// (`footprint::kept_clear`). They are avoided exactly as `taken` is, but
+/// only while the footprint has a place clear of both: where it has none, it
+/// is placed again clear of `taken` alone, so a door never makes two things
+/// overlap that would have fitted.
 pub fn fit(
     story_id: i64,
     room: &crate::region::Region,
@@ -81,17 +87,29 @@ pub fn fit(
     game: Option<Game>,
     footprint: crate::footprint::Footprint,
     taken: &[crate::footprint::Rect],
+    kept_clear: &[crate::footprint::Rect],
 ) -> Spot {
-    fit_against(story_id, room, record, game, footprint, taken, &[])
+    fit_against(
+        story_id,
+        room,
+        record,
+        game,
+        footprint,
+        taken,
+        kept_clear,
+        &[],
+    )
 }
 
 /// [`fit`] for a piece that stands against an outside wall (a window, a
 /// sill): with `walls` non-empty, the spot is one cell drawn among the
 /// places whose footprint is on the floor and has a cell against one of
 /// `walls`, north to south and west to east, so a single draw picks it. A
-/// draw that lands on `taken` falls to the first such place that is clear,
-/// and with none clear the draw stands, overlapping, for the doctor. A room
-/// with no such place, or no walls given, is placed as [`fit`] always has.
+/// draw that lands on `taken` or `kept_clear` falls to the first such place
+/// that is clear of both, else of `taken` alone, and with none clear the draw
+/// stands, overlapping, for the doctor. A room with no such place, or no
+/// walls given, is placed as [`fit`] always has.
+#[allow(clippy::too_many_arguments)]
 pub fn fit_against(
     story_id: i64,
     room: &crate::region::Region,
@@ -99,42 +117,107 @@ pub fn fit_against(
     game: Option<Game>,
     footprint: crate::footprint::Footprint,
     taken: &[crate::footprint::Rect],
+    kept_clear: &[crate::footprint::Rect],
     walls: &[crate::region::Boundary],
 ) -> Spot {
+    match drawn_against(
+        story_id, room, record, game, footprint, taken, kept_clear, walls,
+    ) {
+        Some((at, _)) => at,
+        None => ordinary(story_id, room, record, game, footprint, taken, kept_clear),
+    }
+}
+
+/// [`fit_against`] for a wall piece (`footprint::against_a_wall`), which
+/// `walls` are every wall of its room: the same draw among every place
+/// against a wall, so the draw is the same whatever else stands, then the
+/// first that is clear. Where none is clear, or the room has no such place,
+/// the ordinary roll of [`fit`] stands, so a piece is never left without a
+/// place for want of a wall.
+#[allow(clippy::too_many_arguments)]
+pub fn fit_on_a_wall(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+    kept_clear: &[crate::footprint::Rect],
+    walls: &[crate::region::Boundary],
+) -> Spot {
+    match drawn_against(
+        story_id, room, record, game, footprint, taken, kept_clear, walls,
+    ) {
+        Some((at, true)) => at,
+        _ => ordinary(story_id, room, record, game, footprint, taken, kept_clear),
+    }
+}
+
+/// The draw among the places against `walls`, and whether it is clear of
+/// `taken`; `None` where there is no such place. Clear of `kept_clear` too
+/// is preferred, and given up only when nothing is.
+#[allow(clippy::too_many_arguments)]
+fn drawn_against(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+    kept_clear: &[crate::footprint::Rect],
+    walls: &[crate::region::Boundary],
+) -> Option<(Spot, bool)> {
     use crate::footprint::Rect;
-    if !walls.is_empty() {
-        let bounds = room.bounds();
-        let cells = Rect {
-            x: bounds.x,
-            y: bounds.y,
-            width: bounds.width,
-            depth: bounds.depth,
+    if walls.is_empty() {
+        return None;
+    }
+    let bounds = room.bounds();
+    let cells = Rect {
+        x: bounds.x,
+        y: bounds.y,
+        width: bounds.width,
+        depth: bounds.depth,
+    };
+    let candidates: Vec<Spot> = cells
+        .cells()
+        .filter(|&at| {
+            let rect = Rect::at(at, footprint);
+            rect.inside(room) && rect.against_any(walls)
+        })
+        .collect();
+    if candidates.is_empty() {
+        return None;
+    }
+    let mut rng = generator(story_id, record, game);
+    let drawn = candidates[roll::one_of(candidates.len(), &mut rng)];
+    let both: Vec<Rect> = taken.iter().chain(kept_clear).copied().collect();
+    for avoid in [&both[..], taken] {
+        let clear = |at: Spot| {
+            let rect = Rect::at(at, footprint);
+            !avoid.iter().any(|other| rect.overlaps(other))
         };
-        let candidates: Vec<Spot> = cells
-            .cells()
-            .filter(|&at| {
-                let rect = Rect::at(at, footprint);
-                rect.inside(room) && rect.against_any(walls)
-            })
-            .collect();
-        if !candidates.is_empty() {
-            let mut rng = generator(story_id, record, game);
-            let drawn = candidates[roll::one_of(candidates.len(), &mut rng)];
-            let clear = |at: Spot| {
-                let rect = Rect::at(at, footprint);
-                !taken.iter().any(|other| rect.overlaps(other))
-            };
-            return if clear(drawn) {
-                drawn
-            } else {
-                candidates
-                    .iter()
-                    .copied()
-                    .find(|&at| clear(at))
-                    .unwrap_or(drawn)
-            };
+        if clear(drawn) {
+            return Some((drawn, true));
+        }
+        if let Some(at) = candidates.iter().copied().find(|&at| clear(at)) {
+            return Some((at, true));
         }
     }
+    Some((drawn, false))
+}
+
+/// The ordinary roll of [`fit`]: clear of `taken` and `kept_clear`, else of
+/// `taken` alone.
+fn ordinary(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+    kept_clear: &[crate::footprint::Rect],
+) -> Spot {
+    use crate::footprint::Rect;
     let bounds = room.bounds();
     let plain = room.shape_words().is_none();
     let footprint = if plain {
@@ -145,6 +228,29 @@ pub fn fit_against(
     } else {
         footprint
     };
+    let both: Vec<Rect> = taken.iter().chain(kept_clear).copied().collect();
+    let at = ordinary_among(story_id, room, record, game, footprint, &both);
+    if kept_clear.is_empty()
+        || !both
+            .iter()
+            .any(|other| Rect::at(at, footprint).overlaps(other))
+    {
+        return at;
+    }
+    ordinary_among(story_id, room, record, game, footprint, taken)
+}
+
+fn ordinary_among(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+) -> Spot {
+    use crate::footprint::Rect;
+    let bounds = room.bounds();
+    let plain = room.shape_words().is_none();
     let clear = |at: Spot| {
         let rect = Rect::at(at, footprint);
         !taken.iter().any(|other| rect.overlaps(other))

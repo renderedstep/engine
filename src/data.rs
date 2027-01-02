@@ -963,6 +963,9 @@ pub struct Kits {
     pub windows: Vec<String>,
     /// Pieces that stand on an outside wall without being a window.
     pub on_an_outside_wall: Vec<String>,
+    /// The fixed pieces that stand against a wall of their room
+    /// (`footprint::against_a_wall`).
+    pub wall_pieces: Vec<String>,
     /// How far a world's making may have come, the closed list, lowest
     /// first (`universes.technology_level`).
     pub technologies: Vec<String>,
@@ -1037,6 +1040,7 @@ const KITS_KEYS: &[&str] = &[
     "footprints",
     "windows",
     "on_an_outside_wall",
+    "wall_pieces",
     "technologies",
     "needs",
 ];
@@ -1223,6 +1227,7 @@ fn read_kits(source: &str) -> Kits {
             .collect(),
         windows: strings(&file["windows"], "windows"),
         on_an_outside_wall: strings(&file["on_an_outside_wall"], "on_an_outside_wall"),
+        wall_pieces: strings(&file["wall_pieces"], "wall_pieces"),
         technologies: strings(&file["technologies"], "technologies"),
         needs: pairs(&file["needs"], "needs"),
     };
@@ -1266,6 +1271,23 @@ fn check_kits(kits: &Kits) {
         assert!(
             !kits.windows.contains(name),
             "item/kits.yml: {name} is listed as a window and as standing on a wall"
+        );
+    }
+    for (index, name) in kits.wall_pieces.iter().enumerate() {
+        assert!(
+            matches!(
+                piece(name).map(String::as_str),
+                Some("nothing" | "top" | "hollow" | "closed")
+            ),
+            "item/kits.yml: {name} is a wall piece and is no fixed piece"
+        );
+        assert!(
+            kits.wall_pieces[..index].iter().all(|other| other != name),
+            "item/kits.yml: {name} is listed twice as a wall piece"
+        );
+        assert!(
+            !kits.windows.contains(name) && !kits.on_an_outside_wall.contains(name),
+            "item/kits.yml: {name} is a wall piece and stands on an outside wall"
         );
     }
     for (index, (name, technology)) in kits.needs.iter().enumerate() {

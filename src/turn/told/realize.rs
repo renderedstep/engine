@@ -868,6 +868,8 @@ impl Turn<'_, '_> {
             })
             .map(|(room, region)| {
                 let taken = crate::footprint::taken(records, location, Some(record));
+                let kept =
+                    crate::footprint::kept_clear(records, self.m.story_id(), location, &region);
                 let siblings = crate::footprint::siblings_of(records, room);
                 crate::footprint::fit_row(
                     self.m.story_id(),
@@ -877,6 +879,7 @@ impl Turn<'_, '_> {
                     item,
                     footprint,
                     &taken,
+                    &kept,
                 )
             });
         match placed {

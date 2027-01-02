@@ -652,16 +652,27 @@ fn place_again(
                 .map(|person| ("characters", crate::spot::Record::Character(person), person)),
         );
     let region = crate::region::Region::new(bounds, None).expect("a box is a region");
+    let kept = crate::footprint::kept_clear(rows.records, story, room, &region);
+    let siblings = rows
+        .records
+        .find("locations", room)
+        .map(|row| crate::footprint::siblings_of(rows.records, row))
+        .unwrap_or_default();
     let mut taken: Vec<crate::footprint::Rect> = Vec::new();
     for (table, record, row) in spots {
+        let item = match record {
+            crate::spot::Record::Item(_) => rows.records.find("items", row),
+            crate::spot::Record::Character(_) => None,
+        };
         let footprint = match record {
-            crate::spot::Record::Item(_) => rows
-                .records
-                .find("items", row)
-                .map_or(crate::footprint::ONE, crate::footprint::of_item),
+            crate::spot::Record::Item(_) => {
+                item.map_or(crate::footprint::ONE, crate::footprint::of_item)
+            }
             crate::spot::Record::Character(_) => crate::footprint::PERSON,
         };
-        let at = crate::spot::fit(story, &region, record, None, footprint, &taken);
+        let at = crate::footprint::fit_row(
+            story, &region, &siblings, record, item, footprint, &taken, &kept,
+        );
         taken.push(crate::footprint::Rect::at(at, footprint));
         rows.update(
             table,
