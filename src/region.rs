@@ -382,6 +382,45 @@ impl Region {
         self.shared_walls(other).first().copied()
     }
 
+    /// The walls of this room no sibling shares: each boundary segment that
+    /// no room of `siblings` touches along at least [`MINIMUM_DOORWAY`] of
+    /// it. A room standing alone has every wall. Shared walls are read as
+    /// [`Region::shared_walls`] reads them, so a wall a door could stand in
+    /// is never an outside wall.
+    pub fn outside_walls(&self, siblings: &[Self]) -> Vec<Boundary> {
+        let shared: Vec<Boundary> = siblings
+            .iter()
+            .flat_map(|other| self.shared_walls(other))
+            .collect();
+        self.boundary()
+            .into_iter()
+            .filter(|wall| {
+                !shared.iter().any(|other| {
+                    let (a, b) = (wall.segment, other.segment);
+                    a.axis == b.axis
+                        && a.line == b.line
+                        && wall.outward == other.outward
+                        && a.from.max(b.from) < a.to.min(b.to)
+                })
+            })
+            .collect()
+    }
+
+    /// Whether the floor cell `cell` stands against `wall`, on its inside.
+    pub fn against(wall: &Boundary, cell: Spot) -> bool {
+        let s = wall.segment;
+        match s.axis {
+            Axis::X => {
+                cell.x == s.line - i64::from(wall.outward == EAST)
+                    && (s.from..s.to).contains(&cell.y)
+            }
+            Axis::Y => {
+                cell.y == s.line - i64::from(wall.outward == SOUTH)
+                    && (s.from..s.to).contains(&cell.x)
+            }
+        }
+    }
+
     /// The source-side floor cell beside the selected wall, nearest `from`.
     pub fn beside_door(&self, other: &Self, from: Spot) -> Option<Spot> {
         let door = self.door(other)?;

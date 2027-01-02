@@ -958,6 +958,11 @@ pub struct Kits {
     /// The floor each piece takes up that is not one pace by one, as
     /// `(width, depth)` in paces, in file order (`footprint`).
     pub footprints: Vec<(String, (i64, i64))>,
+    /// The windows: pieces and names that stand on a cell of a room's
+    /// outside wall, and that the doctor holds to it (`footprint`).
+    pub windows: Vec<String>,
+    /// Pieces that stand on an outside wall without being a window.
+    pub on_an_outside_wall: Vec<String>,
     /// How far a world's making may have come, the closed list, lowest
     /// first (`universes.technology_level`).
     pub technologies: Vec<String>,
@@ -1030,6 +1035,8 @@ const KITS_KEYS: &[&str] = &[
     "materials",
     "wear",
     "footprints",
+    "windows",
+    "on_an_outside_wall",
     "technologies",
     "needs",
 ];
@@ -1214,6 +1221,8 @@ fn read_kits(source: &str) -> Kits {
                 _ => panic!("item/kits.yml: {name}'s footprint is not [width, depth]"),
             })
             .collect(),
+        windows: strings(&file["windows"], "windows"),
+        on_an_outside_wall: strings(&file["on_an_outside_wall"], "on_an_outside_wall"),
         technologies: strings(&file["technologies"], "technologies"),
         needs: pairs(&file["needs"], "needs"),
     };
@@ -1247,6 +1256,16 @@ fn check_kits(kits: &Kits) {
                 .iter()
                 .all(|(other, _)| other != name),
             "item/kits.yml: {name} has two footprints"
+        );
+    }
+    for name in &kits.on_an_outside_wall {
+        assert!(
+            piece(name).is_some(),
+            "item/kits.yml: {name} stands on an outside wall and is no piece"
+        );
+        assert!(
+            !kits.windows.contains(name),
+            "item/kits.yml: {name} is listed as a window and as standing on a wall"
         );
     }
     for (index, (name, technology)) in kits.needs.iter().enumerate() {

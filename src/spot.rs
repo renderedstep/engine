@@ -82,7 +82,59 @@ pub fn fit(
     footprint: crate::footprint::Footprint,
     taken: &[crate::footprint::Rect],
 ) -> Spot {
+    fit_against(story_id, room, record, game, footprint, taken, &[])
+}
+
+/// [`fit`] for a piece that stands against an outside wall (a window, a
+/// sill): with `walls` non-empty, the spot is one cell drawn among the
+/// places whose footprint is on the floor and has a cell against one of
+/// `walls`, north to south and west to east, so a single draw picks it. A
+/// draw that lands on `taken` falls to the first such place that is clear,
+/// and with none clear the draw stands, overlapping, for the doctor. A room
+/// with no such place, or no walls given, is placed as [`fit`] always has.
+pub fn fit_against(
+    story_id: i64,
+    room: &crate::region::Region,
+    record: Record,
+    game: Option<Game>,
+    footprint: crate::footprint::Footprint,
+    taken: &[crate::footprint::Rect],
+    walls: &[crate::region::Boundary],
+) -> Spot {
     use crate::footprint::Rect;
+    if !walls.is_empty() {
+        let bounds = room.bounds();
+        let cells = Rect {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            depth: bounds.depth,
+        };
+        let candidates: Vec<Spot> = cells
+            .cells()
+            .filter(|&at| {
+                let rect = Rect::at(at, footprint);
+                rect.inside(room) && rect.against_any(walls)
+            })
+            .collect();
+        if !candidates.is_empty() {
+            let mut rng = generator(story_id, record, game);
+            let drawn = candidates[roll::one_of(candidates.len(), &mut rng)];
+            let clear = |at: Spot| {
+                let rect = Rect::at(at, footprint);
+                !taken.iter().any(|other| rect.overlaps(other))
+            };
+            return if clear(drawn) {
+                drawn
+            } else {
+                candidates
+                    .iter()
+                    .copied()
+                    .find(|&at| clear(at))
+                    .unwrap_or(drawn)
+            };
+        }
+    }
     let bounds = room.bounds();
     let plain = room.shape_words().is_none();
     let footprint = if plain {
