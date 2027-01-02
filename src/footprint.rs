@@ -17,7 +17,26 @@
 //! WHAT STANDS IN A ROOM, for placing one more there ([`taken`]): the
 //! world's own things lying loose on its floor (no game's copy, nothing held
 //! and nothing on or in a piece) and every person standing in it but the
-//! protagonist, whose spot is never kept, each where its row says.
+//! protagonist, whose spot is never kept, each where its row says; and the
+//! cells kept clear of every placement ([`kept_clear`]), which are not
+//! standing on anything and which `spot::fit` gives up last.
+//!
+//! WHAT IS KEPT CLEAR. A door and a recorded landing are where somebody
+//! walks, so nothing is set down on one while a spot clear of them fits. A
+//! landing is the cell a way out's `landing_x`, `landing_y` record, when it is
+//! floor of this room. A door is a cell of this room beside the doorway of a
+//! way out: in a room that stands alone the cell
+//! of its way's door ([`crate::layout::doors_of`], the recorded one where the
+//! row keeps it), and between two rooms of one
+//! place on one storey every cell of the doorway's run along the shared wall
+//! ([`Region::door`]), since nothing records where along a run the opening
+//! is. A thing that has no place clear of them and of everything that stands
+//! is placed on them rather than on another thing.
+//!
+//! A WALL PIECE. A thing whose piece `data/item/kits.yml` lists in
+//! `wall_pieces` ([`against_a_wall`]) is drawn by `spot::fit_on_a_wall` against
+//! any wall of its room, and where no wall cell is clear the ordinary roll
+//! stands.
 //!
 //! THE BACKFILL ([`backfill`]) gives a spot to every world thing loose on a
 //! laid-out room's floor and every person in it that has none, by
@@ -156,6 +175,16 @@ pub fn is_a_window(item: &Row) -> bool {
     crate::data::kits().windows.iter().any(|name| name == piece)
 }
 
+/// Whether a thing stands against a wall of its room: its piece is one of
+/// `data/item/kits.yml`'s `wall_pieces`. A person never does.
+pub fn against_a_wall(item: &Row) -> bool {
+    let piece = piece_of(item);
+    crate::data::kits()
+        .wall_pieces
+        .iter()
+        .any(|name| name == piece)
+}
+
 /// Whether a thing is drawn against an outside wall when it is placed: a
 /// window, or a piece the kits stand on one.
 pub fn stands_on_an_outside_wall(item: &Row) -> bool {
@@ -184,8 +213,10 @@ pub fn siblings_of(records: &Records, room: &Row) -> Vec<Region> {
         .collect()
 }
 
-/// [`crate::spot::fit`] for one row of a room, which draws a window or a
-/// sill against a wall no sibling shares and anything else as it always did.
+/// [`crate::spot::fit`] for one row of a room: a window or a sill is drawn
+/// against a wall no sibling shares ([`crate::spot::fit_against`]), a wall
+/// piece against any wall of the room ([`crate::spot::fit_on_a_wall`]), and
+/// anything else as it always was. `kept` is [`kept_clear`].
 #[allow(clippy::too_many_arguments)]
 pub fn fit_row(
     story: i64,
@@ -195,12 +226,31 @@ pub fn fit_row(
     item: Option<&Row>,
     footprint: Footprint,
     taken: &[Rect],
+    kept: &[Rect],
 ) -> Spot {
-    let walls = match item {
-        Some(item) if stands_on_an_outside_wall(item) => region.outside_walls(siblings),
-        _ => Vec::new(),
-    };
-    crate::spot::fit_against(story, region, record, None, footprint, taken, &walls)
+    match item {
+        Some(item) if stands_on_an_outside_wall(item) => crate::spot::fit_against(
+            story,
+            region,
+            record,
+            None,
+            footprint,
+            taken,
+            kept,
+            &region.outside_walls(siblings),
+        ),
+        Some(item) if against_a_wall(item) => crate::spot::fit_on_a_wall(
+            story,
+            region,
+            record,
+            None,
+            footprint,
+            taken,
+            kept,
+            &region.boundary(),
+        ),
+        _ => crate::spot::fit(story, region, record, None, footprint, taken, kept),
+    }
 }
 
 /// Where a row stands, as the floor it covers; `None` for a row with no
@@ -227,6 +277,69 @@ fn loose_in_the_world(item: &Row, room: i64) -> bool {
 
 fn standing_person(person: &Row, room: i64) -> bool {
     int(person, "location_id") == Some(room) && !flag(person, "is_protagonist")
+}
+
+/// The cells of `room`, whose floor is `region`, that a door or a recorded
+/// landing uses, each one pace by one.
+pub fn kept_clear(records: &Records, story: i64, room: i64, region: &Region) -> Vec<Rect> {
+    use crate::boxes::{Axis, EAST, SOUTH};
+    let cell = |at: Spot| Rect::at(at, ONE);
+    let alone = records
+        .find("locations", room)
+        .is_some_and(|row| int(row, "parent_location_id").is_none());
+    let mut cells = Vec::new();
+    if alone {
+        if let Some(row) = records.find("locations", room) {
+            cells.extend(
+                crate::layout::doors_of(records, story, row)
+                    .into_iter()
+                    .filter_map(|(_, door)| door)
+                    .map(|door| cell(door.cell)),
+            );
+        }
+    }
+    for way in records.select("location_connections", |edge| {
+        int(edge, "location_id") == Some(room)
+    }) {
+        if let (Some(x), Some(y)) = (int(way, "landing_x"), int(way, "landing_y")) {
+            if region.contains(Spot { x, y }) {
+                cells.push(cell(Spot { x, y }));
+            }
+        }
+        if alone {
+            continue;
+        }
+        let Some(far) = int(way, "connected_location_id")
+            .and_then(|far| records.find("locations", far))
+            .filter(|far| {
+                int(far, "parent_location_id")
+                    == records
+                        .find("locations", room)
+                        .and_then(|row| int(row, "parent_location_id"))
+            })
+            .and_then(|far| Region::of(far).ok().flatten())
+        else {
+            continue;
+        };
+        let Some(door) = region.door(&far) else {
+            continue;
+        };
+        let run = door.segment;
+        for along in run.from..run.to {
+            cells.push(cell(match run.axis {
+                Axis::X => Spot {
+                    x: run.line - i64::from(door.outward == EAST),
+                    y: along,
+                },
+                Axis::Y => Spot {
+                    x: along,
+                    y: run.line - i64::from(door.outward == SOUTH),
+                },
+            }));
+        }
+    }
+    cells.retain(|rect| region.contains(rect.spot()));
+    cells
 }
 
 /// Everything the world stands in a room, but `except`, where each stands.
@@ -273,9 +386,12 @@ pub fn backfill(records: &Records, story: i64) -> Vec<Backfilled> {
             let region = Region::of(room).ok().flatten()?;
             let mut placed = taken(records, here, None);
             let siblings = siblings_of(records, room);
+            let kept = kept_clear(records, story, here, &region);
             let mut place =
                 |record: crate::spot::Record, item: Option<&Row>, footprint: Footprint| {
-                    let at = fit_row(story, &region, &siblings, record, item, footprint, &placed);
+                    let at = fit_row(
+                        story, &region, &siblings, record, item, footprint, &placed, &kept,
+                    );
                     placed.push(Rect::at(at, footprint));
                     at
                 };

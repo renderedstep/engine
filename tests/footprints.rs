@@ -34,7 +34,7 @@ fn a_thing_of_one_pace_in_an_empty_room_lands_where_the_single_cell_roll_puts_it
     for story in 1..4 {
         for row in 1..60 {
             for record in [Record::Item(row), Record::Character(row)] {
-                let fitted = spot::fit(story, &region, record, None, footprint::ONE, &[]);
+                let fitted = spot::fit(story, &region, record, None, footprint::ONE, &[], &[]);
                 assert_eq!(Some(fitted), spot::place(story, Some(&room), record, None));
             }
         }
@@ -70,6 +70,7 @@ fn footprints_fit_inside_the_walls_clear_of_each_other_and_the_same_every_time()
                 None,
                 footprint,
                 &taken,
+                &[],
             );
             taken.push(Rect::at(at, footprint));
         }
@@ -127,6 +128,7 @@ fn what_a_kit_stands_packs_into_the_smallest_room_of_its_kind() {
                     None,
                     footprint,
                     &taken,
+                    &[],
                 );
                 let rect = Rect::at(at, footprint);
                 assert!(
@@ -159,6 +161,7 @@ fn a_room_with_no_floor_left_still_answers_a_spot_inside_it() {
         None,
         footprint::ONE,
         &everything,
+        &[],
     );
     assert!(region.contains(at));
 }

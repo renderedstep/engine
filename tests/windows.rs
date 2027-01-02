@@ -54,6 +54,7 @@ fn placed(records: &Records, room: i64, id: i64, name: &str) -> Rect {
         Some(&item),
         footprint,
         &[],
+        &[],
     );
     Rect::at(at, footprint)
 }
@@ -95,6 +96,7 @@ fn a_room_standing_alone_draws_a_window_on_any_of_its_four_walls() {
             Some(&item),
             footprint::ONE,
             &[],
+            &[],
         );
         assert!(
             at.x == 0 || at.y == 0 || at.x == 5 || at.y == 4,
@@ -115,19 +117,20 @@ fn a_thing_that_is_not_a_window_is_placed_exactly_as_it_always_was() {
     let region = Region::of(row).unwrap().unwrap();
     let siblings = footprint::siblings_of(&records, row);
     for id in 1..120 {
-        let stove = thing(id, "stove", None);
+        let table = thing(id, "table", None);
         let by_row = footprint::fit_row(
             1,
             &region,
             &siblings,
             Record::Item(id),
-            Some(&stove),
+            Some(&table),
             footprint::ONE,
+            &[],
             &[],
         );
         assert_eq!(
             by_row,
-            spot::fit(1, &region, Record::Item(id), None, footprint::ONE, &[])
+            spot::fit(1, &region, Record::Item(id), None, footprint::ONE, &[], &[])
         );
     }
 }
@@ -151,6 +154,7 @@ fn a_window_goes_to_a_clear_wall_cell_when_the_drawn_one_is_taken() {
         None,
         footprint::ONE,
         &[],
+        &[],
         &walls,
     );
     let taken = [Rect::at(first, footprint::ONE)];
@@ -161,6 +165,7 @@ fn a_window_goes_to_a_clear_wall_cell_when_the_drawn_one_is_taken() {
         None,
         footprint::ONE,
         &taken,
+        &[],
         &walls,
     );
     assert_ne!(first, second);
@@ -290,6 +295,7 @@ fn every_window_of_every_small_room_stands_against_a_wall_no_neighbour_shares() 
                                 Record::Item(row),
                                 Some(&item),
                                 footprint::ONE,
+                                &[],
                                 &[],
                             );
                             assert!(

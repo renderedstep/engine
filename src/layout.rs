@@ -338,9 +338,11 @@ pub fn lay_out(records: &Records, story: i64) -> Vec<LaidOut> {
             let region = crate::region::Region::new(r#box, None).expect("a box is a region");
             let mut taken: Vec<Rect> = Vec::new();
             let siblings = footprint::siblings_of(records, room);
+            let kept = footprint::kept_clear(records, story, here, &region);
             let mut place = |record: spot::Record, item: Option<&Row>, footprint: Footprint| {
-                let at =
-                    footprint::fit_row(story, &region, &siblings, record, item, footprint, &taken);
+                let at = footprint::fit_row(
+                    story, &region, &siblings, record, item, footprint, &taken, &kept,
+                );
                 taken.push(Rect::at(at, footprint));
                 at
             };

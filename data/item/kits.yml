@@ -80,6 +80,20 @@
 # one out of bounds or overlapping (`footprint::findings`), and the map draws
 # each as a shape of this size. No model is told a footprint.
 #
+# `wall_pieces` marks the pieces that stand against a wall or hang on one, a
+# list of piece names, each one fixed in place. `spot::fit` draws such a
+# piece among the cells where its footprint has a cell against a wall of the
+# room (an inner corner of a shaped floor included), and falls back to the
+# ordinary roll only where no such cell is clear. A window and a windowsill
+# are not listed: they stand on an outside wall (`windows`,
+# `on_an_outside_wall`), a stricter wall. A piece not listed is rolled onto
+# any free cell. The list is judged from the pieces table below: what is
+# mounted (hooks, a notice board, a blackboard, a sign, lamps), built in (a
+# hearth, shelves, a niche, plumbing, a crack or a ledge in a rock face), or
+# made to be backed against a wall (a cupboard, a bookcase, a rack, a hedge
+# or a railing along an edge); free-standing furniture -- tables, beds,
+# chairs, desks, counters, benches -- is not.
+#
 # `technologies` is the closed list of how far a world's making has come,
 # lowest first: `hand` (muscle and fire), `print` (presses, clocks, coaches
 # kept to a timetable, water piped to a town), `power` (engines and wires)
@@ -742,6 +756,64 @@ footprints:
 # here adds a piece: a kit furnishes no window of its own.
 windows: [window, barred window]
 on_an_outside_wall: [windowsill]
+wall_pieces:
+  - wall lamps
+  - notice board
+  - hooks
+  - shelves
+  - rack
+  - tool rack
+  - equipment rack
+  - saddle rack
+  - hay rack
+  - bookcase
+  - towel rail
+  - hearth
+  - stove
+  - cupboard
+  - wardrobe
+  - pantry
+  - cold store
+  - cabinet
+  - filing cabinet
+  - medicine cabinet
+  - glass cabinet
+  - catalogue cabinet
+  - locker
+  - suit locker
+  - safe
+  - display case
+  - blackboard
+  - mirror
+  - banners
+  - curtain
+  - signal board
+  - speaking tube
+  - warning sign
+  - pressure gauge
+  - handholds
+  - chain ring
+  - niche
+  - washbasin
+  - basin
+  - latrine
+  - shower
+  - bath
+  - manger
+  - pipes
+  - forge
+  - trellis
+  - parapet
+  - railing
+  - fence
+  - hedge
+  - broken wall
+  - sign
+  - crack
+  - crevice
+  - rock shelf
+  - ledge
+  - valve wheel
 technologies: [hand, print, power, space]
 needs:
   lamp post: print
