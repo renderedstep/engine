@@ -1,0 +1,48 @@
+---
+story: A Ladder to a Loft
+steps:
+- id: a-wait-in-the-kitchen
+  type: "/wait"
+  browser:
+    token: wait-kitchen
+    replies:
+    - purpose: narration
+      content: The ladder stands in its corner, its top lost in the dark of the loft.
+      prompt_includes:
+      - landing at 0,0, in the north-west of this room
+  expect:
+    location: The Cottage Kitchen (realized)
+    storey: 0
+- id: up-the-ladder
+  type: "/move The Cottage Loft"
+  browser:
+    token: into-the-loft
+    realizes: The Cottage Loft
+    replies:
+    - purpose: location
+      prompt_includes:
+      - landing at 0,0, in the north-west of this room
+      content:
+        description: Bare boards under the slates, and a hatch in the corner where
+          the ladder comes up.
+        lore: The loft has kept the winter apples dry for a hundred years.
+        items: []
+        people: []
+    - purpose: arrival
+      unavailable: true
+  expect:
+    changed: true
+    location: The Cottage Loft (realized)
+    storey: 1
+- id: a-wait-in-the-loft
+  type: "/wait"
+  browser:
+    token: wait-loft
+    replies:
+    - purpose: narration
+      content: The boards creak under the slates.
+      prompt_includes:
+      - landing at 0,0, in the north-west of this room
+  expect:
+    location: The Cottage Loft (realized)
+    storey: 1

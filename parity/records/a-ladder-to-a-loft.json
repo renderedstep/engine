@@ -1,0 +1,685 @@
+{
+  "script": "a-ladder-to-a-loft",
+  "steps": [
+    {
+      "step": "step 1 a-wait-in-the-kitchen",
+      "requests": [
+        {
+          "purpose": "narration",
+          "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
+          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Kitchen: A cold range, a scrubbed table, and a ladder standing in the corner.\n\nWays out of here: The Cottage Loft. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 0 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair up to The Cottage Loft, on storey 1, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: Earlier narration, not a record: The range is cold, and the ladder to the loft stands in the corner.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
+          "schema": null
+        }
+      ],
+      "written": {
+        "locations": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "name": "The Cottage Kitchen",
+              "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
+              "lore": "Every Tarrant was born within earshot of this range.",
+              "last_protagonist_visit": "2027-01-05 07:05:00",
+              "parent_location_id": 1000000001,
+              "detail_level": "realized",
+              "teaser": "The cottage kitchen, with the ladder to the loft.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            }
+          ],
+          "removed": []
+        },
+        "location_connections": {
+          "rows": [],
+          "removed": []
+        },
+        "characters": {
+          "rows": [],
+          "removed": []
+        },
+        "items": {
+          "rows": [],
+          "removed": []
+        },
+        "quest_steps": {
+          "rows": [],
+          "removed": []
+        },
+        "scenes": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "location_id": 1000000002,
+              "previous_scene_id": 1000000001,
+              "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
+              "story_timestamp": "2027-01-05 07:05:00",
+              "summary": null,
+              "is_opening": 0,
+              "typed": "wait",
+              "resolved_action": "wait",
+              "acted_on_type": null,
+              "acted_on_id": null,
+              "resolved_by": "grammar",
+              "engine_fallback": 0,
+              "engine_fact": null
+            }
+          ],
+          "removed": []
+        },
+        "characters_scenes": {
+          "rows": [
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000002
+            }
+          ],
+          "removed": []
+        },
+        "interactions": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_endings": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_beats": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_npc_states": {
+          "rows": [],
+          "removed": []
+        },
+        "world_events": {
+          "rows": [],
+          "removed": []
+        }
+      }
+    },
+    {
+      "step": "step 2 up-the-ladder",
+      "requests": [
+        {
+          "purpose": "location",
+          "system": "You build the rooms of a text adventure one at a time. You write places a\nplayer can stand in and walk out of: concrete, specific, and consistent\nwith the world they belong to. Every exit you name is somewhere the player\ncould actually go.\n\nDO NOT INCLUDE EMOJIS IN YOUR RESPONSE.\n",
+          "user": "## Universe Details\nphysics: Ordinary physics.\ntechnology: Hand tools, a range and a lamp.\ngeographies: One cottage at the end of a lane, and the fields around it.\nraces: Parishfolk\ncivilizations: A farming parish that keeps to itself.\n\n\n## Story Details\ntitle: A Ladder to a Loft (engine sweep)\ngenre: rural mystery\npreface: The cottage has one room up and one room down, and a ladder between them.\nsummary: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\n\n## The Place\nname: The Cottage Loft\nteaser: The loft under the cottage roof.\n## Where This Room Is\nThe game's own records of this room, already decided and not yours to\nchange. Write the room around them: do not contradict a measurement, and\ndo not give it a way out this list does not have.\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 1 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair down to The Cottage Kitchen, on storey 0, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n## Instructions\nWrite this place out in full.\n- The description is what the player reads on arrival. Address them as \"you\"\n- Describe what is here now, not the history -- the history is the lore\n- Stay consistent with the universe and with the teaser above\n- Respect the stated length of each field\n\n## What Is Lying Here\nList AT MOST 3 portable things a player could pick up and carry away.\n- Nothing is the right answer for most rooms. An empty list is a complete answer\n- Only loose, portable things. Not the door, not the floor, not the machinery\n  bolted to it -- something a person could put in a pocket or under an arm\n- Each one must be consistent with the description you just wrote, and worth\n  the player noticing\n- Pick its use_kind from the supplied physical profiles. Ordinary is the\n  default. Food and drink can be consumed without healing; healing is only\n  a restorative dose this world permits. Firestarters burn combustible\n  objects, levers pry jammed passages, lockpicks try locks, and a key only\n  opens a passage explicitly matched to it. Mark combustible only when an\n  ordinary firestarter can destroy the object. The engine owns the effects\n  and their amounts; its description cannot grant extra powers\n- If a thing has WRITING on it -- a note, a letter, a handbill, a label, a\n  docket, a page, a sign -- mark it readable and WRITE OUT WHAT IS WRITTEN\n  ON IT, exactly as it appears on the thing. The words themselves, not a\n  description of them, and short enough to finish -- a few words, a line,\n  or a few short lines. The game keeps those words and a player reading it\n  twice reads the same ones\n- Never name it after a person or after a place. Already spoken for in this story, so do not reuse: Mabel Tarrant\n\n## Who Is Here\nWrite NOBODY into this place. There is nobody here, and the description\nshould read like somewhere nobody is standing.\n",
+          "schema": {
+            "name": "Location::DetailSchema",
+            "description": null,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "What the player sees, hears and smells standing in this place right now. Describe THIS place only -- not what neighbours it, not what is visible out of a window or across the way, because the world around it can move. Second person. One paragraph, 4 to 6 sentences.",
+                  "maxLength": 1200
+                },
+                "lore": {
+                  "type": "string",
+                  "description": "What this place is, who made it and what happened here. Written for the game engine rather than the player. One paragraph, 3 to 5 sentences.",
+                  "maxLength": 900
+                },
+                "name": {
+                  "type": "string",
+                  "description": "What this room is called -- ONLY when the instructions above ask you to name it. Leave this out entirely otherwise. A short noun phrase a player would type to walk into it, carrying the article English wants on it: \"the counting room\". Never the name of the building it is in, never a name this story has already given to a room, a person or a thing, and never a comma.",
+                  "maxLength": 60
+                },
+                "items": {
+                  "type": "array",
+                  "description": "Portable things lying loose in this place that a player could pick up and carry away. Empty is the right answer for most rooms.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "What the thing is called, as a player would type it to pick it up. A short noun phrase, 1 to 4 words, lower case unless it is a proper name. Never the name of a person or of a place.",
+                        "maxLength": 60
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "What it is and what state it is in, consistent with the description of the room you just wrote. One or two sentences.",
+                        "maxLength": 400
+                      },
+                      "use_kind": {
+                        "type": "string",
+                        "enum": [
+                          "ordinary",
+                          "food",
+                          "drink",
+                          "healing",
+                          "firestarter",
+                          "lever",
+                          "lockpick",
+                          "key"
+                        ],
+                        "description": "The engine's physical profile: ordinary unless it is food, a drink, a healing dose, a firestarter, a prying lever, lockpicks, or a key. Choose healing only for an actual restorative dose allowed by this world. Profiles supply behavior from code, never from the description."
+                      },
+                      "combustible": {
+                        "type": "boolean",
+                        "description": "True only if this portable thing can be destroyed by an ordinary carried firestarter: dry paper, cloth or wood. False for stone, metal, liquids, or anything uncertain."
+                      },
+                      "readable": {
+                        "type": "boolean",
+                        "description": "True only if this thing has WRITING on it that a player could read: a note, a letter, a label, a docket, a page, a sign, an inscription. False for everything else, which is most things."
+                      },
+                      "inscription": {
+                        "type": "string",
+                        "description": "The words written on it, exactly as they appear, and only when `readable` is true. Write what is actually on the thing -- what a player would read off it -- not a description of it. A few words, a line, or a few short lines; well under the limit, and finished rather than trailing off. Leave this out entirely when nothing is written on it.",
+                        "maxLength": 400
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "description",
+                      "use_kind",
+                      "combustible",
+                      "readable"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 3
+                },
+                "people": {
+                  "type": "array",
+                  "description": "People who are in this place right now.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "fullname": {
+                        "type": "string",
+                        "description": "Their full name, as a player would type it to speak to them. 2 or 3 words.",
+                        "maxLength": 60
+                      },
+                      "nickname": {
+                        "type": "string",
+                        "description": "What they are called to their face. 1 or 2 words.",
+                        "maxLength": 30
+                      },
+                      "appearance": {
+                        "type": "string",
+                        "description": "What somebody walking in sees of them, consistent with the room you just wrote and with the race and age you were given for them. One or two sentences.",
+                        "maxLength": 300
+                      },
+                      "personality": {
+                        "type": "string",
+                        "description": "How they behave and how they treat a stranger. One or two sentences.",
+                        "maxLength": 300
+                      },
+                      "backstory": {
+                        "type": "string",
+                        "description": "The life history that brought them here, the repeated choices it taught them, and why today's presence presses on an enduring aim. Third person, by name. Two or three sentences.",
+                        "maxLength": 450
+                      },
+                      "likes": {
+                        "type": "string",
+                        "description": "A comma separated list of 2 or 3 things they enjoy.",
+                        "maxLength": 160
+                      },
+                      "dislikes": {
+                        "type": "string",
+                        "description": "A comma separated list of 2 or 3 things they cannot stand.",
+                        "maxLength": 160
+                      },
+                      "fears": {
+                        "type": "string",
+                        "description": "A comma separated list of 1 or 2 things they are afraid of.",
+                        "maxLength": 160
+                      },
+                      "conscious_desire": {
+                        "type": "string",
+                        "description": "The future, standing, relationship, legacy, place or way of life they knowingly organize their choices around and would name if asked what they want from their life. Make it specific to this person and world. Do not substitute the clue, deadline, delivery, payment or room they are dealing with today. One sentence, third person, by name.",
+                        "maxLength": 180
+                      },
+                      "unconscious_desire": {
+                        "type": "string",
+                        "description": "The deeper reward their choices have pursued for years and they would deny: the recognition, absolution, dependence, belonging, power or intimacy beneath the conscious account. It explains a repeated pattern in the backstory and pulls at an angle to the conscious desire, not merely today's hidden motive. One sentence, third person, by name.",
+                        "maxLength": 180
+                      },
+                      "recognized_need": {
+                        "type": "string",
+                        "description": "The duty, oath, debt, craft, family burden or bodily discipline they believe they must keep over years whether they want to or not. It predates today's assignment, survives it, and can repeatedly obstruct the conscious desire. One sentence, third person, by name.",
+                        "maxLength": 180
+                      },
+                      "unrecognized_need": {
+                        "type": "string",
+                        "description": "The enduring change, truth or relationship their life requires and their repeated pattern prevents them from seeing. A reader can infer it from the backstory. It cannot be completed by one confession, realization or errand: it demands a new way of choosing across the story. If they never move toward it, pursuit of the conscious desire ruins them. It must not be the conscious desire said twice. One sentence, third person, by name.",
+                        "maxLength": 180
+                      },
+                      "desire_pursuit": {
+                        "type": "string",
+                        "enum": [
+                          "keep",
+                          "obtain",
+                          "reach",
+                          "attend",
+                          "avoid",
+                          "withhold",
+                          "offer"
+                        ],
+                        "description": "Which listed ENGINE ACT could repeatedly advance or protect the CONSCIOUS DESIRE in ordinary rooms. The label is the next-step expression of the larger desire, not its timescale."
+                      },
+                      "need_pursuit": {
+                        "type": "string",
+                        "enum": [
+                          "keep",
+                          "obtain",
+                          "reach",
+                          "attend",
+                          "avoid",
+                          "withhold",
+                          "offer"
+                        ],
+                        "description": "Which listed ENGINE ACT could repeatedly move them toward the UNRECOGNIZED NEED in ordinary rooms. It may match desire_pursuit, but a different label should reflect a real conflict rather than manufactured variety."
+                      }
+                    },
+                    "required": [
+                      "fullname",
+                      "nickname",
+                      "appearance",
+                      "personality",
+                      "backstory",
+                      "likes",
+                      "dislikes",
+                      "fears",
+                      "conscious_desire",
+                      "unconscious_desire",
+                      "recognized_need",
+                      "unrecognized_need",
+                      "desire_pursuit",
+                      "need_pursuit"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 3
+                }
+              },
+              "required": [
+                "description",
+                "lore"
+              ],
+              "additionalProperties": false,
+              "strict": true
+            }
+          }
+        },
+        {
+          "purpose": "arrival",
+          "system": "You narrate a text adventure. You write the moment a player walks into a\nplace: what reaches them first, in the second person and the present\ntense. You never break character, never offer a numbered menu, and never\nmention that you are a narrator.\n\nDO NOT INCLUDE EMOJIS IN YOUR RESPONSE.\n",
+          "user": "## Universe Details\nphysics: Ordinary physics.\ntechnology: Hand tools, a range and a lamp.\n\n## Story Details\ntitle: A Ladder to a Loft (engine sweep)\ngenre: rural mystery\nsummary: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\n## The Place\nname: The Cottage Loft\ndescription: Bare boards under the slates, and a hatch in the corner where the ladder comes up.\nlore: The loft has kept the winter apples dry for a hundred years.\nways out: The Cottage Kitchen\n\n## Who Is Here\nMabel Tarrant (Mabel), Parishfolk -- the player, the one arriving\n\n## Just Before This\nThe player has come from The Cottage Kitchen. The ladder stands in its corner, its top lost in the dark of the loft.\n\n## Instructions\n- The player has never been here. This is the first time they have set\n  foot in it\n- Narrate discovery: what catches them on the way in, before they\n  have made sense of the rest\n- Address the player as \"you\", in the present tense\n- One paragraph. Do not re-describe the place item by item -- the\n  description above is already what is here, and your job is the moment\n  of coming into it\n- Anyone listed above is here; write them as already present, not as\n  arriving. Do not add a person who is not on that list\n- Do not name a way out that is not on the list above\n- Respect the stated length of each field\n\n## Current State On Arrival\nThe place description is the world's original account. These current records\ntake precedence over its claims about people, items and wounds. Narrate the\nrecorded crossing result as part of this arrival.\nYou are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing.\n",
+          "schema": {
+            "name": "Scene::Schema",
+            "description": null,
+            "schema": {
+              "type": "object",
+              "properties": {
+                "description": {
+                  "type": "string",
+                  "description": "What the player experiences as they arrive here, right now. Second person, present tense. One paragraph, 3 to 5 sentences.",
+                  "maxLength": 900
+                },
+                "summary": {
+                  "type": "string",
+                  "description": "What happened in this moment, for the game engine rather than the player. Third person. One sentence.",
+                  "maxLength": 200
+                }
+              },
+              "required": [
+                "description",
+                "summary"
+              ],
+              "additionalProperties": false,
+              "strict": true
+            }
+          }
+        }
+      ],
+      "written": {
+        "locations": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "name": "The Cottage Kitchen",
+              "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
+              "lore": "Every Tarrant was born within earshot of this range.",
+              "last_protagonist_visit": "2027-01-05 07:05:00",
+              "parent_location_id": 1000000001,
+              "detail_level": "realized",
+              "teaser": "The cottage kitchen, with the ladder to the loft.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "name": "The Cottage Loft",
+              "description": "Bare boards under the slates, and a hatch in the corner where the ladder comes up.",
+              "lore": "The loft has kept the winter apples dry for a hundred years.",
+              "last_protagonist_visit": "2027-01-05 07:08:00",
+              "parent_location_id": 1000000001,
+              "detail_level": "realized",
+              "teaser": "The loft under the cottage roof.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 1,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            }
+          ],
+          "removed": []
+        },
+        "location_connections": {
+          "rows": [],
+          "removed": []
+        },
+        "characters": {
+          "rows": [],
+          "removed": []
+        },
+        "items": {
+          "rows": [],
+          "removed": []
+        },
+        "quest_steps": {
+          "rows": [],
+          "removed": []
+        },
+        "scenes": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "location_id": 1000000002,
+              "previous_scene_id": 1000000001,
+              "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
+              "story_timestamp": "2027-01-05 07:05:00",
+              "summary": null,
+              "is_opening": 0,
+              "typed": "wait",
+              "resolved_action": "wait",
+              "acted_on_type": null,
+              "acted_on_id": null,
+              "resolved_by": "grammar",
+              "engine_fallback": 0,
+              "engine_fact": null
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000002,
+              "description": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:08:00",
+              "summary": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "is_opening": 0,
+              "typed": "move The Cottage Loft",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
+              "resolved_by": "grammar",
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
+            }
+          ],
+          "removed": []
+        },
+        "characters_scenes": {
+          "rows": [
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000002
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000003
+            }
+          ],
+          "removed": []
+        },
+        "interactions": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_endings": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_beats": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_npc_states": {
+          "rows": [],
+          "removed": []
+        },
+        "world_events": {
+          "rows": [],
+          "removed": []
+        }
+      }
+    },
+    {
+      "step": "step 3 a-wait-in-the-loft",
+      "requests": [
+        {
+          "purpose": "narration",
+          "system": "You are the narrator of a text adventure. Write in the second person,\npresent tense, addressing the player as \"you\". Describe what happens in\nresponse to what they did, in plain prose and no longer than what\nhappened needs. One sentence is enough when that is all there is.\n\nThe game decides what happens; you tell it. What the game records for\nthis turn is what happens now, as it states it: never contradict it, and\nnever tell it as earlier or as already so. Add no person, object, sound,\nmovement or event the game did not give you. When the game reports\nsomething moving or happening on its own, tell that.\n\nNever break character, never offer the player a numbered menu, and never\nmention that you are an AI or a narrator. The ways out of here, the people\npresent and what the player carries are listed in the prompt: do not add a\nway out, a person or a possession that is not on those lists. If the\nplayer tries something impossible and the game records no result for it,\nnarrate the failure rather than refusing.\n",
+          "user": "Story: A Ladder to a Loft (engine sweep) (rural mystery)\n\nPremise: Mabel Tarrant climbs the ladder to the loft of her family's cottage.\n\nThe player is in The Cottage Loft: Bare boards under the slates, and a hatch in the corner where the ladder comes up.\n\nWays out of here: The Cottage Kitchen. There are no others.\n\nThis room is 6 by 5 paces -- about 5 by 4 metres. It is on storey 1 of The Tarrant Cottage, which is 6 by 5 paces across; storey 0 is the ground floor. Its ways out: a stair down to The Cottage Kitchen, on storey 0, landing at 0,0, in the north-west of this room. Those are every way out of this room, and no other wall of it holds a door.\n\nThe player is Mabel Tarrant.\n\nMabel Tarrant is unhurt.\n\nNobody else is here.\n\nLying here, and takeable: nothing.\n\nThe player is carrying: nothing.\n\nThe turn before this one: You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.\n\nEarlier, in order:\nEarlier narration, not a record: The story opens in the kitchen of the Tarrant cottage.\nEarlier narration, not a record: The ladder stands in its corner, its top lost in the dark of the loft.\n\n\nThe player types: wait\n\nNarrate what happens.\n",
+          "schema": null
+        }
+      ],
+      "written": {
+        "locations": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "name": "The Cottage Kitchen",
+              "description": "A cold range, a scrubbed table, and a ladder standing in the corner.",
+              "lore": "Every Tarrant was born within earshot of this range.",
+              "last_protagonist_visit": "2027-01-05 07:05:00",
+              "parent_location_id": 1000000001,
+              "detail_level": "realized",
+              "teaser": "The cottage kitchen, with the ladder to the loft.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "name": "The Cottage Loft",
+              "description": "Bare boards under the slates, and a hatch in the corner where the ladder comes up.",
+              "lore": "The loft has kept the winter apples dry for a hundred years.",
+              "last_protagonist_visit": "2027-01-05 07:13:00",
+              "parent_location_id": 1000000001,
+              "detail_level": "realized",
+              "teaser": "The loft under the cottage roof.",
+              "mobile": 0,
+              "danger": "safe",
+              "hazard": null,
+              "hazard_die": null,
+              "x": 0,
+              "y": 0,
+              "z": 1,
+              "width": 6,
+              "depth": 5,
+              "population": null,
+              "generation_checkpoint": null,
+              "surface": null,
+              "kind": null,
+              "density": null,
+              "sanctuary": 0,
+              "floor_shape": null
+            }
+          ],
+          "removed": []
+        },
+        "location_connections": {
+          "rows": [],
+          "removed": []
+        },
+        "characters": {
+          "rows": [],
+          "removed": []
+        },
+        "items": {
+          "rows": [],
+          "removed": []
+        },
+        "quest_steps": {
+          "rows": [],
+          "removed": []
+        },
+        "scenes": {
+          "rows": [
+            {
+              "id": 1000000002,
+              "story_id": 1000000001,
+              "location_id": 1000000002,
+              "previous_scene_id": 1000000001,
+              "description": "The ladder stands in its corner, its top lost in the dark of the loft.",
+              "story_timestamp": "2027-01-05 07:05:00",
+              "summary": null,
+              "is_opening": 0,
+              "typed": "wait",
+              "resolved_action": "wait",
+              "acted_on_type": null,
+              "acted_on_id": null,
+              "resolved_by": "grammar",
+              "engine_fallback": 0,
+              "engine_fact": null
+            },
+            {
+              "id": 1000000003,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000002,
+              "description": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "story_timestamp": "2027-01-05 07:08:00",
+              "summary": "You arrive at The Cottage Loft. You are unhurt. Nobody else is alive here. Lying here: nothing. You are carrying: nothing.",
+              "is_opening": 0,
+              "typed": "move The Cottage Loft",
+              "resolved_action": "move",
+              "acted_on_type": "Location",
+              "acted_on_id": 1000000003,
+              "resolved_by": "grammar",
+              "engine_fallback": 1,
+              "engine_fact": "You are unhurt.\nNobody else is alive here.\nLying here: nothing.\nYou are carrying: nothing."
+            },
+            {
+              "id": 1000000004,
+              "story_id": 1000000001,
+              "location_id": 1000000003,
+              "previous_scene_id": 1000000003,
+              "description": "The boards creak under the slates.",
+              "story_timestamp": "2027-01-05 07:13:00",
+              "summary": null,
+              "is_opening": 0,
+              "typed": "wait",
+              "resolved_action": "wait",
+              "acted_on_type": null,
+              "acted_on_id": null,
+              "resolved_by": "grammar",
+              "engine_fallback": 0,
+              "engine_fact": null
+            }
+          ],
+          "removed": []
+        },
+        "characters_scenes": {
+          "rows": [
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000002
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000003
+            },
+            {
+              "character_id": 1000000001,
+              "scene_id": 1000000004
+            }
+          ],
+          "removed": []
+        },
+        "interactions": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_endings": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_beats": {
+          "rows": [],
+          "removed": []
+        },
+        "playthrough_npc_states": {
+          "rows": [],
+          "removed": []
+        },
+        "world_events": {
+          "rows": [],
+          "removed": []
+        }
+      }
+    }
+  ]
+}
