@@ -282,9 +282,8 @@ pub(crate) fn lay_out(
                 values.push(("kind", Value::from(kind)));
             }
             rows.update("locations", held, values)?;
-            place_again(rows, story, held, bounds)?;
             streets.push(held);
-            adopted_rooms.push(held);
+            adopted_rooms.push((held, bounds));
             continue;
         }
         let key = natural_key(&room.name);
@@ -489,6 +488,12 @@ pub(crate) fn lay_out(
             }
         }
     }
+    // LAST, because a thing is kept off a door cell and a window is drawn on a
+    // wall no sibling shares, and both are read off the doorways and rooms the
+    // steps above write.
+    for (held, bounds) in &adopted_rooms {
+        place_again(rows, story, *held, *bounds)?;
+    }
     Ok(Some(LaidTown {
         location,
         name,
@@ -497,7 +502,7 @@ pub(crate) fn lay_out(
         anchors: fronted,
         lots,
         moved,
-        adopted: adopted_rooms,
+        adopted: adopted_rooms.into_iter().map(|(held, _)| held).collect(),
     }))
 }
 
@@ -618,6 +623,8 @@ fn keep_plan(
 /// there (`Location::Placement.in_the_world`). A game's own copy is the
 /// post-pull step's, which keeps it where it stands when the box still holds
 /// it; nothing else stands in a room nobody has walked into as a street.
+/// Called once every doorway and room of the town is written, because a
+/// thing keeps off a door cell and a window off a wall a sibling shares.
 fn place_again(
     rows: &mut Rows,
     story: i64,

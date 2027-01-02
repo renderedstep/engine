@@ -233,10 +233,16 @@ UPDATE town_strips SET name = 'the square' WHERE id = 1;
 UPDATE town_strips SET name = 'the north road' WHERE id = 2;
 INSERT INTO items (id, name, location_id, x, y, created_at, updated_at)
   VALUES (1000000090, 'a milestone', 1000000001, 0, 0, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
+INSERT INTO items (id, name, location_id, x, y, created_at, updated_at)
+  VALUES (1000000132, 'a waystone', 1000000001, 0, 0, '2026-12-22 00:00:00', '2026-12-22 00:00:00');
 UPDATE characters SET location_id = 1000000001, x = 1, y = 2 WHERE id = 1000000001;
 ";
 
 const A_MILESTONE: i64 = 1_000_000_090;
+/// A thing whose single-cell roll in the road's new box is a cell of the
+/// doorway the town cuts into it (west end, first row), so it stands there
+/// only if the road's things are placed before the doorways exist.
+const A_WAYSTONE: i64 = 1_000_000_132;
 const WREN: i64 = 1_000_000_001;
 
 const THE_NORTH_ROAD: i64 = 1_000_000_001;
@@ -289,7 +295,30 @@ fn a_named_strip_is_one_room_and_a_held_room_is_moved_into_the_town() {
         };
         assert!(road_box.contains(at), "{at:?} is inside the road's new box");
         assert_eq!(Some(at), place(story, Some(&road_box), record, None));
+        // Placed once the doorways of the town are written, so a doorway that
+        // opens onto the road is a cell nothing is set down on.
+        let region = renderedstep_engine::region::Region::new(road_box, None).unwrap();
+        let kept =
+            renderedstep_engine::footprint::kept_clear(&records, story, THE_NORTH_ROAD, &region);
+        assert!(!kept.is_empty(), "the road has a doorway to keep clear");
+        assert!(
+            kept.iter().all(|cell| cell.spot() != at),
+            "{at:?} is on a door cell of the road"
+        );
     }
+    let region = renderedstep_engine::region::Region::new(road_box, None).unwrap();
+    let kept = renderedstep_engine::footprint::kept_clear(&records, story, THE_NORTH_ROAD, &region);
+    let rolled = place(story, Some(&road_box), Record::Item(A_WAYSTONE), None).unwrap();
+    assert!(
+        kept.iter().any(|cell| cell.spot() == rolled),
+        "the waystone's roll {rolled:?} is a door cell of the road"
+    );
+    let waystone = records.find("items", A_WAYSTONE).unwrap();
+    let at = Spot {
+        x: int(waystone, "x").unwrap(),
+        y: int(waystone, "y").unwrap(),
+    };
+    assert!(road_box.contains(at) && kept.iter().all(|cell| cell.spot() != at));
     let streets = streets(&records);
     assert_eq!(streets.len(), 2, "neither named strip is cut");
     assert!(streets.contains(&THE_NORTH_ROAD));

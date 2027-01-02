@@ -121,6 +121,76 @@ fn a_marked_piece_touches_a_wall_whenever_one_that_is_clear_fits() {
 }
 
 #[test]
+fn nothing_lands_on_a_kept_cell_while_a_clear_spot_fits() {
+    // Every way a fixture is placed -- the ordinary roll, the draw against
+    // outside walls and the draw against any wall -- over every room from
+    // 1 by 1 to 12 by 12, a footprint of one pace and two larger ones, and
+    // each single cell of the room kept clear in turn.
+    let feet = [
+        ONE,
+        footprint::of_name("table"),
+        footprint::of_name("long table"),
+    ];
+    for width in 1..=LARGEST {
+        for depth in 1..=LARGEST {
+            let (bounds, region) = room(width, depth);
+            let walls = region.boundary();
+            for foot in feet {
+                let of = clamped(&bounds, foot);
+                let all = spots(&bounds, of);
+                for y in bounds.y..bounds.y + depth {
+                    for x in bounds.x..bounds.x + width {
+                        let kept = [Rect::at(Spot { x, y }, ONE)];
+                        if !all.iter().any(|r| !r.overlaps(&kept[0])) {
+                            continue;
+                        }
+                        for row in 1..=3 {
+                            let record = Record::Item(row);
+                            let placed = [
+                                ("fit", spot::fit(1, &region, record, None, foot, &[], &kept)),
+                                (
+                                    "fit_against",
+                                    spot::fit_against(
+                                        1,
+                                        &region,
+                                        record,
+                                        None,
+                                        foot,
+                                        &[],
+                                        &kept,
+                                        &walls,
+                                    ),
+                                ),
+                                (
+                                    "fit_on_a_wall",
+                                    spot::fit_on_a_wall(
+                                        1,
+                                        &region,
+                                        record,
+                                        None,
+                                        foot,
+                                        &[],
+                                        &kept,
+                                        &walls,
+                                    ),
+                                ),
+                            ];
+                            for (how, at) in placed {
+                                assert!(
+                                    !Rect::at(at, of).overlaps(&kept[0]),
+                                    "{how} of {of:?} in {width} by {depth}: {at:?} lands on the kept cell {:?}",
+                                    kept[0]
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn a_marked_piece_in_an_l_shaped_room_never_stands_on_its_one_inner_cell() {
     // The L is the 4 by 2 bar and the 2 by 2 arm below it; (1, 1) is the one
     // cell of it with floor on all four sides.
