@@ -1,8 +1,8 @@
 //! The cells a stair or ladder lands in (`location_connections.landing_x` and
 //! `landing_y`) and a way out of a lone room opens at (`door_wall`, `door_x`,
 //! `door_y`): a database at a newer migration opens with or without the
-//! columns, because the engine writes none of them, and one that declares them
-//! any other way is still refused.
+//! columns, because the engine reads them where they are there, and one that
+//! declares them any other way is still refused.
 
 use renderedstep_engine::engine::{Engine, Error};
 use std::path::Path;

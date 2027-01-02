@@ -20,8 +20,11 @@
 //! or none when the wall has no such cell left. A corner is a door's cell
 //! only on a wall too short to have any other. What the row keeps
 //! (`location_connections.door_wall`, `door_x`, `door_y`), the engine reads
-//! as it is, when it is a cell of the room's wall; it never writes them,
-//! and a way whose row keeps none is worked out on every read. Inside a
+//! as it is, when it is a cell of the room's wall. The engine writes them for
+//! a way out of such a room as the way is written, and for the room's ways when
+//! it is first written with its box, where the database has the columns
+//! (`turn::doorway::record_doors`); a way stored without them keeps none and
+//! is worked out on every read. Inside a
 //! building a doorway stays on the wall two rooms share.
 //!
 //! ROOMS THAT EXIST. [`lay_out`] is what each room of a story that stands

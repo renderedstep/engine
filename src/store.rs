@@ -122,7 +122,8 @@ pub const OPTIONAL: &[&str] = &[REFUSED_LINES];
 /// engine never writes; and the wall and cell a way out of a room that stands
 /// on its own opens at (`location_connections.door_wall`, `door_x`,
 /// `door_y`), which read as none, so the door is worked out
-/// (`layout::doors`), and which the engine never writes.
+/// (`layout::doors`), and which the engine writes only as a way out of a room
+/// standing alone is written or the room is first written with its box.
 /// [`shape`] leaves them out,
 /// so a database opens with or without them; one declared any other way is
 /// still a difference.
