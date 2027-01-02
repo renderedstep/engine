@@ -26,7 +26,8 @@
 //! landing is the cell a way out's `landing_x`, `landing_y` record, when it is
 //! floor of this room. A door is a cell of this room beside the doorway of a
 //! way out: in a room that stands alone the cell
-//! [`crate::layout::by_the_way_out`] gives, and between two rooms of one
+//! of its way's door ([`crate::layout::doors_of`], the recorded one where the
+//! row keeps it), and between two rooms of one
 //! place on one storey every cell of the doorway's run along the shared wall
 //! ([`Region::door`]), since nothing records where along a run the opening
 //! is. A thing that has no place clear of them and of everything that stands
@@ -287,6 +288,16 @@ pub fn kept_clear(records: &Records, story: i64, room: i64, region: &Region) -> 
         .find("locations", room)
         .is_some_and(|row| int(row, "parent_location_id").is_none());
     let mut cells = Vec::new();
+    if alone {
+        if let Some(row) = records.find("locations", room) {
+            cells.extend(
+                crate::layout::doors_of(records, story, row)
+                    .into_iter()
+                    .filter_map(|(_, door)| door)
+                    .map(|door| cell(door.cell)),
+            );
+        }
+    }
     for way in records.select("location_connections", |edge| {
         int(edge, "location_id") == Some(room)
     }) {
@@ -296,11 +307,6 @@ pub fn kept_clear(records: &Records, story: i64, room: i64, region: &Region) -> 
             }
         }
         if alone {
-            cells.push(cell(crate::layout::by_the_way_out(
-                story,
-                &region.bounds(),
-                id(way),
-            )));
             continue;
         }
         let Some(far) = int(way, "connected_location_id")

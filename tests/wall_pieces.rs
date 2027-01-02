@@ -16,7 +16,6 @@
 use renderedstep_engine::boxes::{Box, Spot};
 use renderedstep_engine::data;
 use renderedstep_engine::footprint::{self, Footprint, Rect, ONE};
-use renderedstep_engine::layout;
 use renderedstep_engine::records::{Records, Row};
 use renderedstep_engine::region::{FloorShape, Region};
 use renderedstep_engine::spot::{self, Record};
@@ -243,7 +242,7 @@ fn a_door_run_a_lone_room_way_out_and_a_recorded_landing_are_kept_clear() {
         "location_connections": [
             {"id": 5, "location_id": 1, "connected_location_id": 2},
             {"id": 6, "location_id": 1, "connected_location_id": 3, "landing_x": 2, "landing_y": 3},
-            {"id": 7, "location_id": 4, "connected_location_id": 1}
+            {"id": 7, "location_id": 4, "connected_location_id": 1, "door_wall": "north", "door_x": 2, "door_y": 0}
         ]
     }));
     let cells = |room: i64, bounds: Box| -> Vec<Spot> {
@@ -279,10 +278,7 @@ fn a_door_run_a_lone_room_way_out_and_a_recorded_landing_are_kept_clear() {
         width: 5,
         depth: 5,
     };
-    assert_eq!(
-        cells(4, alone),
-        vec![layout::beside(&alone, layout::side(1, 7))]
-    );
+    assert_eq!(cells(4, alone), vec![Spot { x: 2, y: 0 }]);
     // What stands is a separate list, so a door cell can be given up last.
     assert!(footprint::taken(&records, 1, None).is_empty());
 }
