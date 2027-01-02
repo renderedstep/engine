@@ -51,6 +51,7 @@ ALTER TABLE "location_connections" ADD "door_y" integer;"#;
 
 #[test]
 fn a_newer_database_opens_with_or_without_the_door_columns() {
+    assert!(Engine::from_connection(migrated("")).is_ok());
     assert!(Engine::from_connection(migrated(ADD_DOOR)).is_ok());
 }
 

@@ -98,7 +98,46 @@ pub(crate) fn connect_carrying(
     let time = super::travel_time(&values);
     values.push(("time_to_travel", time));
     values.extend(carried);
-    Ok(Some(id(&rows.insert("location_connections", values)?)))
+    let written = id(&rows.insert("location_connections", values)?);
+    record_doors(rows, from)?;
+    Ok(Some(written))
+}
+
+/// Writes the door of every way out of `room` that keeps none, when `room`
+/// stands on its own, has its box and the database has the door columns
+/// (`layout::DOOR_COLUMNS`); a database without them keeps its doors worked
+/// out on every read. Rolling them the moment the room has a box and a way
+/// out is what keeps a door where it was drawn.
+pub(crate) fn record_doors(rows: &mut Rows, room: i64) -> Result<(), Error> {
+    use crate::layout;
+    if !layout::DOOR_COLUMNS
+        .iter()
+        .all(|column| rows.store.has_column("location_connections", column))
+    {
+        return Ok(());
+    }
+    let Some(row) = rows.records.find("locations", room) else {
+        return Ok(());
+    };
+    if !layout::stands_alone(row)
+        || crate::plan::box_of(row).is_none()
+        || crate::town::is_town(rows.records, room)
+    {
+        return Ok(());
+    }
+    let story = int(row, "story_id").unwrap_or_default();
+    for door in layout::unrecorded(rows.records, story, row) {
+        rows.update(
+            "location_connections",
+            door.way,
+            vec![
+                ("door_wall", Value::from(door.wall)),
+                ("door_x", Value::from(door.cell.x)),
+                ("door_y", Value::from(door.cell.y)),
+            ],
+        )?;
+    }
+    Ok(())
 }
 
 /// Every place a doorway of `location` leads to or comes from, once each,

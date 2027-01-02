@@ -208,3 +208,114 @@ fn the_same_way_is_given_the_same_door_and_another_story_can_give_another() {
         .collect::<Vec<_>>();
     assert!(elsewhere.iter().any(|doors| *doors != again));
 }
+
+/// Every cell of the room's wall a row could keep, corners included, and one
+/// beside it, off the wall.
+fn kept_cells(room: &Box) -> Vec<(&'static str, Spot)> {
+    let mut kept = Vec::new();
+    for wall in WALLS {
+        let mut cells = layout::wall_cells(room, wall);
+        cells.push(match wall {
+            NORTH => Spot {
+                x: room.x,
+                y: room.y,
+            },
+            SOUTH => Spot {
+                x: room.x + room.width - 1,
+                y: room.y + room.depth - 1,
+            },
+            WEST => Spot {
+                x: room.x,
+                y: room.y + room.depth - 1,
+            },
+            _ => Spot {
+                x: room.x + room.width - 1,
+                y: room.y,
+            },
+        });
+        kept.extend(cells.into_iter().map(|cell| (wall, cell)));
+    }
+    kept.push((
+        NORTH,
+        Spot {
+            x: room.x + 1,
+            y: room.y + 1,
+        },
+    ));
+    kept.push((
+        SOUTH,
+        Spot {
+            x: room.x - 1,
+            y: room.y,
+        },
+    ));
+    kept
+}
+
+#[test]
+fn every_door_lies_on_its_rooms_wall_and_no_two_share_a_cell_when_rows_keep_cells_too() {
+    let mut cases = 0;
+    for width in 2..=5 {
+        for depth in 2..=5 {
+            let room = room(width, depth);
+            let kept = kept_cells(&room);
+            for &(wall, cell) in &kept {
+                // The way keeps a cell; the second keeps the same one; the
+                // third keeps none.
+                let ways = [
+                    (FIRST_WAY, Some((wall, cell))),
+                    (FIRST_WAY + 1, Some((wall, cell))),
+                    (FIRST_WAY + 2, None),
+                ];
+                for taken in [vec![], vec![one_pace(cell)]] {
+                    let doors = layout::doors(STORY, &room, &ways, &taken);
+                    let mut cells = BTreeSet::new();
+                    for (way, door) in &doors {
+                        let Some(door) = door else { continue };
+                        let at = format!("{width}x{depth}, kept {wall} {cell:?}, way {way}");
+                        assert!(on_wall(&room, door.wall, door.cell), "{at}: off its wall");
+                        assert!(cells.insert((door.cell.x, door.cell.y)), "{at}: shared");
+                    }
+                    if on_wall(&room, wall, cell) {
+                        assert_eq!(
+                            doors[0].1.map(|door| (door.wall, door.cell)),
+                            Some((wall, cell)),
+                            "kept {wall} {cell:?} in {width}x{depth}"
+                        );
+                    }
+                    cases += 1;
+                }
+            }
+        }
+    }
+    assert!(cases > 400, "{cases} cases");
+}
+
+#[test]
+fn doors_of_reads_the_cell_a_row_keeps_and_rolls_for_a_row_that_keeps_none() {
+    use renderedstep_engine::records::Records;
+    let records = Records::from_json(&serde_json::json!({
+        "locations": [{"id": 7, "story_id": 1, "name": "The Green",
+                       "x": 0, "y": 0, "z": 0, "width": 8, "depth": 6}],
+        "location_connections": [
+            {"id": 71, "location_id": 7, "connected_location_id": 8,
+             "door_wall": "south", "door_x": 3, "door_y": 5},
+            {"id": 72, "location_id": 7, "connected_location_id": 9,
+             "door_wall": null, "door_x": null, "door_y": null}
+        ],
+        "items": [], "characters": []
+    }));
+    let room = records.find("locations", 7).unwrap();
+    let doors = layout::doors_of(&records, 1, room);
+    assert_eq!(
+        doors[0].1,
+        Some(Door {
+            way: 71,
+            wall: SOUTH,
+            cell: Spot { x: 3, y: 5 }
+        })
+    );
+    let rolled = doors[1].1.expect("a rolled door");
+    assert_eq!(rolled.way, 72);
+    assert_ne!(rolled.cell, Spot { x: 3, y: 5 });
+}

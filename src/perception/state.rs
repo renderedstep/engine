@@ -314,7 +314,20 @@ pub fn entry(records: &Records, origin: Option<i64>, destination: i64) -> Option
     let to = records.find("locations", destination)?;
     // Coordinates in unrelated parents are different planes, not adjoining
     // rooms. Stairs and nonphysical openings intentionally have no stance.
-    let parent = int(from, "parent_location_id")?;
+    let Some(parent) = int(from, "parent_location_id") else {
+        // A room that stands on its own is entered by its own way back.
+        if int(to, "parent_location_id").is_some() {
+            return None;
+        }
+        let back = records.first("location_connections", |edge| {
+            int(edge, "location_id") == Some(destination)
+                && int(edge, "connected_location_id") == origin
+        })?;
+        let stance = super::lone_opening(records, to, id(back))?.entry(destination);
+        return indoor_floor(records, to)?
+            .contains(stance.cell())
+            .then_some(stance);
+    };
     if int(to, "parent_location_id") != Some(parent) {
         return None;
     }

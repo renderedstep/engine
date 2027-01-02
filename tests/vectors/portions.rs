@@ -1037,16 +1037,6 @@ fn layout() {
                 );
                 json!({ "width": width, "depth": depth })
             }
-            "side" => json!(layout::side(int(&input["story"]), int(&input["way"]))),
-            "beside" => spot_json(layout::beside(
-                &box_of(&input["room"]),
-                input["side"].as_str().expect("a side"),
-            )),
-            "by_the_way_out" => spot_json(layout::by_the_way_out(
-                int(&input["story"]),
-                &box_of(&input["room"]),
-                int(&input["way"]),
-            )),
             "doors" => {
                 fn kept(way: &Value) -> Option<(&str, Spot)> {
                     Some((

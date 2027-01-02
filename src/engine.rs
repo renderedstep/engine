@@ -513,7 +513,10 @@ impl Engine {
     /// layout yet its own box, and a spot to each of the world's own things
     /// and people in it that has none ([`crate::layout::lay_out`]), in one
     /// transaction; with `dry_run`, says what it would do and writes
-    /// nothing. Asks no model. Run again, it finds nothing to do.
+    /// nothing. Asks no model. Run again, it finds nothing to do. Every way
+    /// out of a room of the story that stands on its own and has its box
+    /// also has its door written, where the database has the door columns
+    /// and the way keeps none.
     pub fn lay_out_rooms(
         &mut self,
         story: i64,
@@ -551,6 +554,23 @@ impl Engine {
                         )?;
                     }
                 }
+            }
+            let mut records = store.load()?;
+            let rooms: Vec<i64> = records
+                .select("locations", |row| {
+                    int(row, "story_id") == Some(story) && crate::layout::stands_alone(row)
+                })
+                .into_iter()
+                .map(id)
+                .collect();
+            for room in rooms {
+                crate::turn::doorway::record_doors(
+                    &mut crate::turn::doorway::Rows {
+                        store,
+                        records: &mut records,
+                    },
+                    room,
+                )?;
             }
             Ok(laid)
         })
@@ -627,7 +647,10 @@ impl Engine {
     /// that names no place on a body but whose name the kits' `wear` table
     /// reads as a garment its place ([`crate::wear::unmarked`]), in one
     /// transaction; with `dry_run`, says what it would mark and writes
-    /// nothing. Asks no model. Run again, it finds nothing to do.
+    /// nothing. Asks no model. Run again, it finds nothing to do. Every way
+    /// out of a room of the story that stands on its own and has its box
+    /// also has its door written, where the database has the door columns
+    /// and the way keeps none.
     pub fn mark_wearable(
         &mut self,
         story: i64,

@@ -32,7 +32,7 @@ use serde_json::Value;
 
 pub mod chooser;
 mod divide;
-mod doorway;
+pub(crate) mod doorway;
 mod notice;
 mod perception;
 mod search;
