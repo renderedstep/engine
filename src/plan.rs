@@ -53,6 +53,10 @@ struct Way<'a> {
     fronts: Option<(&'a Row, &'static str)>,
     segment: Option<Boundary>,
     landings: Option<Vec<crate::boxes::Spot>>,
+    /// The cell a connection records its stair or ladder lands in
+    /// (`location_connections.landing_x` and `landing_y`), when it is a cell
+    /// of the ground the two rooms share. Only between unshaped rooms.
+    landing: Option<crate::boxes::Spot>,
 }
 
 impl Way<'_> {
@@ -106,7 +110,18 @@ impl<'a> Plan<'a> {
                         int(edge, "connected_location_id").expect("a far end"),
                     )
                     .expect("the far end's row");
-                way_for(room, &r#box, other)
+                let mut way = way_for(room, &r#box, other);
+                way.landing = recorded_landing(edge, room, &r#box, other);
+                if let (Some(landing), true) = (way.landing, way.stair()) {
+                    way.bearing = r#box.bearing_of(&Box {
+                        x: landing.x,
+                        y: landing.y,
+                        z: r#box.z,
+                        width: 1,
+                        depth: 1,
+                    });
+                }
+                way
             })
             .collect();
         if outdoors.is_some() {
@@ -228,6 +243,9 @@ impl<'a> Plan<'a> {
                     "storey": way.storey,
                     "bearing": way.bearing,
                 });
+                if let Some(landing) = way.landing {
+                    stair["landing"] = json!([landing.x, landing.y]);
+                }
                 if let Some(landings) = &way.landings {
                     stair["overlap_anchors"] = json!(landings
                         .iter()
@@ -395,8 +413,12 @@ impl<'a> Plan<'a> {
                 .as_ref()
                 .map(|bearing| format!(", in the {bearing} of this room"))
                 .unwrap_or_default();
+            let landing = way
+                .landing
+                .map(|spot| format!(", landing at {},{}", spot.x, spot.y))
+                .unwrap_or_default();
             let direction = if way.up() { "up" } else { "down" };
-            return format!("a stair {direction} to {to}, on storey {storey}{bearing}");
+            return format!("a stair {direction} to {to}, on storey {storey}{landing}{bearing}");
         }
         let outside = if int(way.to, "parent_location_id") == Some(id(self.place)) {
             String::new()
@@ -445,6 +467,7 @@ fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
         fronts: None,
         segment: None,
         landings: None,
+        landing: None,
     };
     let far = match box_of(other) {
         Some(far) if int(other, "parent_location_id") == int(room, "parent_location_id") => far,
@@ -491,4 +514,30 @@ fn way_for<'a>(room: &Row, r#box: &Box, other: &'a Row) -> Way<'a> {
         .shared_ground(&far)
         .and_then(|ground| r#box.bearing_of(&ground));
     plain(None, Some(far.z), bearing)
+}
+
+/// The landing a connection records, read only where it is true
+/// (`Location::Plan#way_for`): both cells set, the far room a sibling on
+/// another storey, both rooms unshaped, and the cell in the ground the two
+/// rooms share. A landing anywhere else is a fault the game's doctor reports,
+/// and is not told.
+fn recorded_landing(
+    edge: &Row,
+    room: &Row,
+    r#box: &Box,
+    other: &Row,
+) -> Option<crate::boxes::Spot> {
+    let landing = crate::boxes::Spot {
+        x: int(edge, "landing_x")?,
+        y: int(edge, "landing_y")?,
+    };
+    let far = box_of(other)?;
+    let sibling = int(other, "parent_location_id") == int(room, "parent_location_id");
+    if !sibling || far.z == r#box.z || crate::region::shaped(room) || crate::region::shaped(other) {
+        return None;
+    }
+    r#box
+        .shared_ground(&far)?
+        .contains(landing)
+        .then_some(landing)
 }
