@@ -32,7 +32,7 @@ use serde_json::Value;
 
 pub mod chooser;
 mod divide;
-pub(crate) mod doorway;
+mod doorway;
 mod notice;
 mod perception;
 mod search;
@@ -2505,12 +2505,24 @@ impl<'s> Mechanics<'s> {
         for ((edge, _, to), state) in moves.iter().zip(states) {
             let room = int(edge, "location_id").unwrap_or_default();
             for ((a, b), doorway) in [(room, *to), (*to, room)].into_iter().zip(state) {
+                // The doorway that stays in its room keeps the door it had
+                // (`doorway_state`); the one into the room it now joins is
+                // given its own, as any doorway written from a room that
+                // stands on its own is.
                 let mut values = doorway.values;
                 let time = travel_time(&values);
                 values.push(("location_id", Value::from(a)));
                 values.push(("connected_location_id", Value::from(b)));
                 values.push(("time_to_travel", time));
                 let written = id(&self.insert("location_connections", values)?);
+                doorway::record_doors(
+                    &mut doorway::Rows {
+                        store: self.store,
+                        records: &mut self.records,
+                    },
+                    a,
+                    Some(written),
+                )?;
                 for mut opening in doorway.openings {
                     opening.push(("location_connection_id", Value::from(written)));
                     self.insert("playthrough_passages", opening)?;
@@ -2578,12 +2590,21 @@ impl<'s> Mechanics<'s> {
             })
             .cloned();
         [Some(edge.clone()), reverse].map(|row| {
+            let own_side = row.as_ref().is_some_and(|row| id(row) == id(edge));
             let written = row.is_some();
             let source = row.unwrap_or_else(|| edge.clone());
             let mut columns: Vec<&str> =
                 vec!["distance", "travel_method", "barrier", "key_template_id"];
             if written {
                 columns.extend(["id", "created_at", "hazard", "hazard_die"]);
+            }
+            // Only the doorway that stays in its room keeps its door.
+            if own_side {
+                columns.extend(
+                    crate::layout::DOOR_COLUMNS
+                        .iter()
+                        .filter(|column| source.contains_key(**column)),
+                );
             }
             let values = columns
                 .into_iter()
